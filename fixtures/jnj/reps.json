@@ -1,0 +1,832 @@
+[
+  {
+    "id": "nsd_001",
+    "name": "Aisha Wong",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "NSD",
+    "division": "Oncology",
+    "disease_group": "",
+    "sleeve": "",
+    "therapeutic_area": "Oncology",
+    "manager_id": "",
+    "region_id": "",
+    "district_id": "",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "nsd_002",
+    "name": "Diego Singh",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "NSD",
+    "division": "Immunology",
+    "disease_group": "",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "",
+    "region_id": "",
+    "district_id": "",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "rbd_001",
+    "name": "Omar Patel",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "RBD",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "nsd_001",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "dm_001",
+    "name": "Linda Rodriguez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "rbd_001",
+    "region_id": "reg_east",
+    "district_id": "dist_st_1",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "os_001",
+    "name": "Carlos Jones",
+    "territory_id": "acct_0004",
+    "hcp_ids": [
+      "hcp_0010",
+      "hcp_0011"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OH",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_001",
+    "region_id": "reg_east",
+    "district_id": "dist_st_1",
+    "account_ids": [
+      "acct_0004"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "os_002",
+    "name": "Sofia Hernandez",
+    "territory_id": "acct_0001",
+    "hcp_ids": [
+      "hcp_0001",
+      "hcp_0002"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OI",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_001",
+    "region_id": "reg_east",
+    "district_id": "dist_st_1",
+    "account_ids": [
+      "acct_0001"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "dm_002",
+    "name": "Elizabeth Okafor",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "rbd_001",
+    "region_id": "reg_east",
+    "district_id": "dist_st_2",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "os_003",
+    "name": "Priya Williams",
+    "territory_id": "acct_0002",
+    "hcp_ids": [
+      "hcp_0003",
+      "hcp_0004",
+      "hcp_0005",
+      "hcp_0006"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OI",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_002",
+    "region_id": "reg_east",
+    "district_id": "dist_st_2",
+    "account_ids": [
+      "acct_0002"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "os_004",
+    "name": "James Okafor",
+    "territory_id": "acct_0003",
+    "hcp_ids": [
+      "hcp_0007",
+      "hcp_0008",
+      "hcp_0009"
+    ],
+    "product_ids": [
+      "brand_carvykti"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OK",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_002",
+    "region_id": "reg_east",
+    "district_id": "dist_st_2",
+    "account_ids": [
+      "acct_0003"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "rbd_002",
+    "name": "Fatima Singh",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "RBD",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "nsd_001",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "dm_003",
+    "name": "Omar Rodriguez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "rbd_002",
+    "region_id": "reg_west",
+    "district_id": "dist_st_1",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "os_005",
+    "name": "John Nguyen",
+    "territory_id": "acct_0009",
+    "hcp_ids": [
+      "hcp_0024",
+      "hcp_0025"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OH",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_003",
+    "region_id": "reg_west",
+    "district_id": "dist_st_1",
+    "account_ids": [
+      "acct_0009"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "os_006",
+    "name": "Robert Davis",
+    "territory_id": "acct_0011",
+    "hcp_ids": [
+      "hcp_0030",
+      "hcp_0031",
+      "hcp_0032",
+      "hcp_0033"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OI",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_003",
+    "region_id": "reg_west",
+    "district_id": "dist_st_1",
+    "account_ids": [
+      "acct_0011"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "dm_004",
+    "name": "Wei Martinez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "rbd_002",
+    "region_id": "reg_west",
+    "district_id": "dist_st_2",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "os_007",
+    "name": "Jennifer Okafor",
+    "territory_id": "acct_0010",
+    "hcp_ids": [
+      "hcp_0026",
+      "hcp_0027",
+      "hcp_0028",
+      "hcp_0029"
+    ],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OI",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_004",
+    "region_id": "reg_west",
+    "district_id": "dist_st_2",
+    "account_ids": [
+      "acct_0010"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "os_008",
+    "name": "Nina Ali",
+    "territory_id": "acct_0008",
+    "hcp_ids": [
+      "hcp_0020",
+      "hcp_0021",
+      "hcp_0022",
+      "hcp_0023"
+    ],
+    "product_ids": [
+      "brand_carvykti"
+    ],
+    "role": "OS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "250-OK",
+    "therapeutic_area": "Heme",
+    "manager_id": "dm_004",
+    "region_id": "reg_west",
+    "district_id": "dist_st_2",
+    "account_ids": [
+      "acct_0008"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "rbd_003",
+    "name": "Elizabeth Lopez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "RBD",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "nsd_002",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "dm_005",
+    "name": "Sofia Brown",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "rbd_003",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_1",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "is_001",
+    "name": "John Rodriguez",
+    "territory_id": "acct_0012",
+    "hcp_ids": [
+      "hcp_0034",
+      "hcp_0035",
+      "hcp_0036",
+      "hcp_0037",
+      "hcp_0038",
+      "hcp_0039"
+    ],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "IS",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "dm_005",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_1",
+    "account_ids": [
+      "acct_0012",
+      "acct_0013"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "is_002",
+    "name": "Patricia Brown",
+    "territory_id": "acct_0007",
+    "hcp_ids": [
+      "hcp_0016",
+      "hcp_0017",
+      "hcp_0018",
+      "hcp_0019"
+    ],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "IS",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "dm_005",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_1",
+    "account_ids": [
+      "acct_0007"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "dm_006",
+    "name": "Leila Khan",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [],
+    "role": "DM",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "rbd_003",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_2",
+    "account_ids": [],
+    "can_promote": true
+  },
+  {
+    "id": "is_003",
+    "name": "John Rodriguez",
+    "territory_id": "acct_0006",
+    "hcp_ids": [
+      "hcp_0014",
+      "hcp_0015",
+      "hcp_0040",
+      "hcp_0041"
+    ],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "IS",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "dm_006",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_2",
+    "account_ids": [
+      "acct_0006",
+      "acct_0014"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "is_004",
+    "name": "Elizabeth Lopez",
+    "territory_id": "acct_0005",
+    "hcp_ids": [
+      "hcp_0012",
+      "hcp_0013"
+    ],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "IS",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "Immunology",
+    "manager_id": "dm_006",
+    "region_id": "reg_east",
+    "district_id": "dist_imm_2",
+    "account_ids": [
+      "acct_0005"
+    ],
+    "can_promote": true
+  },
+  {
+    "id": "msl_001",
+    "name": "Michael Ali",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "MSL",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [
+      "acct_0001",
+      "acct_0002",
+      "acct_0003",
+      "acct_0004"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "frm_001",
+    "name": "Priya Miller",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "FRM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [
+      "acct_0001",
+      "acct_0002",
+      "acct_0003",
+      "acct_0004"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "oce_001",
+    "name": "Sofia Hernandez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "OCE",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [
+      "acct_0001",
+      "acct_0002",
+      "acct_0003",
+      "acct_0004"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "kam_001",
+    "name": "David Sharma",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "KAM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [
+      "acct_0001",
+      "acct_0002",
+      "acct_0003",
+      "acct_0004",
+      "acct_0005",
+      "acct_0006",
+      "acct_0007"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "abs_001",
+    "name": "Mei Rodriguez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "ABS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme (bispecifics)",
+    "manager_id": "",
+    "region_id": "reg_east",
+    "district_id": "",
+    "account_ids": [
+      "acct_0001",
+      "acct_0002",
+      "acct_0003",
+      "acct_0004"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "msl_002",
+    "name": "Mary Williams",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "MSL",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [
+      "acct_0008",
+      "acct_0009",
+      "acct_0010",
+      "acct_0011"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "frm_002",
+    "name": "Ravi Chen",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "FRM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [
+      "acct_0008",
+      "acct_0009",
+      "acct_0010",
+      "acct_0011"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "oce_002",
+    "name": "David Johnson",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "OCE",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [
+      "acct_0008",
+      "acct_0009",
+      "acct_0010",
+      "acct_0011"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "kam_002",
+    "name": "James Patel",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_darzalex",
+      "brand_tecvayli",
+      "brand_talvey",
+      "brand_carvykti"
+    ],
+    "role": "KAM",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme",
+    "manager_id": "",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [
+      "acct_0008",
+      "acct_0009",
+      "acct_0010",
+      "acct_0011",
+      "acct_0012",
+      "acct_0013",
+      "acct_0014"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "abs_002",
+    "name": "John Hernandez",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_tecvayli",
+      "brand_talvey"
+    ],
+    "role": "ABS",
+    "division": "Oncology",
+    "disease_group": "Heme",
+    "sleeve": "",
+    "therapeutic_area": "Heme (bispecifics)",
+    "manager_id": "",
+    "region_id": "reg_west",
+    "district_id": "",
+    "account_ids": [
+      "acct_0008",
+      "acct_0009",
+      "acct_0010",
+      "acct_0011"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "msl_003",
+    "name": "David Garcia",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "MSL",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "",
+    "manager_id": "",
+    "region_id": "",
+    "district_id": "",
+    "account_ids": [
+      "acct_0005",
+      "acct_0006",
+      "acct_0007",
+      "acct_0012",
+      "acct_0013",
+      "acct_0014"
+    ],
+    "can_promote": false
+  },
+  {
+    "id": "frm_003",
+    "name": "Leila Okafor",
+    "territory_id": "",
+    "hcp_ids": [],
+    "product_ids": [
+      "brand_tremfya"
+    ],
+    "role": "FRM",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology",
+    "sleeve": "",
+    "therapeutic_area": "",
+    "manager_id": "",
+    "region_id": "",
+    "district_id": "",
+    "account_ids": [
+      "acct_0005",
+      "acct_0006",
+      "acct_0007",
+      "acct_0012",
+      "acct_0013",
+      "acct_0014"
+    ],
+    "can_promote": false
+  }
+]

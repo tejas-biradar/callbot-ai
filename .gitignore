@@ -1,0 +1,71 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Python (callbot engine)
+# ─────────────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Secrets & local config (NEVER commit) — holds the live OPENAI_API_KEY
+.env
+.env.*
+!.env.example
+
+# Generated state / persistence artifacts
+callbot_snapshot.json
+*.snapshot.json
+# default JsonlDownstreamSink landing file
+callbot_downstream.jsonl
+# SQLite graph_backend / local durable stores
+*.sqlite
+*.sqlite3
+*.db
+
+# call forensics / tracing (flight-recorder JSONL; live trace feed is in-memory)
+forensics/
+traces/
+*.trace.jsonl
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Web (React/Vite cockpit — web/)
+# ─────────────────────────────────────────────────────────────────────────────
+node_modules/
+web/dist/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Vite local env overrides (keep web/.env.example tracked)
+web/.env.local
+web/.env.*.local
+
+# Vitest / coverage
+coverage/
+
+# Playwright (e2e screenshots & reports)
+web/screenshots/
+web/playwright-report/
+web/test-results/
+
+# npm/yarn/pnpm logs & debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Editors / OS
+# ─────────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

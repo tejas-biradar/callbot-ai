@@ -1,0 +1,74 @@
+[
+  {
+    "id": "hcp_sharma",
+    "name": "Dr. Sharma",
+    "aliases": [
+      "sharma",
+      "dr sharma"
+    ],
+    "specialty": "Cardiology",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "T1"
+  },
+  {
+    "id": "hcp_chen",
+    "name": "Dr. Chen",
+    "aliases": [
+      "chen",
+      "dr chen"
+    ],
+    "specialty": "Neurology",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "T1"
+  },
+  {
+    "id": "hcp_patel",
+    "name": "Dr. Patel",
+    "aliases": [
+      "patel",
+      "dr patel"
+    ],
+    "specialty": "Cardiology",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "T1"
+  },
+  {
+    "id": "hcp_nguyen",
+    "name": "Dr. Nguyen",
+    "aliases": [
+      "nguyen",
+      "dr nguyen"
+    ],
+    "specialty": "Pulmonology",
+    "tier": "B",
+    "segment": "Growth",
+    "territory_id": "T1"
+  },
+  {
+    "id": "hcp_okafor",
+    "name": "Dr. Okafor",
+    "aliases": [
+      "okafor",
+      "dr okafor"
+    ],
+    "specialty": "General Practice",
+    "tier": "C",
+    "segment": "Maintenance",
+    "territory_id": "T1"
+  },
+  {
+    "id": "hcp_russo",
+    "name": "Dr. Russo",
+    "aliases": [
+      "russo",
+      "dr russo"
+    ],
+    "specialty": "Cardiology",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "T1"
+  }
+]
