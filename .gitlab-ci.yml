@@ -46,4 +46,4 @@ build_and_push:
     - docker rmi $REPOSITORY_URI:latest || true
 
   only:
-    - main
+    - development
