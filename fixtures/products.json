@@ -1,0 +1,28 @@
+[
+  {
+    "id": "prod_cardiox",
+    "name": "Cardiox",
+    "aliases": [
+      "cardio x",
+      "cardiax",
+      "cardio-x"
+    ]
+  },
+  {
+    "id": "prod_neuroline",
+    "name": "Neuroline",
+    "aliases": [
+      "neuro line",
+      "neuro-line"
+    ]
+  },
+  {
+    "id": "prod_pulmoease",
+    "name": "Pulmoease",
+    "aliases": [
+      "pulmo ease",
+      "pulmo-ease",
+      "pulmease"
+    ]
+  }
+]

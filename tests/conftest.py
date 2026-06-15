@@ -1,0 +1,24 @@
+"""Test-session guard: force EVERY model role to the offline `mock` provider.
+
+`pytest` must be fully offline — no test may hit a real model API. The local `.env`
+sets real providers for some roles (e.g. `CLASSIFIER_PROVIDER=openai`,
+`INCALL_PROVIDER=openai`); without this guard, tests that build a system but don't
+explicitly pin every provider would silently make real API calls (slow, flaky,
+nondeterministic). Setting these in `os.environ` here overrides `.env` (env vars
+take precedence over the dotenv file in pydantic-settings) while still letting a
+test pass an explicit provider kwarg if it ever needs to.
+"""
+
+from __future__ import annotations
+
+import os
+
+for _var in (
+    "LARGE_PROVIDER",
+    "SMALL_PROVIDER",
+    "CLASSIFIER_PROVIDER",
+    "EXTRACTOR_PROVIDER",
+    "INCALL_PROVIDER",
+    "WRITEBACK_PROVIDER",
+):
+    os.environ[_var] = "mock"

@@ -1,0 +1,658 @@
+[
+  {
+    "id": "hcp_0001",
+    "name": "Dr. John Reyes",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "terr_st_01",
+    "account_ids": [
+      "acct_0001"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0002",
+    "name": "Dr. Mary Smith",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_01",
+    "account_ids": [
+      "acct_0001"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0003",
+    "name": "Dr. Kenji Hernandez",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "C",
+    "segment": "Maintain",
+    "territory_id": "terr_st_02",
+    "account_ids": [
+      "acct_0002"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0004",
+    "name": "Dr. Sanjay Singh",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_02",
+    "account_ids": [
+      "acct_0002"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0005",
+    "name": "Dr. Kenji Chen",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Growth",
+    "territory_id": "terr_st_02",
+    "account_ids": [
+      "acct_0002"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0006",
+    "name": "Dr. Michael Patel",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "terr_st_02",
+    "account_ids": [
+      "acct_0002"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0007",
+    "name": "Dr. Mary Reyes",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_03",
+    "account_ids": [
+      "acct_0003"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0008",
+    "name": "Dr. Robert Khan",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Growth",
+    "territory_id": "terr_st_03",
+    "account_ids": [
+      "acct_0003"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0009",
+    "name": "Dr. Kenji Williams",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_03",
+    "account_ids": [
+      "acct_0003"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0010",
+    "name": "Dr. David Okafor",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "terr_st_04",
+    "account_ids": [
+      "acct_0004"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0011",
+    "name": "Dr. Wei Miller",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_04",
+    "account_ids": [
+      "acct_0004"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0012",
+    "name": "Dr. Sanjay Kim",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "terr_st_05",
+    "account_ids": [
+      "acct_0005"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0013",
+    "name": "Dr. Mary Davis",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "A",
+    "segment": "Growth",
+    "territory_id": "terr_st_05",
+    "account_ids": [
+      "acct_0005"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0014",
+    "name": "Dr. Michael Hernandez",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "B",
+    "segment": "Maintain",
+    "territory_id": "terr_st_06",
+    "account_ids": [
+      "acct_0006"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0015",
+    "name": "Dr. John Rodriguez",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_06",
+    "account_ids": [
+      "acct_0006"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0016",
+    "name": "Dr. Wei Davis",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "A",
+    "segment": "Maintain",
+    "territory_id": "terr_st_07",
+    "account_ids": [
+      "acct_0007"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0017",
+    "name": "Dr. Mary Brown",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_07",
+    "account_ids": [
+      "acct_0007"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0018",
+    "name": "Dr. Fatima Williams",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "B",
+    "segment": "Maintain",
+    "territory_id": "terr_st_07",
+    "account_ids": [
+      "acct_0007"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0019",
+    "name": "Dr. Omar Rodriguez",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "C",
+    "segment": "High Potential",
+    "territory_id": "terr_st_07",
+    "account_ids": [
+      "acct_0007"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0020",
+    "name": "Dr. Patricia Martinez",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "terr_st_08",
+    "account_ids": [
+      "acct_0008"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0021",
+    "name": "Dr. James Reyes",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "terr_st_08",
+    "account_ids": [
+      "acct_0008"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0022",
+    "name": "Dr. Ravi Martinez",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "C",
+    "segment": "Established",
+    "territory_id": "terr_st_08",
+    "account_ids": [
+      "acct_0008"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0023",
+    "name": "Dr. Wei Garcia",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "C",
+    "segment": "High Potential",
+    "territory_id": "terr_st_08",
+    "account_ids": [
+      "acct_0008"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0024",
+    "name": "Dr. Elizabeth Davis",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_09",
+    "account_ids": [
+      "acct_0009"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0025",
+    "name": "Dr. Robert Reyes",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_09",
+    "account_ids": [
+      "acct_0009"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0026",
+    "name": "Dr. David Sharma",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "C",
+    "segment": "Maintain",
+    "territory_id": "terr_st_10",
+    "account_ids": [
+      "acct_0010"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0027",
+    "name": "Dr. Nina Reyes",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Growth",
+    "territory_id": "terr_st_10",
+    "account_ids": [
+      "acct_0010"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0028",
+    "name": "Dr. Sofia Hernandez",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Maintain",
+    "territory_id": "terr_st_10",
+    "account_ids": [
+      "acct_0010"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0029",
+    "name": "Dr. Patricia Davis",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "terr_st_10",
+    "account_ids": [
+      "acct_0010"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0030",
+    "name": "Dr. James Williams",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_11",
+    "account_ids": [
+      "acct_0011"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0031",
+    "name": "Dr. Mary Patel",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_11",
+    "account_ids": [
+      "acct_0011"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0032",
+    "name": "Dr. Sofia Russo",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "A",
+    "segment": "Established",
+    "territory_id": "terr_st_11",
+    "account_ids": [
+      "acct_0011"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0033",
+    "name": "Dr. Linda Russo",
+    "aliases": [],
+    "specialty": "Hematologist-Oncologist",
+    "tier": "B",
+    "segment": "Established",
+    "territory_id": "terr_st_11",
+    "account_ids": [
+      "acct_0011"
+    ],
+    "division": "Oncology",
+    "disease_groups": [
+      "Heme"
+    ]
+  },
+  {
+    "id": "hcp_0034",
+    "name": "Dr. Aisha Chen",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_12",
+    "account_ids": [
+      "acct_0012"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0035",
+    "name": "Dr. Mary Kim",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_12",
+    "account_ids": [
+      "acct_0012"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0036",
+    "name": "Dr. Michael Miller",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "C",
+    "segment": "Maintain",
+    "territory_id": "terr_st_12",
+    "account_ids": [
+      "acct_0012"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0037",
+    "name": "Dr. Linda Williams",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "B",
+    "segment": "High Potential",
+    "territory_id": "terr_st_13",
+    "account_ids": [
+      "acct_0013"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0038",
+    "name": "Dr. Ravi Khan",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "A",
+    "segment": "High Potential",
+    "territory_id": "terr_st_13",
+    "account_ids": [
+      "acct_0013"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0039",
+    "name": "Dr. Jennifer Chen",
+    "aliases": [],
+    "specialty": "Dermatologist",
+    "tier": "B",
+    "segment": "Maintain",
+    "territory_id": "terr_st_13",
+    "account_ids": [
+      "acct_0013"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Dermatology"
+    ]
+  },
+  {
+    "id": "hcp_0040",
+    "name": "Dr. James Kim",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "B",
+    "segment": "Maintain",
+    "territory_id": "terr_st_14",
+    "account_ids": [
+      "acct_0014"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  },
+  {
+    "id": "hcp_0041",
+    "name": "Dr. Aisha Ali",
+    "aliases": [],
+    "specialty": "Gastroenterologist",
+    "tier": "C",
+    "segment": "Maintain",
+    "territory_id": "terr_st_14",
+    "account_ids": [
+      "acct_0014"
+    ],
+    "division": "Immunology",
+    "disease_groups": [
+      "Gastroenterology"
+    ]
+  }
+]

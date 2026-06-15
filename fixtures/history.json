@@ -1,0 +1,342 @@
+{
+  "reps": [
+    {
+      "id": "rep1",
+      "name": "Alex Morgan",
+      "territory_id": "T1",
+      "hcp_ids": [
+        "hcp_sharma",
+        "hcp_chen",
+        "hcp_patel",
+        "hcp_nguyen",
+        "hcp_okafor",
+        "hcp_russo"
+      ],
+      "product_ids": [
+        "prod_cardiox",
+        "prod_neuroline",
+        "prod_pulmoease"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "id": "int_chen_001",
+      "hcp_id": "hcp_chen",
+      "rep_id": "rep1",
+      "date": "2026-04-10",
+      "products_discussed": [
+        "prod_neuroline"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_neuroline",
+          "qty": 6
+        }
+      ],
+      "key_points": "Dr. Chen expressed interest in Neuroline for treatment-resistant cases. Reviewed the Phase III data together. She asked about long-term safety data.",
+      "objections": [
+        "Concerned about insurance coverage and prior-auth burden"
+      ],
+      "commitments": [
+        "Send the insurance coverage summary"
+      ],
+      "sentiment": "positive",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    },
+    {
+      "id": "int_chen_002",
+      "hcp_id": "hcp_chen",
+      "rep_id": "rep1",
+      "date": "2026-05-15",
+      "products_discussed": [
+        "prod_neuroline",
+        "prod_cardiox"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_neuroline",
+          "qty": 4
+        }
+      ],
+      "key_points": "Followed up on insurance coverage. Dr. Chen confirmed prior-auth was approved for two patients. Briefly introduced Cardiox for co-morbid cardiology cases.",
+      "objections": [],
+      "commitments": [
+        "Share Cardiox dosing guide"
+      ],
+      "sentiment": "positive",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    },
+    {
+      "id": "int_patel_001",
+      "hcp_id": "hcp_patel",
+      "rep_id": "rep1",
+      "date": "2026-05-01",
+      "products_discussed": [
+        "prod_cardiox"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_cardiox",
+          "qty": 10
+        }
+      ],
+      "key_points": "Dr. Patel is receptive to Cardiox for high-risk HF patients. Discussed the RALES sub-analysis. She raised a concern about the pricing vs generic alternatives.",
+      "objections": [
+        "Price compared to generic alternatives"
+      ],
+      "commitments": [
+        "Send the head-to-head comparison study"
+      ],
+      "sentiment": "neutral",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    },
+    {
+      "id": "int_nguyen_001",
+      "hcp_id": "hcp_nguyen",
+      "rep_id": "rep1",
+      "date": "2026-05-20",
+      "products_discussed": [
+        "prod_pulmoease"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_pulmoease",
+          "qty": 8
+        }
+      ],
+      "key_points": "Dr. Nguyen is interested in Pulmoease for moderate COPD patients. Reviewed inhaler technique and step-therapy requirements.",
+      "objections": [
+        "Step-therapy requirements delay first prescription"
+      ],
+      "commitments": [
+        "Provide step-therapy exception letter template"
+      ],
+      "sentiment": "neutral",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    },
+    {
+      "id": "int_okafor_001",
+      "hcp_id": "hcp_okafor",
+      "rep_id": "rep1",
+      "date": "2026-05-25",
+      "products_discussed": [
+        "prod_cardiox",
+        "prod_pulmoease"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_cardiox",
+          "qty": 4
+        },
+        {
+          "product_id": "prod_pulmoease",
+          "qty": 4
+        }
+      ],
+      "key_points": "Brief drop-in visit. Dr. Okafor is cautious about adding new medications for elderly patients. Left samples for both products.",
+      "objections": [
+        "Polypharmacy concern in elderly patients"
+      ],
+      "commitments": [],
+      "sentiment": "neutral",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    },
+    {
+      "id": "int_russo_001",
+      "hcp_id": "hcp_russo",
+      "rep_id": "rep1",
+      "date": "2026-05-28",
+      "products_discussed": [
+        "prod_cardiox"
+      ],
+      "samples": [
+        {
+          "product_id": "prod_cardiox",
+          "qty": 12
+        }
+      ],
+      "key_points": "Dr. Russo is an early adopter and has already started three patients on Cardiox. Asked about the speaker program and CME opportunities.",
+      "objections": [],
+      "commitments": [
+        "Invite to the June Cardiox speaker dinner"
+      ],
+      "sentiment": "positive",
+      "adverse_event_flag": false,
+      "raw_transcript": ""
+    }
+  ],
+  "commitments": [
+    {
+      "id": "cmt_chen_001",
+      "hcp_id": "hcp_chen",
+      "text": "Send the insurance coverage summary for Neuroline",
+      "created_call_id": "int_chen_001",
+      "status": "closed",
+      "due": "2026-04-17"
+    },
+    {
+      "id": "cmt_chen_002",
+      "hcp_id": "hcp_chen",
+      "text": "Share Cardiox dosing guide",
+      "created_call_id": "int_chen_002",
+      "status": "open",
+      "due": "2026-05-22"
+    },
+    {
+      "id": "cmt_patel_001",
+      "hcp_id": "hcp_patel",
+      "text": "Send the head-to-head comparison study for Cardiox vs generics",
+      "created_call_id": "int_patel_001",
+      "status": "open",
+      "due": "2026-05-08"
+    },
+    {
+      "id": "cmt_nguyen_001",
+      "hcp_id": "hcp_nguyen",
+      "text": "Provide step-therapy exception letter template for Pulmoease",
+      "created_call_id": "int_nguyen_001",
+      "status": "open",
+      "due": "2026-05-27"
+    },
+    {
+      "id": "cmt_russo_001",
+      "hcp_id": "hcp_russo",
+      "text": "Invite Dr. Russo to the June Cardiox speaker dinner",
+      "created_call_id": "int_russo_001",
+      "status": "open",
+      "due": "2026-06-10"
+    }
+  ],
+  "objections": [
+    {
+      "id": "obj_chen_001",
+      "hcp_id": "hcp_chen",
+      "text": "Concerned about insurance coverage and prior-auth burden for Neuroline",
+      "created_call_id": "int_chen_001",
+      "status": "addressed"
+    },
+    {
+      "id": "obj_patel_001",
+      "hcp_id": "hcp_patel",
+      "text": "Price of Cardiox compared to generic alternatives",
+      "created_call_id": "int_patel_001",
+      "status": "open"
+    },
+    {
+      "id": "obj_nguyen_001",
+      "hcp_id": "hcp_nguyen",
+      "text": "Step-therapy requirements delay first Pulmoease prescription",
+      "created_call_id": "int_nguyen_001",
+      "status": "open"
+    },
+    {
+      "id": "obj_okafor_001",
+      "hcp_id": "hcp_okafor",
+      "text": "Polypharmacy concern for elderly patients on multiple agents",
+      "created_call_id": "int_okafor_001",
+      "status": "open"
+    }
+  ],
+  "cached_agendas": {
+    "hcp_chen": [
+      {
+        "id": "ag_chen_001",
+        "hcp_id": "hcp_chen",
+        "target_slot": "commitments_next_steps",
+        "phrased_question": "Did you have a chance to review the Cardiox dosing guide I sent over?",
+        "rationale": "Open commitment from 2026-05-15 visit \u2014 Cardiox dosing guide not yet confirmed.",
+        "priority": 1.0,
+        "source_facts": [
+          "Open commitment: Share Cardiox dosing guide (int_chen_002)"
+        ],
+        "cold_start": false
+      },
+      {
+        "id": "ag_chen_002",
+        "hcp_id": "hcp_chen",
+        "target_slot": "products_discussed",
+        "phrased_question": "Were you able to start any patients on Neuroline since we last spoke?",
+        "rationale": "Neuroline was key focus of both prior visits; tracking prescription uptake.",
+        "priority": 0.9,
+        "source_facts": [
+          "Neuroline discussed in int_chen_001 and int_chen_002",
+          "Prior-auth approved for two patients (int_chen_002)"
+        ],
+        "cold_start": false
+      },
+      {
+        "id": "ag_chen_003",
+        "hcp_id": "hcp_chen",
+        "target_slot": "samples",
+        "phrased_question": "How are you finding the Neuroline samples \u2014 do you need a top-up?",
+        "rationale": "Samples left in both prior visits; check utilization.",
+        "priority": 0.7,
+        "source_facts": [
+          "6 Neuroline samples left (int_chen_001)",
+          "4 Neuroline samples left (int_chen_002)"
+        ],
+        "cold_start": false
+      }
+    ],
+    "hcp_patel": [
+      {
+        "id": "ag_patel_001",
+        "hcp_id": "hcp_patel",
+        "target_slot": "commitments_next_steps",
+        "phrased_question": "Were you able to look at the head-to-head comparison study for Cardiox I sent over?",
+        "rationale": "Open commitment from 2026-05-01 \u2014 comparison study still outstanding.",
+        "priority": 1.0,
+        "source_facts": [
+          "Open commitment: Send head-to-head comparison study (int_patel_001)"
+        ],
+        "cold_start": false
+      },
+      {
+        "id": "ag_patel_002",
+        "hcp_id": "hcp_patel",
+        "target_slot": "objections",
+        "phrased_question": "Has the pricing concern for Cardiox been addressed since we last met?",
+        "rationale": "Open objection about pricing vs generics needs follow-up.",
+        "priority": 0.95,
+        "source_facts": [
+          "Open objection: Price vs generics (obj_patel_001)"
+        ],
+        "cold_start": false
+      }
+    ],
+    "hcp_nguyen": [
+      {
+        "id": "ag_nguyen_001",
+        "hcp_id": "hcp_nguyen",
+        "target_slot": "commitments_next_steps",
+        "phrased_question": "Did the step-therapy exception letter help get Pulmoease approved for your patients?",
+        "rationale": "Open commitment: step-therapy exception letter.",
+        "priority": 1.0,
+        "source_facts": [
+          "Open commitment: step-therapy exception letter (int_nguyen_001)"
+        ],
+        "cold_start": false
+      }
+    ],
+    "hcp_russo": [
+      {
+        "id": "ag_russo_001",
+        "hcp_id": "hcp_russo",
+        "target_slot": "commitments_next_steps",
+        "phrased_question": "Have you received the invite for the June Cardiox speaker dinner?",
+        "rationale": "Open commitment: June speaker dinner invite.",
+        "priority": 1.0,
+        "source_facts": [
+          "Open commitment: June Cardiox speaker dinner (int_russo_001)"
+        ],
+        "cold_start": false
+      }
+    ]
+  }
+}

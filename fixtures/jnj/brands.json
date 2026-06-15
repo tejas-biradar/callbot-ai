@@ -1,0 +1,54 @@
+[
+  {
+    "id": "brand_darzalex",
+    "name": "Darzalex",
+    "aliases": [
+      "dara",
+      "darzalex faspro"
+    ],
+    "generic_name": "daratumumab",
+    "division": "Oncology",
+    "disease_group": "Heme"
+  },
+  {
+    "id": "brand_tecvayli",
+    "name": "Tecvayli",
+    "aliases": [
+      "tec"
+    ],
+    "generic_name": "teclistamab",
+    "division": "Oncology",
+    "disease_group": "Heme"
+  },
+  {
+    "id": "brand_talvey",
+    "name": "Talvey",
+    "aliases": [
+      "tal"
+    ],
+    "generic_name": "talquetamab",
+    "division": "Oncology",
+    "disease_group": "Heme"
+  },
+  {
+    "id": "brand_carvykti",
+    "name": "Carvykti",
+    "aliases": [
+      "car-t",
+      "cilta-cel"
+    ],
+    "generic_name": "ciltacabtagene autoleucel",
+    "division": "Oncology",
+    "disease_group": "Heme"
+  },
+  {
+    "id": "brand_tremfya",
+    "name": "Tremfya",
+    "aliases": [
+      "guselkumab"
+    ],
+    "generic_name": "guselkumab",
+    "division": "Immunology",
+    "disease_group": "Dermatology/Gastroenterology"
+  }
+]

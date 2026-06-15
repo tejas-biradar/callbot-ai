@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "callbot"
+version = "0.1.0"
+description = "Conversational call-logging assistant (two-speed, GraphRAG)"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "python-dotenv>=1.0",
+    "networkx>=3.2",
+    "rapidfuzz>=3.6",
+    "numpy>=1.26",
+    "openai>=1.40",
+    "google-genai>=0.3",
+]
+
+[project.optional-dependencies]
+embedding = ["sentence-transformers>=2.7"]
+api = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+postgres = ["psycopg[binary]>=3.1"]
+otel = ["opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20"]
+dev = ["pytest>=8.0", "ruff>=0.5", "black>=24.0", "mypy>=1.10", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+include = ["callbot*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.black]
+line-length = 100

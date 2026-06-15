@@ -1,0 +1,224 @@
+[
+  {
+    "id": "acct_0001",
+    "name": "Boston Medical Center",
+    "account_type": "Community Oncology Practice",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_01",
+    "city": "Boston",
+    "state": "MA",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0002",
+    "name": "New York Specialty Group",
+    "account_type": "NCI-Designated Cancer Center",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_02",
+    "city": "New York",
+    "state": "NY",
+    "barriers": [
+      "Formulary: Darzalex requires P&T committee review (next review Q3)",
+      "340B acquisition dynamics influencing regimen selection"
+    ],
+    "insights": [
+      "P&T expected to add Tecvayli to formulary next quarter",
+      "Strong nurse-navigator team \u2014 OCE engagement is high-yield"
+    ]
+  },
+  {
+    "id": "acct_0003",
+    "name": "Atlanta Medical Center",
+    "account_type": "Community Oncology Practice",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_03",
+    "city": "Atlanta",
+    "state": "GA",
+    "barriers": [
+      "340B acquisition dynamics influencing regimen selection"
+    ],
+    "insights": [
+      "Competitor entrenched in 1L; opportunity in relapsed/refractory"
+    ]
+  },
+  {
+    "id": "acct_0004",
+    "name": "Philadelphia Medical Center",
+    "account_type": "Academic Medical Center",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_04",
+    "city": "Philadelphia",
+    "state": "PA",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0005",
+    "name": "New York Specialty Group",
+    "account_type": "Academic Medical Center",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_05",
+    "city": "New York",
+    "state": "NY",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0006",
+    "name": "Atlanta Health System",
+    "account_type": "Dermatology Clinic",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_06",
+    "city": "Atlanta",
+    "state": "GA",
+    "barriers": [
+      "Dermatology pathway currently favors a competitor IL-23 inhibitor"
+    ],
+    "insights": [
+      "Large psoriasis / PsA panel; IL-23 class growing at this account"
+    ]
+  },
+  {
+    "id": "acct_0007",
+    "name": "Philadelphia Specialty Group",
+    "account_type": "Gastroenterology Practice",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_east",
+    "territory_id": "terr_st_07",
+    "city": "Philadelphia",
+    "state": "PA",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0008",
+    "name": "Los Angeles Specialty Group",
+    "account_type": "Community Oncology Practice",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_08",
+    "city": "Los Angeles",
+    "state": "CA",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0009",
+    "name": "Denver Clinic",
+    "account_type": "NCI-Designated Cancer Center",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_09",
+    "city": "Denver",
+    "state": "CO",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0010",
+    "name": "Seattle Cancer Institute",
+    "account_type": "Integrated Delivery Network",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_10",
+    "city": "Seattle",
+    "state": "WA",
+    "barriers": [
+      "Prior authorization required for all bispecifics (Tecvayli/Talvey)"
+    ],
+    "insights": [
+      "Competitor entrenched in 1L; opportunity in relapsed/refractory"
+    ]
+  },
+  {
+    "id": "acct_0011",
+    "name": "Denver Medical Center",
+    "account_type": "Academic Medical Center",
+    "division_focus": [
+      "Oncology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_11",
+    "city": "Denver",
+    "state": "CO",
+    "barriers": [
+      "Formulary: Darzalex requires P&T committee review (next review Q3)"
+    ],
+    "insights": [
+      "Strong nurse-navigator team \u2014 OCE engagement is high-yield"
+    ]
+  },
+  {
+    "id": "acct_0012",
+    "name": "Los Angeles Medical Center",
+    "account_type": "Academic Medical Center",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_12",
+    "city": "Los Angeles",
+    "state": "CA",
+    "barriers": [
+      "Dermatology pathway currently favors a competitor IL-23 inhibitor"
+    ],
+    "insights": [
+      "Large psoriasis / PsA panel; IL-23 class growing at this account"
+    ]
+  },
+  {
+    "id": "acct_0013",
+    "name": "Seattle Clinic",
+    "account_type": "Dermatology Clinic",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_13",
+    "city": "Seattle",
+    "state": "WA",
+    "barriers": [],
+    "insights": []
+  },
+  {
+    "id": "acct_0014",
+    "name": "Seattle Clinic",
+    "account_type": "Dermatology Clinic",
+    "division_focus": [
+      "Immunology"
+    ],
+    "region_id": "reg_west",
+    "territory_id": "terr_st_14",
+    "city": "Seattle",
+    "state": "WA",
+    "barriers": [],
+    "insights": []
+  }
+]

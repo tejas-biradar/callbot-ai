@@ -1,0 +1,720 @@
+"""FastAPI service — end-to-end call-logging API for testing & validation.
+
+Exposes the REAL pipeline over HTTP, identical to the graded QA path:
+graph-grounded agenda, comprehension classifier, entity surfacing, natural SLM phrasing,
+§4a in-call reasoning + rolling extraction in the background, fail-open AE routing, and
+end-of-call structured extraction (write-back).
+
+Run:
+    PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api          # serves on :8000
+    # or: ...python.exe -m uvicorn callbot.apps.api:app --port 8000
+Then open  http://127.0.0.1:8000/docs  for interactive Swagger UI.
+
+Typical flow:
+    POST /calls            {"rep_id":"rep1"}                  -> {session_id, hcp, agenda...}
+    POST /calls/{id}/turn  {"utterance":"I left 6 samples"}   -> {kind, reply, latency, ...}
+    GET  /calls/{id}                                          -> transcript + slots + latency
+    POST /calls/{id}/end                                      -> extracted Interaction
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from callbot.apps import forensics, trace
+from callbot.apps.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
+from callbot.apps.qa_suite import _safe_extract
+from callbot.config import load_settings
+from callbot.container import build_system
+from callbot.models import AEEvent, CallSession, SlotState, Turn, fact_id
+from callbot.session import (
+    apply_rolling_interaction,
+    enrich_from_utterance,
+    enrich_store_from_interaction,
+)
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def _phrase(small_llm, compliance, system_prompt: str, user_prompt: str):
+    """Stream the SLM reply quietly; return (guarded_text, ttft_ms, full_ms).
+
+    Resilient: if the model stalls/errors mid-stream, return whatever streamed so far
+    (possibly empty) instead of raising — the caller substitutes a deterministic fallback
+    so a turn can never die on a flaky API call."""
+    t0 = time.perf_counter()
+    ttft = None
+    parts: list[str] = []
+    try:
+        for chunk in small_llm.stream(system_prompt, [{"role": "user", "content": user_prompt}]):
+            if ttft is None:
+                ttft = (time.perf_counter() - t0) * 1000.0
+            parts.append(chunk)
+    except Exception:
+        pass  # stall/timeout -> return partial; caller falls back if empty
+    total = (time.perf_counter() - t0) * 1000.0
+    text = compliance.guard_output("".join(parts).strip())
+    return text, (ttft if ttft is not None else total), total
+
+
+def _fallback_reply(s, cs: "_Sess", action) -> str:
+    """Instant, LLM-free reply for the action (the passthrough phraser) — used when live
+    phrasing stalls/fails so the turn always completes with a sensible line."""
+    try:
+        hcp_ctx = cs.store.get_hcp_context(cs.session.hcp_id)
+    except Exception:
+        from callbot.models import HCP, HCPContext
+        hcp_ctx = HCPContext(hcp=HCP(id=cs.session.hcp_id, name="the HCP"))
+    try:
+        return s.phraser.phrase(action, hcp_ctx) or "Got it — noted."
+    except Exception:
+        return "Got it — noted."
+
+
+def _p50(xs: list[float]) -> Optional[int]:
+    if not xs:
+        return None
+    s = sorted(xs)
+    return round(s[len(s) // 2])
+
+
+@dataclass
+class _Sess:
+    session: CallSession
+    store: object
+    recent: list = field(default_factory=list)
+    ttfts: list = field(default_factory=list)
+    totals: list = field(default_factory=list)
+    prop_fut: Optional[Future] = None       # §4a proposal (computed last turn)
+    extract_fut: Optional[Future] = None     # rolling extraction
+    n_4a: int = 0
+    slots_seen: set = field(default_factory=set)  # slots already reported filled (for trace diff)
+
+
+# ---------------------------------------------------------------------------
+# app lifecycle — build the system once, wire background lanes
+# ---------------------------------------------------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Tests may inject a Settings via app.state.settings_override (e.g. the mock provider);
+    # production reads .env via load_settings().
+    settings = getattr(app.state, "settings_override", None) or load_settings()
+    # Wrap every role's LLM client in the demo tracer so the UI can show real backend
+    # transactions (fast vs background lanes). Pure observability — no behavior change.
+    s = build_system(settings, llm_wrapper=trace.make_wrapper(settings))
+    st = s.settings
+    app.state.sys = s
+    app.state.reasoner = None
+    if st.incall_reasoning_enabled and st.provider_for("incall") != "mock":
+        from callbot.incall_reasoner import LLMInCallReasoner
+        from callbot.llm.factory import build_llm_from_settings
+        # Wrap the §4a client in the tracer too, so its background calls show on the Wire /
+        # Engine Room (it's built here, separately from build_system's wiring).
+        incall_llm = trace.make_wrapper(st)("incall", build_llm_from_settings(st, "incall"))
+        app.state.reasoner = LLMInCallReasoner(incall_llm)
+    app.state.rolling_on = bool(getattr(st, "rolling_extraction_enabled", False))
+    app.state.roll_n = max(1, int(getattr(st, "rolling_extraction_every_n", 3)))
+    app.state.executor = ThreadPoolExecutor(max_workers=4)
+    app.state.sessions = {}
+    try:
+        yield
+    finally:
+        app.state.executor.shutdown(wait=False)
+
+
+app = FastAPI(
+    title="Callbot — Field Call-Logging Assistant API",
+    version="1.0",
+    description="End-to-end test/validation surface for the two-speed call-logging pipeline.",
+    lifespan=lifespan,
+)
+
+
+# ---------------------------------------------------------------------------
+# request models
+# ---------------------------------------------------------------------------
+
+class StartReq(BaseModel):
+    rep_id: str = "rep1"
+    hcp_id: Optional[str] = None  # omit to auto-pick the richest-history HCP for the rep
+
+
+class TurnReq(BaseModel):
+    utterance: str
+
+
+class FeedbackReq(BaseModel):
+    rating: int                       # +1 / -1 (or any score)
+    turn_index: Optional[int] = None  # omit for whole-call feedback
+    note: str = ""
+
+
+# ---------------------------------------------------------------------------
+# endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/health")
+def health():
+    st = app.state.sys.settings
+    return {
+        "status": "ok",
+        "models": {
+            "agenda": f"{st.provider_for('large')}:{st.model_for('large')}",
+            "phrasing": f"{st.provider_for('small')}:{st.model_for('small')}",
+            "classifier": f"{st.provider_for('classifier')}:{st.model_for('classifier')}",
+            "extractor": f"{st.provider_for('extract')}:{st.model_for('extract')}",
+            "incall": f"{st.provider_for('incall')}:{st.model_for('incall')}",
+        },
+        "background_lanes": {
+            "incall_4a": app.state.reasoner is not None,
+            "rolling_extraction": app.state.rolling_on,
+            "rolling_every_n": app.state.roll_n,
+        },
+        "active_sessions": len(app.state.sessions),
+        "working_set_loader": getattr(st, "working_set_loader", None),
+    }
+
+
+@app.get("/reps/{rep_id}/hcps")
+def list_hcps(rep_id: str):
+    s = app.state.sys
+    try:
+        store, _retr, _ = s.warmer.get(rep_id)
+    except Exception as e:
+        raise HTTPException(404, f"rep '{rep_id}' not found: {e}")
+    hcps = store.hcps_for_rep(rep_id)
+    return {
+        "rep_id": rep_id,
+        "hcps": [{"id": h.id, "name": getattr(h, "name", ""),
+                  "specialty": getattr(h, "specialty", "")} for h in hcps],
+    }
+
+
+@app.post("/calls")
+def start_call(req: StartReq):
+    s = app.state.sys
+    try:
+        store, _retr, _ = s.warmer.get(req.rep_id)
+    except Exception as e:
+        raise HTTPException(404, f"rep '{req.rep_id}' not found: {e}")
+    hcp_id = req.hcp_id or _richest_hcp(store, req.rep_id)
+    if not hcp_id:
+        raise HTTPException(404, f"no HCP found for rep '{req.rep_id}'")
+    try:
+        ctx = store.get_hcp_context(hcp_id)
+    except Exception as e:
+        raise HTTPException(404, f"HCP '{hcp_id}' not found: {e}")
+
+    # Create the session id up-front so the (one-time, slow) agenda generation on the
+    # large model is attributed to this session in the trace (the "oneshot" lane).
+    sid = uuid.uuid4().hex[:12]
+    agenda = store.get_cached_agenda(hcp_id)
+    agenda_ms = 0.0
+    if not agenda:
+        t0 = time.perf_counter()
+        with trace.session_scope(sid):
+            agenda = s.agenda_generator.generate(ctx)
+        agenda_ms = (time.perf_counter() - t0) * 1000.0
+        store.set_cached_agenda(hcp_id, agenda)
+
+    sess = CallSession(id=sid, hcp_id=hcp_id, rep_id=req.rep_id,
+                       slot_state=SlotState.fresh(), agenda=agenda)
+    cs = _Sess(session=sess, store=store)
+    app.state.sessions[sid] = cs
+    forensics.start(sid, rep_id=req.rep_id, hcp_id=hcp_id)
+
+    # Bot initiates the call: greet first (GREETING -> IDENTIFY) so the FE shows the bot's
+    # opening line before the rep speaks. Phrased via the SMALL model like any other turn.
+    greeting = ""
+    try:
+        ga = s.dialogue_manager.open_call(sess)
+        gsys, guser = _bot_prompt(ga.kind, "", "", opening=True,
+                                  rep_name=getattr(store, "rep_name", lambda: "")())
+        with trace.session_scope(sid):
+            greeting, _gt, _gtot = _phrase(s.small_llm, s.compliance, gsys, guser)
+        greeting = greeting.strip() or "Hi — ready to capture the details from your visit?"
+        sess.transcript.append(Turn(speaker="bot", text=greeting))
+        cs.recent.append(greeting)
+    except Exception:
+        greeting = "Hi — ready to capture the details from your visit?"
+    trace.recorder.event(kind="graph", lane="event", label=f"call started · hcp {hcp_id}",
+                         out_preview=f"{len(agenda)} agenda items · "
+                                     f"{len(ctx.account_barriers)} barriers", session_id=sid)
+    return {
+        "session_id": sid,
+        "rep_id": req.rep_id,
+        "hcp_id": hcp_id,
+        "greeting": greeting,  # the bot's opening line (bot initiates the call)
+        "specialty": getattr(ctx.hcp, "specialty", ""),
+        "account_barriers": ctx.account_barriers,
+        "account_insights": ctx.account_insights,
+        "agenda": [a.phrased_question for a in agenda[:5]],
+        "agenda_gen_ms": round(agenda_ms),
+        "background_lanes": {
+            "incall_4a": app.state.reasoner is not None,
+            "rolling_extraction": app.state.rolling_on,
+        },
+    }
+
+
+# --- shared turn machinery (used by both the JSON and SSE endpoints) ----------
+
+_SENT_END = re.compile(r"(.+?[.!?])\s", re.DOTALL)  # flush a sentence once whitespace follows
+
+
+def _prepare_turn(s, cs: "_Sess", sid: str, utt: str):
+    """Consume background lanes, advance the dialogue policy, build the phrasing prompt.
+    Returns (action, system_prompt, user_prompt, used_4a, rolling_applied)."""
+    sess = cs.session
+    # consume background lanes (non-blocking; the client gap hides them)
+    if cs.prop_fut is not None and cs.prop_fut.done():
+        try:
+            sess.proposal = cs.prop_fut.result()
+        except Exception:
+            sess.proposal = None
+        cs.prop_fut = None
+    rolled = False
+    if cs.extract_fut is not None and cs.extract_fut.done():
+        try:
+            it = cs.extract_fut.result()
+        except Exception:
+            it = None
+        cs.extract_fut = None
+        if it is not None:
+            apply_rolling_interaction(sess, it)
+            sess.rolling_interaction = it
+            rolled = True
+            # Live graph enrichment (§E1): write new access/medication issues + commitments
+            # into the rep's graph so this and the next turn can surface follow-ups.
+            try:
+                rep_turns = sum(1 for t in sess.transcript if t.speaker == "rep")
+                enrich_store_from_interaction(cs.store, sess.hcp_id, it,
+                                              turn=rep_turns, session_id=sid)
+            except Exception:
+                pass
+            trace.recorder.event(kind="rolling", lane="event",
+                                 label="rolling extraction folded into slot state",
+                                 out_preview=", ".join(it.products_discussed) or "(no new products)",
+                                 session_id=sid)
+
+    proposal_present = sess.proposal is not None
+    prop_rationale = getattr(sess.proposal, "rationale", "") if proposal_present else ""
+    sess.transcript.append(Turn(speaker="rep", text=utt))
+    a = s.dialogue_manager.process_turn(sess, utt)   # consumes sess.proposal (§4a)
+    used_4a = bool(proposal_present and a.kind in ("SURFACE", "WRAP_UP"))
+    if used_4a:
+        cs.n_4a += 1
+        trace.recorder.event(kind="proposal", lane="event",
+                             label=f"§4a proposal consumed → {a.kind}",
+                             in_preview=prop_rationale or "", session_id=sid)
+    if a.kind == "SURFACE":
+        trace.recorder.event(kind="surface", lane="event",
+                             label="surfaced account note from graph",
+                             out_preview=(a.text or ""), session_id=sid)
+
+    sysp, userp = _prompt_for(a, utt, cs.recent, sess.transcript)
+    return a, sysp, userp, used_4a, rolled
+
+
+def _prompt_for(a, utt: str, recent: list, transcript: list) -> tuple[str, str]:
+    """Build the (system, user) phrasing prompt for an action — shared by the real path and
+    the parallel speculative path so both render identically."""
+    q = (a.text if a.kind in ("SURFACE", "RECAP") or (a.kind == "ASK" and a.category == "confirm")
+         else (a.agenda_item.phrased_question if a.agenda_item
+               else "confirm everything is captured"))
+    avoid = (recent[-5:] if a.kind in ("ACKNOWLEDGE", "ACK_CONCERN", "DECLINE", "AE_ACK")
+             or (a.kind == "WRAP_UP" and a.final) else None)
+    opening = not any(t.speaker == "bot" for t in transcript)
+    return _bot_prompt(a.kind, utt, q, avoid=avoid, opening=opening,
+                       followup=a.followup, category=a.category,
+                       recall=a.recall, recall_text=a.recall_text, final=a.final,
+                       intro=a.intro, clarify=a.clarify, topic=a.topic,
+                       topics_open=a.topics_open, discussed=a.discussed)
+
+
+def _actions_match(a, b) -> bool:
+    """Do two actions render to the SAME reply? (so the speculative phrasing is reusable.)"""
+    if a is None or b is None or a.kind != b.kind:
+        return False
+    if a.kind == "ASK":
+        aid = a.agenda_item.id if a.agenda_item else None
+        bid = b.agenda_item.id if b.agenda_item else None
+        return (a.topic, a.intro, a.clarify, a.category, aid) == (b.topic, b.intro, b.clarify, b.category, bid)
+    return ((a.text or "") == (b.text or "") and a.final == b.final and a.recall == b.recall
+            and a.followup == b.followup and a.category == b.category)
+
+
+def _speculative_phrase(s, snap, utt: str, recent: list):
+    """Phrase the LLM-FREE phase-default action (intent assumed 'provide_info') — run in a
+    thread IN PARALLEL with the real classifier so the classifier is no longer in front of
+    phrasing. Returns (default_action, reply, ttft, total); side-effect-free on the store."""
+    try:
+        snap.transcript.append(Turn(speaker="rep", text=utt))
+        da = s.dialogue_manager.process_turn(snap, utt, speculative=True)
+        sysp, userp = _prompt_for(da, utt, recent, snap.transcript)
+        reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
+        return da, reply, ttft, total
+    except Exception:
+        return None, "", 0.0, 0.0
+
+
+def _finalize_turn(s, cs: "_Sess", sid: str, action, utt: str, reply: str,
+                   ttft: float, total: float) -> dict:
+    """Record the bot turn, route AEs (fail-open), schedule next-turn background lanes."""
+    sess = cs.session
+    sess.transcript.append(Turn(speaker="bot", text=reply))
+    cs.recent.append(reply)
+    cs.ttfts.append(ttft)
+    cs.totals.append(total)
+
+    ae_routed = False
+    ae_source = None
+    if action.kind == "AE_ACK":
+        s.ae_sink.route(AEEvent(id=str(uuid.uuid4()), hcp_id=sess.hcp_id, rep_id=sess.rep_id,
+                                session_id=sid, text=utt, source="fast_tripwire"))
+        ae_routed, ae_source = True, "fast_tripwire"
+    elif s.compliance.detect_adverse_event(utt):
+        s.ae_sink.route(AEEvent(id=str(uuid.uuid4()), hcp_id=sess.hcp_id, rep_id=sess.rep_id,
+                                session_id=sid, text=utt, source="regex_backstop"))
+        ae_routed, ae_source = True, "regex_backstop"
+    if ae_routed:
+        trace.recorder.event(kind="ae", lane="event",
+                             label=f"adverse event → safety queue ({ae_source})",
+                             in_preview=utt, session_id=sid)
+
+    # New slot fills since last turn → one event naming what was captured.
+    filled_now = {k for k, v in sess.slot_state.filled.items() if v}
+    newly = filled_now - cs.slots_seen
+    if newly:
+        trace.recorder.event(kind="slot", lane="event",
+                             label="slots captured: " + ", ".join(sorted(newly)),
+                             session_id=sid)
+        cs.slots_seen = filled_now
+
+    if action.kind == "WRAP_UP":
+        sess.status = "wrapped"
+
+    if app.state.reasoner is not None:
+        ctx_now = cs.store.get_hcp_context(sess.hcp_id)
+        cs.prop_fut = app.state.executor.submit(
+            trace.with_session(sid, _safe_propose, app.state.reasoner,
+                               sess.model_copy(deep=True), ctx_now)
+        )
+    rep_turns = sum(1 for t in sess.transcript if t.speaker == "rep")
+    # Real-time enrichment (§E1): if the rep just named a specific access/medication issue,
+    # write it into the graph now so the NEXT turn can follow up on it. Skip recall/recap
+    # turns (the rep is asking ABOUT prior facts, not raising a new one).
+    enriched_text = None
+    try:
+        if action.kind != "RECAP" and not action.recall:
+            if enrich_from_utterance(cs.store, sess.hcp_id, utt, turn=rep_turns, session_id=sid):
+                enriched_text = utt.strip().rstrip(".")
+    except Exception:
+        pass
+    if app.state.rolling_on and cs.extract_fut is None and rep_turns % app.state.roll_n == 0:
+        ttext = "\n".join(f"{t.speaker.upper()}: {t.text}" for t in sess.transcript)
+        cs.extract_fut = app.state.executor.submit(
+            trace.with_session(sid, _safe_extract, s.extractor, ttext, sess.hcp_id, sess.rep_id)
+        )
+
+    return {
+        "kind": action.kind,
+        "ae_routed": ae_routed,
+        "first_token_ms": round(ttft),
+        "full_ms": round(total),
+        "slots_filled": [k for k, v in sess.slot_state.filled.items() if v],
+        "enriched": enriched_text,
+    }
+
+
+def _record_forensics(sid: str, utt: str, a, out: dict) -> None:
+    """Append a per-turn forensic record (best-effort, off the hot path)."""
+    try:
+        forensics.record_turn(
+            sid, rep=utt, bot=out.get("reply", ""), kind=a.kind,
+            followup=a.followup, category=a.category, recall=a.recall,
+            via_4a=out.get("via_4a", False), rolling_applied=out.get("rolling_applied", False),
+            ae_routed=out.get("ae_routed", False), enriched=out.get("enriched"),
+            slots_filled=out.get("slots_filled", []),
+            first_token_ms=out.get("first_token_ms", 0), full_ms=out.get("full_ms", 0),
+        )
+    except Exception:
+        pass
+
+
+def _get_session(sid: str) -> "_Sess":
+    cs = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found (start a call with POST /calls)")
+    return cs
+
+
+@app.post("/calls/{sid}/turn")
+def turn(sid: str, req: TurnReq):
+    """Non-streaming: returns the full reply in one JSON (handy for scripts/tests)."""
+    s = app.state.sys
+    cs = _get_session(sid)
+    utt = (req.utterance or "").strip()
+    if not utt:
+        raise HTTPException(400, "empty utterance")
+    with trace.session_scope(sid):  # attribute classifier + phrasing calls to this session
+        # Take the classifier OFF the blocking path: phrase the LLM-free phase-default
+        # action in a parallel thread WHILE the real classifier runs. If the real route
+        # matches the default (the common case), reuse the speculative phrasing — so the
+        # reply is ready at ~max(classifier, phrasing) instead of classifier + phrasing.
+        spec_fut = None
+        try:
+            snap = cs.session.model_copy(deep=True)
+            spec_fut = app.state.executor.submit(_speculative_phrase, s, snap, utt, list(cs.recent))
+        except Exception:
+            spec_fut = None
+
+        a, sysp, userp, used_4a, rolled = _prepare_turn(s, cs, sid, utt)
+
+        reply = ttft = total = None
+        if spec_fut is not None:
+            try:
+                da, dreply, dttft, dtotal = spec_fut.result(timeout=20)
+                if dreply.strip() and _actions_match(a, da):  # speculation was right -> reuse it
+                    reply, ttft, total = dreply, dttft, dtotal
+            except Exception:
+                reply = None
+        if reply is None:  # divergent route (or spec failed) -> phrase the real action now
+            reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
+        if not reply.strip():  # live phrasing stalled/failed -> instant deterministic fallback
+            reply = _fallback_reply(s, cs, a)
+        if reply in cs.recent:  # exact duplicate -> regenerate once with a harder avoid
+            opening = not any(t.speaker == "bot" for t in cs.session.transcript[:-1])
+            q = (a.text if a.kind in ("SURFACE", "RECAP") or (a.kind == "ASK" and a.category == "confirm")
+                 else (a.agenda_item.phrased_question if a.agenda_item else "confirm everything is captured"))
+            sysp, userp = _bot_prompt(a.kind, utt, q, avoid=cs.recent[-8:], opening=opening,
+                                      followup=a.followup, category=a.category,
+                                      recall=a.recall, recall_text=a.recall_text, final=a.final,
+                                      intro=a.intro, clarify=a.clarify, topic=a.topic,
+                              topics_open=a.topics_open, discussed=a.discussed)
+            reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
+        out = _finalize_turn(s, cs, sid, a, utt, reply, ttft, total)
+    out.update({"reply": reply, "via_4a": used_4a, "rolling_applied": rolled,
+                "followup": a.followup, "category": a.category,
+                "recall": a.recall, "recall_text": a.recall_text})
+    _record_forensics(sid, utt, a, out)
+    return out
+
+
+@app.post("/calls/{sid}/turn/stream")
+def turn_stream(sid: str, req: TurnReq):
+    """SSE: streams the reply as compliance-checked sentence chunks (TTS-ready).
+
+    Events:  `meta`  -> {kind, via_4a, rolling_applied}
+             `token` -> {text}          (one per guarded sentence, as soon as it's ready)
+             `done`  -> {reply, ae_routed, first_token_ms, full_ms, slots_filled}
+    Tokens are emitted per-sentence AFTER the compliance output-guard, so a stripped
+    medical-claim sentence is never streamed to the client.
+    """
+    s = app.state.sys
+    cs = _get_session(sid)
+    utt = (req.utterance or "").strip()
+    if not utt:
+        raise HTTPException(400, "empty utterance")
+    with trace.session_scope(sid):  # classifier runs here (sync, on the latency path)
+        a, sysp, userp, used_4a, rolled = _prepare_turn(s, cs, sid, utt)
+
+    def gen():
+        # This body runs after the handler returns, iterated in copied contexts, so the
+        # session contextvar can't carry — attribute the phrasing stream explicitly via
+        # record_stream(session_id=sid), and pass sid to the finalize events directly.
+        yield f"event: meta\ndata: {json.dumps({'kind': a.kind, 'via_4a': used_4a, 'rolling_applied': rolled})}\n\n"
+        t0 = time.perf_counter()
+        ttft = None
+        buf = ""
+        emitted: list[str] = []
+        stream = trace.record_stream(
+            s.small_llm, sysp, [{"role": "user", "content": userp}], session_id=sid,
+        )
+        try:
+            for chunk in stream:
+                if ttft is None:
+                    ttft = (time.perf_counter() - t0) * 1000.0
+                buf += chunk
+                while True:
+                    m = _SENT_END.match(buf)
+                    if not m:
+                        break
+                    sent, buf = m.group(1).strip(), buf[m.end():]
+                    clean = s.compliance.guard_output(sent)
+                    if clean:
+                        emitted.append(clean)
+                        yield f"event: token\ndata: {json.dumps({'text': clean + ' '})}\n\n"
+            if buf.strip():  # trailing partial sentence
+                clean = s.compliance.guard_output(buf.strip())
+                if clean:
+                    emitted.append(clean)
+                    yield f"event: token\ndata: {json.dumps({'text': clean})}\n\n"
+        except Exception:
+            pass  # stall/timeout mid-stream -> fall back below; the turn still completes
+        total = (time.perf_counter() - t0) * 1000.0
+        reply = " ".join(emitted).strip()
+        if not reply:  # nothing streamed (stall/empty) -> instant deterministic fallback
+            reply = _fallback_reply(s, cs, a)
+            yield f"event: token\ndata: {json.dumps({'text': reply})}\n\n"
+        out = _finalize_turn(s, cs, sid, a, utt, reply, (ttft if ttft is not None else total), total)
+        out["reply"] = reply
+        out["via_4a"] = used_4a
+        out["rolling_applied"] = rolled
+        out["followup"] = a.followup
+        out["category"] = a.category
+        out["recall"] = a.recall
+        _record_forensics(sid, utt, a, out)
+        yield f"event: done\ndata: {json.dumps(out)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.get("/calls/{sid}")
+def get_call(sid: str):
+    cs: _Sess = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found")
+    sess = cs.session
+    return {
+        "session_id": sid,
+        "rep_id": sess.rep_id,
+        "hcp_id": sess.hcp_id,
+        "status": sess.status,
+        "turns": [{"speaker": t.speaker, "text": t.text} for t in sess.transcript],
+        "slots_filled": [k for k, v in sess.slot_state.filled.items() if v],
+        "agenda_covered": len(sess.covered_agenda_ids),
+        "incall_4a_acted_on": cs.n_4a,
+        "latency_ms": {"first_token_p50": _p50(cs.ttfts), "full_p50": _p50(cs.totals),
+                       "turns": len(cs.ttfts)},
+    }
+
+
+@app.get("/calls/{sid}/graph")
+def get_graph(sid: str):
+    """Export the rep's hot working-set graph for this session + retrieval highlights.
+
+    `active_hcp_node` is the call's HCP; `raised_texts` are the barrier/insight notes the
+    bot has surfaced so far (so the UI can light up the exact nodes pulled from the graph)."""
+    cs: _Sess = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found")
+    sess = cs.session
+    graph = cs.store.export_graph()
+    raised: list = []
+    barriers: list = []
+    commitments: list = []
+    try:
+        ctx = cs.store.get_hcp_context(sess.hcp_id)
+        barriers = ctx.account_barrier_nodes
+        commitments = [{"text": c.text, "status": c.status} for c in ctx.open_commitments]
+        raised = [
+            t for t in (list(ctx.account_barriers) + list(ctx.account_insights))
+            if fact_id(t) in sess.raised_context_ids
+        ]
+    except Exception:
+        pass
+    return {
+        "session_id": sid,
+        "rep_id": sess.rep_id,
+        "active_hcp_node": f"hcp:{sess.hcp_id}",
+        "raised_texts": raised,
+        # live enrichment (§E1): account barrier nodes incl. source/category/needs_followup
+        "account_barriers": barriers,
+        "in_call_barriers": [b for b in barriers if b.get("source") == "in_call"],
+        "open_commitments": commitments,
+        **graph,
+    }
+
+
+@app.get("/trace")
+def get_trace(since: int = 0, session: Optional[str] = None):
+    """Live backend transaction trace (LLM calls + semantic events) for the demo UI.
+
+    Poll with the last `last_seq` you saw as `since`; pass `session` to scope to one call.
+    Each event carries its two-speed `lane` (fast | background | oneshot | event)."""
+    events, last_seq = trace.recorder.since(since, session_id=session)
+    return {"events": events, "last_seq": last_seq}
+
+
+@app.get("/calls/{sid}/postmortem")
+def postmortem(sid: str):
+    """Forensic post-mortem of the call: per-turn latency, kind mix, lane usage, coverage
+    gaps (turns handled generically → candidate signal for a new `kind`), latency bottleneck
+    by model role, and any rep feedback."""
+    pm = forensics.postmortem(sid)
+    if pm is None:
+        raise HTTPException(404, "no forensics for this session")
+    return pm
+
+
+@app.post("/calls/{sid}/feedback")
+def feedback(sid: str, req: FeedbackReq):
+    """Capture rep feedback — a reward signal for offline analysis / future RL. Omit
+    `turn_index` for whole-call feedback, or set it to rate a specific turn."""
+    ok = forensics.set_feedback(sid, req.rating, turn_index=req.turn_index, note=req.note)
+    if not ok:
+        raise HTTPException(404, "session or turn not found")
+    return {"ok": True, "session_id": sid, "turn_index": req.turn_index, "rating": req.rating}
+
+
+@app.post("/calls/{sid}/end")
+def end_call(sid: str):
+    """Authoritative write-back: extract -> store -> regenerate agenda -> snapshot.
+    NOTE: this regenerates the next-visit agenda on the large model, so it can take
+    tens of seconds — it's the real end-of-call slow path, off the conversational path."""
+    s = app.state.sys
+    cs: _Sess = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found")
+    sess = cs.session
+    trace.recorder.event(kind="graph", lane="event", label="end call → writeback (slow path)",
+                         session_id=sid)
+    with trace.session_scope(sid):  # attribute writeback extract + agenda regen (slow path)
+        inter = s.session_manager.end_call(sess)
+    events = getattr(s.ae_sink, "events", None)
+    result = {
+        "session_id": sid,
+        "interaction": {
+            "products_discussed": inter.products_discussed,
+            "samples": [{"product_id": x.product_id, "qty": x.qty} for x in inter.samples],
+            "key_points": inter.key_points,
+            "objections": inter.objections,
+            "commitments": inter.commitments,
+            "sentiment": str(getattr(inter.sentiment, "value", inter.sentiment)),
+            "adverse_event_flag": inter.adverse_event_flag,
+        },
+        "ae_events_routed_total": len(events) if events is not None else None,
+        "incall_4a_acted_on": cs.n_4a,
+        "latency_ms": {"first_token_p50": _p50(cs.ttfts), "full_p50": _p50(cs.totals),
+                       "turns": len(cs.ttfts)},
+        # forensic post-mortem + where the JSONL flight-recorder was written
+        "postmortem": forensics.postmortem(sid),
+        "forensics_path": forensics.persist(sid, getattr(app.state, "forensics_dir", "forensics")),
+    }
+    app.state.sessions.pop(sid, None)
+    forensics.drop(sid)
+    return result
+
+
+def main() -> None:
+    import uvicorn
+    uvicorn.run("callbot.apps.api:app", host="127.0.0.1", port=8000, reload=False)
+
+
+if __name__ == "__main__":
+    main()
