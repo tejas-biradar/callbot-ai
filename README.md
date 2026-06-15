@@ -112,7 +112,7 @@ Start the service: `python -m callbot.apps.api` (or
 > With the default `jnj` loader, valid rep ids look like **`os_001`**, **`is_001`**
 > (oncology / immunology), not `rep1`. Use `GET /reps/{rep}/hcps` to discover HCP ids.
 
-### Endpoints
+### Endpoints 
 
 | Method | Path | Purpose |
 |---|---|---|
