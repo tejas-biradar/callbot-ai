@@ -78,6 +78,7 @@ class GraphWarmer:
         self.misses = 0  # lazy (cold/stale) warms via get()
         self.evictions = 0
         self.warms = 0
+        self.skipped: list[str] = []   # unknown rep ids passed to warm_all
 
     # ---- freshness / eviction ------------------------------------------------
 
@@ -119,10 +120,19 @@ class GraphWarmer:
         return store
 
     def warm_all(self, rep_ids: Iterable[str]) -> dict[str, float]:
-        """Bulk pre-warm (node/shard startup). Returns per-rep warm latency (ms)."""
+        """Bulk pre-warm (node/shard startup). Returns per-rep warm latency (ms).
+
+        A rep id the source of record does not know (a stale WARM_REPS entry) is SKIPPED and
+        recorded in `skipped`. Startup must not crash on config drift — and must not quietly
+        warm some other rep in its place, which is what the loaders used to do."""
+        from callbot.interfaces import UnknownRepError
         out: dict[str, float] = {}
         for r in rep_ids:
-            self.warm(r)
+            try:
+                self.warm(r)
+            except UnknownRepError:
+                self.skipped.append(r)
+                continue
             out[r] = self._hot[r].warm_ms
         return out
 

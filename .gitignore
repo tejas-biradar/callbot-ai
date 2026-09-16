@@ -74,3 +74,4 @@ Thumbs.db
 api_check_server.log
 nbq_server.log
 nbq_transcript_*.md
+nbq_exports/

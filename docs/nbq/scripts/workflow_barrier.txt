@@ -1,0 +1,13 @@
+# Prescribing, patient fine, but the practice isn't ready. Expect:
+#   workflow barrier (yes) -> which barrier -> resolved? (no) -> next action
+# Stage: "C. Execution - workflow barrier open". "I'll set up OCE training" is a commitment.
+Finished with Dr. Fulton.
+He's got one patient he wants to start on it.
+Yes, he's going ahead.
+Patient's totally fine with it.
+Problem is the nurses haven't been trained on the insertion yet.
+Nobody on the team has done one before.
+No, that's not sorted yet.
+I'll set up an OCE training session for the staff.
+Nothing else.
+@end

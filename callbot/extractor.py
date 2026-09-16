@@ -18,8 +18,24 @@ Rules:
 2. Use raw mentions for products and people (names as spoken, not resolved IDs).
 3. Set adverse_event_flag to true if any side effect, adverse event, allergic reaction, \
 or safety concern is described.
-4. Fill all Interaction fields; leave lists empty if nothing was mentioned.
+4. File each fact in the ONE field it belongs to (definitions below). An empty list is the \
+correct answer whenever nothing fits — most visits have no commitment at all. Never move a \
+fact into a field just so the field is not empty.
 5. Output ONLY a JSON object matching the Interaction schema. No prose, no code fences.
+
+Field definitions:
+- commitments: a FUTURE action that the rep or the HCP explicitly said they WILL take after \
+this visit ("I'll get the MSL in next week", "he'll review the data before we meet").
+  Not a commitment:
+    * something that ALREADY happened ("the script went in yesterday", "we reviewed the \
+data") -> key_points
+    * a decision or intention about treatment ("he wants to go ahead with it", "he decided \
+to prescribe") -> key_points
+    * a barrier or something pending on someone else ("prior auth is still with the payer", \
+"they want documentation") -> objections
+- objections: HCP concerns, hesitation or pushback, AND access/coverage/payer/prior-auth \
+barriers.
+- key_points: what happened and what was decided — status updates, decisions, facts.
 """
 
 

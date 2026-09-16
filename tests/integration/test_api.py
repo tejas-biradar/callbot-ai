@@ -103,3 +103,12 @@ def test_api_unknown_session(tmp_path):
     with _client(tmp_path) as c:
         assert c.post("/calls/nope/turn", json={"utterance": "hi"}).status_code == 404
         assert c.get("/calls/nope").status_code == 404
+
+
+def test_unknown_rep_is_404_everywhere(tmp_path):
+    """A mistyped rep id must not start a call as someone else."""
+    with _client(tmp_path) as c:
+        assert c.get("/reps/no_such_rep/hcps").status_code == 404
+        r = c.post("/calls", json={"rep_id": "no_such_rep"})
+        assert r.status_code == 404, r.text
+        assert c.post("/calls", json={"rep_id": "rep1"}).status_code == 200

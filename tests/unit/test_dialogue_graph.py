@@ -640,3 +640,38 @@ def test_answering_the_last_open_question_completes_the_branch():
     _to_capture(dm, sess)                          # c_why -> next is the terminal "end"
     dm.process_turn(sess, "they want prior therapy documentation")
     assert sess.qg_node == "", "branch should be complete once its last question is answered"
+
+
+def test_an_answer_the_tree_recorded_is_not_reengaged_as_a_new_concern():
+    """Traced from an nbq transcript: "They want prior therapy documentation" answered the
+    tree's capture question, closed the branch — and was then interrogated again as a brand-new
+    concern (which also invented pharma specifics). An answer already logged is acknowledged."""
+    surf = FakeSurfacer()                          # would surface a barrier if allowed to
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),
+        TurnAnalysis(intent="provide_info", objection=True),    # the capture answer
+    ]), surf)
+    sess = _session()
+    _to_capture(dm, sess)
+    action = dm.process_turn(sess, "they want prior therapy documentation")
+    assert "c_why:answered" in sess.qg_path
+    assert sess.qg_node == ""                                   # branch closed by that answer
+    assert action.kind == "ACKNOWLEDGE", f"re-engaged as {action.kind}"
+
+
+def test_a_new_concern_after_the_branch_is_already_closed_is_still_engaged():
+    """Only the answer that CLOSED the branch is spared. A genuinely new concern later still
+    gets the concern handling."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),
+        TurnAnalysis(intent="provide_info"),                    # closes the branch
+        TurnAnalysis(intent="provide_info", objection=True),    # new concern, later
+    ]), surf)
+    sess = _session()
+    _to_capture(dm, sess)
+    dm.process_turn(sess, "they want prior therapy documentation")
+    action = dm.process_turn(sess, "and his partner prefers cystectomy")
+    assert action.kind == "ACK_CONCERN"

@@ -20,11 +20,15 @@ Inside `chat`, type as the rep would. Commands start with a slash:
     /tree       the tree outline with the current position marked
     /stage X    start this HCP at a stage (to test one branch directly)   e.g. /stage exec_access
     /stages     list the stages you can jump to
-    /save       save the transcript to a file you can share
+    /note TEXT  attach a comment at this point, e.g. /note expected it to ask about scheduling
+    /save       export the call SO FAR — at any moment — to share with engineering
     /end        finish the call and show what would be logged
     /restart    start a fresh call
     /help       this list
     /quit       leave
+
+Exports go to nbq_exports/ as a readable .md and a .json with every raw bot response. Anything
+not yet exported is saved automatically when you quit, restart or jump to another stage.
 """
 
 from __future__ import annotations
@@ -42,6 +46,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TREE_DIR = REPO_ROOT / "fixtures" / "jnj" / "query_graphs"
 DEFAULT_TREE = TREE_DIR / "inlexzo_os.json"
 DEFAULT_URL = "http://127.0.0.1:8000"
+EXPORT_DIR = REPO_ROOT / "nbq_exports"
 
 
 # ---------------------------------------------------------------------------------------
@@ -499,27 +504,53 @@ class Backend:
 # ---------------------------------------------------------------------------------------
 
 class Session:
-    def __init__(self, be: Backend, tree: Tree, target: Target) -> None:
-        self.be, self.tree, self.target = be, tree, target
+    """One validation call.
+
+    Keeps a STRUCTURED record of everything that happened — every turn's raw API response,
+    errors, reviewer notes, the write-up — so it can be exported at ANY moment (`export`) as a
+    readable transcript for the domain team plus a JSON file engineering can dig into."""
+
+    def __init__(self, be: Backend, tree: Tree, target: Target, reviewer: str = "") -> None:
+        self.be, self.tree, self.target, self.reviewer = be, tree, target, reviewer
         self.sid = ""
         self.path: list[str] = []          # "node:answer" entries recorded so far
         self.stage = ""
         self.asked = ""
-        self.log: list[str] = []           # transcript lines for /save
+        self.events: list[dict] = []       # greeting | turn | error | note | end
+        self.meta: dict = {}
+        self.saved_upto = 0                # len(events) at the last export
 
-    def note(self, line: str) -> None:
-        self.log.append(line)
+    @property
+    def unsaved(self) -> bool:
+        return len(self.events) > self.saved_upto
+
+    @property
+    def turns(self) -> int:
+        return sum(1 for e in self.events if e["type"] in ("turn", "error"))
+
+    # ---- lifecycle ----
 
     def start(self, stage: str = "") -> bool:
-        if stage:
-            r = self.be.post("/test/reset", {"rep_id": self.target.rep_id,
-                                            "hcp_id": self.target.hcp_id,
-                                            "product": self.tree.product, "stage": stage})
-            if r.status_code == 404:
+        if self.unsaved and self.turns:
+            self.export(auto=True)         # never lose a call by starting another
+        # ALWAYS reset, to the requested stage or to first contact. Without this, "from the
+        # beginning" inherited wherever the previous call on this HCP left the tree, so a second
+        # scenario against the same running bot silently started in the wrong place.
+        r = self.be.post("/test/reset", {"rep_id": self.target.rep_id,
+                                        "hcp_id": self.target.hcp_id,
+                                        "product": self.tree.product,
+                                        "stage": stage or "unknown"})
+        if r.status_code == 404:
+            if stage:
                 say(S.yellow("Jumping to a stage needs TEST_ENDPOINTS_ENABLED=true in the .env "
                              "file (then restart the bot). Starting from the beginning instead."))
-            elif r.status_code != 200:
-                say(S.yellow(f"Could not set the stage ({r.status_code}). Starting normally."))
+            else:
+                say(S.dim("(Tip: set TEST_ENDPOINTS_ENABLED=true in .env so every call starts "
+                          "from a clean slate.)"))
+            stage = ""
+        elif r.status_code != 200:
+            say(S.yellow(f"Could not reset the call state ({r.status_code}). Starting normally."))
+            stage = ""
         say(S.dim("Preparing the account — the very first call can take up to a minute ..."))
         r = self.be.post("/calls", {"rep_id": self.target.rep_id,
                                     "hcp_id": self.target.hcp_id})
@@ -529,34 +560,52 @@ class Session:
         body = r.json()
         self.sid = body["session_id"]
         self.path, self.stage, self.asked = [], "", ""
-        self.log = [f"# NBQ validation transcript — {datetime.now():%Y-%m-%d %H:%M}",
-                    f"Tree: {self.tree.path.name} ({self.tree.product}, {self.tree.roles})",
-                    f"Rep: {self.target.rep_id} ({self.target.role})   "
-                    f"HCP: {self.target.hcp_name}   "
-                    f"Starting stage: {stage or 'from the beginning'}", ""]
+        self.meta = self._meta(stage)
         greeting = body.get("greeting", "")
+        self.events = [{"type": "greeting", "bot": greeting, "at": _now()}]
+        self.saved_upto = 0
         say()
         say(S.bold("BOT  ") + greeting)
-        self.note(f"BOT: {greeting}")
         return True
 
+    def _meta(self, stage: str) -> dict:
+        models: dict = {}
+        try:
+            models = (self.be.get("/health").json() or {}).get("models") or {}
+        except Exception:
+            pass
+        return {
+            "started": _now(), "reviewer": self.reviewer, "session_id": self.sid,
+            "bot_build": _build_id(), "bot_url": self.be.url, "models": models,
+            "brand": self.target.brand, "role": self.target.role,
+            "rep_id": self.target.rep_id, "hcp_id": self.target.hcp_id,
+            "hcp_name": self.target.hcp_name, "starting_stage": stage or "(from the beginning)",
+            "tree_file": self.tree.path.name,
+            "tree_schema": self.tree.d.get("schema_version", ""),
+        }
+
     def turn(self, text: str) -> None:
-        self.note(f"REP: {text}")
+        t0 = time.perf_counter()
         r = self.be.post(f"/calls/{self.sid}/turn", {"utterance": text})
-        if r.status_code == 404:
-            say(S.yellow("That call has ended. Type /restart to begin another."))
-            return
+        client_ms = round((time.perf_counter() - t0) * 1000.0)
         if r.status_code != 200:
-            say(S.red(f"The bot returned an error ({r.status_code}): {r.text[:200]}"))
+            self.events.append({"type": "error", "rep": text, "status": r.status_code,
+                                "body": r.text[:2000], "client_ms": client_ms, "at": _now()})
+            if r.status_code == 404:
+                say(S.yellow("That call has ended. Type /restart to begin another."))
+            else:
+                say(S.red(f"The bot returned an error ({r.status_code}): {r.text[:200]}"))
             return
         t = r.json()
         reply = t.get("reply", "")
         say(S.bold("BOT  ") + reply)
-        self.note(f"BOT: {reply}")
-        self._annotate(t)
+        notes = self._annotate(t)
+        self.events.append({"type": "turn", "rep": text, "bot": reply, "notes": notes,
+                            "client_ms": client_ms, "at": _now(), "raw": t})
 
-    def _annotate(self, t: dict) -> None:
-        """What changed in the tree on this turn, in the domain team's words."""
+    def _annotate(self, t: dict) -> list[str]:
+        """What changed in the tree on this turn, in the domain team's words. Prints it and
+        returns the plain-text lines for the export."""
         notes: list[str] = []
         new = [p for p in (t.get("qg_path") or []) if p not in self.path]
         for entry in new:
@@ -582,17 +631,27 @@ class Session:
 
         asked = t.get("qg_asked") or ""
         if asked:
+            node_stage = self.tree.nodes.get(asked, {}).get("stage", "")
             notes.append(S.dim(f"now asking: \"{self.tree.said(asked)}\"   "
-                               f"[{self.tree.stage_label(self.tree.nodes.get(asked, {}).get('stage', ''))}]"))
+                               f"[{self.tree.stage_label(node_stage)}]"))
         elif kind == "ASK":
             notes.append(S.dim("now asking: a follow-up from the last visit (not a tree question)"))
         self.asked = asked
         for n in notes:
             say("     " + n)
-            self.note(f"     [{_strip_ansi(n)}]")
         say()
+        return [_strip_ansi(n) for n in notes]
 
     # ---- slash commands ----
+
+    def note(self, text: str) -> None:
+        if not text:
+            say(S.yellow("Type the note after the command, e.g. /note expected it to ask "
+                         "about scheduling here"))
+            return
+        self.events.append({"type": "note", "text": text, "after_turn": self.turns,
+                            "at": _now()})
+        say(S.green(f"Note added after turn {self.turns}. It will be in the export."))
 
     def where(self) -> None:
         say(S.cyan(f"Stage: {self.tree.stage_label(self.stage)}"))
@@ -609,14 +668,21 @@ class Session:
         else:
             say(S.dim("No tree question is pending right now."))
 
+    def recorded_lines(self) -> list[str]:
+        out = []
+        for entry in self.path:
+            nid, _, ans = entry.partition(":")
+            out.append(f"\"{self.tree.said(nid)}\"  ->  {self.tree.answer_label(nid, ans)}")
+        return out
+
     def captured(self) -> None:
-        if not self.path:
+        lines = self.recorded_lines()
+        if not lines:
             say(S.dim("Nothing recorded against the tree yet."))
             return
         say(S.bold("Recorded so far:"))
-        for i, entry in enumerate(self.path, 1):
-            nid, _, ans = entry.partition(":")
-            say(f"  {i}. \"{self.tree.said(nid)}\"  ->  {self.tree.answer_label(nid, ans)}")
+        for i, line in enumerate(lines, 1):
+            say(f"  {i}. {line}")
 
     def show_tree(self) -> None:
         answered = {p.partition(":")[0]: p.partition(":")[2] for p in self.path}
@@ -629,34 +695,124 @@ class Session:
         r = self.be.post(f"/calls/{self.sid}/end")
         if r.status_code != 200:
             say(S.red(f"Could not end the call ({r.status_code})."))
+            self.events.append({"type": "error", "rep": "/end", "status": r.status_code,
+                                "body": r.text[:2000], "at": _now()})
             return
         i = (r.json() or {}).get("interaction") or {}
         say(S.bold("What would be logged:"))
-        for label, key in (("Products", "products_discussed"), ("Barriers / objections",
-                           "objections"), ("Commitments", "commitments"),
-                           ("Key points", "key_points"), ("Sentiment", "sentiment")):
+        for label, value in self._logged_rows(i):
+            say(f"  {label:22s} {value}")
+        self.captured()
+        self.events.append({"type": "end", "logged": i, "at": _now()})
+        self.sid = ""
+
+    def _logged_rows(self, i: dict) -> list[tuple[str, str]]:
+        rows = []
+        for label, key in (("Products", "products_discussed"),
+                           ("Barriers / objections", "objections"),
+                           ("Commitments", "commitments"), ("Key points", "key_points"),
+                           ("Sentiment", "sentiment")):
             v = i.get(key)
             if key == "products_discussed" and isinstance(v, list):
                 v = [self.target.brand_names.get(x, x) for x in v]
             if isinstance(v, list):
-                v = "; ".join(str(x) for x in v) or "-"
-            say(f"  {label:22s} {v or '-'}")
-        say(f"  {'Adverse event':22s} {'YES — routed to safety' if i.get('adverse_event_flag') else 'no'}")
-        self.captured()
-        self.note("")
-        self.note("## Logged")
-        self.note(json.dumps(i, indent=2))
-        self.sid = ""
+                v = "; ".join(str(x) for x in v)
+            rows.append((label, str(v) if v else "-"))
+        rows.append(("Adverse event",
+                     "YES — routed to safety" if i.get("adverse_event_flag") else "no"))
+        return rows
 
-    def save(self, target: str = "") -> None:
-        out = Path(target) if target else REPO_ROOT / (
-            f"nbq_transcript_{datetime.now():%Y%m%d_%H%M%S}.md")
-        body = list(self.log) + ["", "## Recorded against the tree"] + [
-            f"- \"{self.tree.said(p.partition(':')[0])}\" -> "
-            f"{self.tree.answer_label(p.partition(':')[0], p.partition(':')[2])}"
-            for p in self.path]
-        out.write_text("\n".join(body) + "\n", encoding="utf-8")
-        say(S.green(f"Saved: {out}"))
+    # ---- export ----
+
+    def export(self, target: str = "", auto: bool = False) -> Optional[tuple[Path, Path]]:
+        """Write the call so far as <name>.md (readable) and <name>.json (for engineering).
+        Works at any moment — mid-call, after /end, or automatically on quit."""
+        if not self.events:
+            say(S.yellow("Nothing to export yet."))
+            return None
+        if target:
+            base = Path(target)
+            base = base.with_suffix("") if base.suffix.lower() in (".md", ".json") else base
+        else:
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            name = f"{self.target.brand}_{self.target.role}_{stamp}_{(self.meta.get('session_id') or 'x')[:6]}"
+            base = EXPORT_DIR / name.replace(" ", "_").replace("/", "-")
+        base.parent.mkdir(parents=True, exist_ok=True)
+        md, js = base.with_suffix(".md"), base.with_suffix(".json")
+        md.write_text(self._render_markdown(), encoding="utf-8")
+        js.write_text(json.dumps(self._render_json(), indent=2, default=str), encoding="utf-8")
+        self.saved_upto = len(self.events)
+        say(S.green(f"{'Auto-saved' if auto else 'Exported'}: {md}"))
+        say(S.dim(f"            {js}   (attach both when you share)"))
+        return md, js
+
+    def _render_json(self) -> dict:
+        logged = next((e["logged"] for e in reversed(self.events) if e["type"] == "end"), None)
+        return {"format": "nbq-export/1", "exported": _now(), "meta": self.meta,
+                "recorded_against_tree": self.path, "events": self.events, "logged": logged}
+
+    def _render_markdown(self) -> str:
+        m = self.meta
+        models = " · ".join(f"{k} `{v}`" for k, v in (m.get("models") or {}).items())
+        out = [f"# NBQ validation — {m.get('brand')} / {m.get('role')}", "",
+               f"- **Exported:** {_now()}" + (f"   **Reviewer:** {m['reviewer']}"
+                                               if m.get("reviewer") else ""),
+               f"- **Rep / HCP:** {m.get('rep_id')} ({m.get('role')}) with {m.get('hcp_name')}",
+               f"- **Started at stage:** {m.get('starting_stage')}",
+               f"- **Tree:** {m.get('tree_file')} (schema {m.get('tree_schema') or '?'})",
+               f"- **Session:** `{m.get('session_id')}`   **Bot build:** `{m.get('bot_build')}`",
+               f"- **Models:** {models or 'unknown'}", "", "## Conversation", ""]
+        n = 0
+        for e in self.events:
+            if e["type"] == "greeting":
+                out += [f"**BOT** {e['bot']}", ""]
+            elif e["type"] == "turn":
+                n += 1
+                raw = e.get("raw") or {}
+                out += [f"**{n}. REP** {e['rep']}", "", f"**BOT** {e['bot']}", ""]
+                out += [f"> {note}" for note in e.get("notes", [])]
+                diag = (f"kind `{raw.get('kind', '?')}` · {raw.get('wall_ms', e.get('client_ms'))}"
+                        f" ms · pre-phrased {'yes' if raw.get('spec_reused') else 'no'}"
+                        f" · asking `{raw.get('qg_asked') or '-'}`"
+                        f" · stage `{raw.get('qg_stage') or '-'}`")
+                out += ([""] if e.get("notes") else []) + [f"<sub>{diag}</sub>", ""]
+            elif e["type"] == "error":
+                n += 1
+                out += [f"**{n}. REP** {e['rep']}", "",
+                        f"> **ERROR {e['status']}** — {e['body'][:300]}", ""]
+            elif e["type"] == "note":
+                out += [f"> **REVIEWER NOTE (after turn {e['after_turn']}):** {e['text']}", ""]
+            elif e["type"] == "end":
+                out += ["## What would be logged", ""]
+                out += [f"- **{label}:** {value}" for label, value in
+                        self._logged_rows(e["logged"])]
+                out += [""]
+        lines = self.recorded_lines()
+        out += ["## Recorded against the tree", ""]
+        out += [f"{i}. {line}" for i, line in enumerate(lines, 1)] or ["_nothing recorded_"]
+        notes = [e for e in self.events if e["type"] == "note"]
+        if notes:
+            out += ["", "## Reviewer notes", ""]
+            out += [f"- after turn {e['after_turn']}: {e['text']}" for e in notes]
+        return "\n".join(out) + "\n"
+
+
+def _now() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _build_id() -> str:
+    """Short git commit of the running code (+dirty), so engineering knows what was tested."""
+    import subprocess
+    try:
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT,
+                             capture_output=True, text=True, timeout=3).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
+                               cwd=REPO_ROOT, capture_output=True, text=True,
+                               timeout=3).stdout.strip()
+        return (sha + ("+dirty" if dirty else "")) or "unknown"
+    except Exception:
+        return "unknown"
 
 
 def _strip_ansi(s: str) -> str:
@@ -701,7 +857,7 @@ def cmd_chat(args) -> int:
     say(S.bold(f"NBQ flow check — {target.label}"))
     say(S.dim(f"You are {target.role} rep {target.rep_id}, just back from seeing "
               f"{target.hcp_name}. Type naturally. /help for commands."))
-    sess = Session(be, tree, target)
+    sess = Session(be, tree, target, reviewer=args.reviewer)
     try:
         if not sess.start(args.stage or ""):
             return 2
@@ -738,8 +894,10 @@ def cmd_chat(args) -> int:
                     _stages_help(tree)
                 else:
                     sess.start(arg)
-            elif cmd == "save":
-                sess.save(arg)
+            elif cmd in ("save", "export"):
+                sess.export(arg)
+            elif cmd == "note":
+                sess.note(arg)
             elif cmd == "end":
                 if sess.sid:
                     sess.end()
@@ -748,6 +906,8 @@ def cmd_chat(args) -> int:
             else:
                 say(S.yellow(f"Unknown command /{cmd}. Type /help."))
     finally:
+        if sess.unsaved and sess.turns:
+            sess.export(auto=True)     # quitting never loses a call
         be.close()
     return 0
 
@@ -768,7 +928,7 @@ def cmd_run(args) -> int:
     if be is None:
         return 2
     say(S.bold(f"NBQ scripted check — {target.label}  ({script.name})"))
-    sess = Session(be, tree, target)
+    sess = Session(be, tree, target, reviewer=args.reviewer)
     try:
         if not sess.start(stage):
             return 2
@@ -787,7 +947,7 @@ def cmd_run(args) -> int:
         if not ended:
             say()
             sess.captured()
-        sess.save(args.save or "")
+        sess.export(args.save or "")
     finally:
         be.close()
     return 0
@@ -812,6 +972,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     def server_opts(p):
         pick_opts(p)
+        p.add_argument("--reviewer", default="", help="your name, recorded in exports")
         p.add_argument("--url", default=DEFAULT_URL, help="where the bot runs")
         p.add_argument("--no-start", action="store_true",
                        help="do not start the bot automatically")
@@ -823,7 +984,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p = sub.add_parser("run", help="replay a scripted conversation")
     server_opts(p)
     p.add_argument("script")
-    p.add_argument("--save", default="", help="transcript file (default: timestamped)")
+    p.add_argument("--save", default="",
+                   help="export path without extension (default: nbq_exports/<timestamp>)")
     p.add_argument("--pause", type=float, default=0.0,
                    help="seconds between lines, like a real rep pausing")
     p = sub.add_parser("trees", help="list the brand x role trees available")

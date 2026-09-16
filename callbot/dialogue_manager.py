@@ -703,7 +703,7 @@ class DialogueManager:
         node = session.qg_node
         return qg is not None and bool(node) and not qg.is_terminal(node)
 
-    def _advance_graph(self, session, analysis) -> None:
+    def _advance_graph(self, session, analysis) -> bool:
         """Apply the rep's answer to the tree: advance the node, persist the new stage, reload
         the branch. A missing/unmatched answer is a no-op - the node stays pending and is
         re-asked (bounded), so a classifier miss can never strand the call.
@@ -714,22 +714,22 @@ class DialogueManager:
         qg = self._graph(session)
         asked = session.qg_asked
         if qg is None or not asked:
-            return
+            return False
         if not qg.is_gate(asked):
             if not _answers_open_question(analysis):
-                return
+                return False
             nxt = qg.step(asked)
             session.qg_asked = ""
             session.qg_path.append(asked + ":answered")
             if not nxt or qg.is_terminal(nxt):
                 session.qg_node = ""     # branch complete for this visit
-                return
+                return True
             self._reload_branch(session, qg, nxt)
-            return
+            return True
         answer = getattr(analysis, "gate_answer", "") or ""
         step = qg.advance(asked, answer)
         if step is None:
-            return
+            return False
         nxt, set_stage = step
         session.qg_asked = ""
         session.qg_path.append(asked + ":" + answer)
@@ -742,8 +742,9 @@ class DialogueManager:
                     session, session.identified_products[0], set_stage)
         if qg.is_terminal(nxt):
             session.qg_node = ""     # branch complete for this visit
-            return
+            return True
         self._reload_branch(session, qg, nxt)
+        return True
 
     def _ask_tree_node(self, session, qg: QueryGraph, context_fact: str = ""):
         """Ask the CURRENT tree node. The node is NOT consumed: it stays current until the
@@ -871,7 +872,7 @@ class DialogueManager:
                    analysis=None) -> BotAction:
         # The rep just answered the tree's last question: a GATE answer advances the HCP's
         # stage and re-loads the branch, so the next question is the domain-correct one.
-        self._advance_graph(session, analysis)
+        consumed = self._advance_graph(session, analysis)
         if intent == "question":
             return BotAction(kind="RECAP", text=self._build_recap(session))
         if intent in ("decline_more", "end_call"):
@@ -884,7 +885,8 @@ class DialogueManager:
         if intent == "affirm":
             # keep the debrief moving — ask the next topic if any, else acknowledge.
             return self._next_followup(session) or BotAction(kind="ACKNOWLEDGE", text="Got it.")
-        return self._capture_action(session, utt, slot_tags, match_result)  # provide_info
+        return self._capture_action(session, utt, slot_tags, match_result,
+                                    consumed=consumed)  # provide_info
 
     def _h_wrap(self, session, intent, utt, slot_tags, match_result,
                 analysis=None) -> BotAction:
@@ -892,8 +894,9 @@ class DialogueManager:
             return BotAction(kind="RECAP", text=self._build_recap(session))
         if intent in ("provide_info", "correction"):
             session.phase = Phase.CAPTURE  # rep added more after we offered to wrap
-            self._advance_graph(session, analysis)
-            return self._capture_action(session, utt, slot_tags, match_result)
+            consumed = self._advance_graph(session, analysis)
+            return self._capture_action(session, utt, slot_tags, match_result,
+                                        consumed=consumed)
         if intent == "confusion":
             return BotAction(kind="ASK", clarify=True)
         return self._offer_wrap(session)  # affirm / decline_more / end_call -> terminal close
@@ -910,7 +913,8 @@ class DialogueManager:
 
     # ---- shared capture + wrap helpers ----
 
-    def _capture_action(self, session, utt, slot_tags, match_result) -> BotAction:
+    def _capture_action(self, session, utt, slot_tags, match_result,
+                        consumed: bool = False) -> BotAction:
         """The CAPTURE provide_info move. Order (mirrors the prior policy's precedence):
         memory re-raise > concrete sample fact > fresh grounded surface (off concern) >
         §4a proposal (relevance-gated, even on concern) > engage concern > on-topic ask >
@@ -931,12 +935,19 @@ class DialogueManager:
         # the conversation. So while the tree is open the tree question wins; the account
         # barrier is still surfaced once the branch drains (and §4a can still propose it).
         tree_open = self._tree_open(session)
+        # This utterance was the ANSWER to a tree question and that answer closed the branch:
+        # it is already logged. Don't surface over it, treat it as a fresh concern, or ask an
+        # on-topic follow-up about it (traced: "they want prior therapy documentation" was
+        # recorded by the tree and then interrogated again as a new concern).
+        closed_by_answer = consumed and not tree_open
+        if closed_by_answer:
+            concern = False
         # Fresh entity-triggered surface — suppressed on a concern turn (engaging THAT
         # concern beats pivoting to an unrelated account note). Skipped on a SPECULATIVE pass
         # because surface() mutates the shared store (mark_followups_done) — a speculative
         # pass must be side-effect-free; if the real route surfaces, they simply won't match
         # and we re-phrase.
-        if (not concern and not tree_open and self._surfacer is not None
+        if (not concern and not tree_open and not closed_by_answer and self._surfacer is not None
                 and not getattr(session, "speculative", False)):
             surfaced = self._surfacer.surface(session, utt)
             if surfaced is not None:
@@ -975,6 +986,8 @@ class DialogueManager:
         if context_fact:
             # the tree closed between the proposal and here — raise it on its own after all
             return BotAction(kind="SURFACE", text=context_fact)
+        if closed_by_answer:
+            return BotAction(kind="ACKNOWLEDGE", text=f"Got it — noted: {snippet}.")
         if concern:
             return BotAction(kind="ACK_CONCERN", text=utt)
         on_topic = self._related_uncovered(session, utt)

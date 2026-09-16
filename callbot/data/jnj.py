@@ -574,10 +574,11 @@ class JnjWorkingSetLoader(WorkingSetLoader):
 
     def load_working_set(self, rep_id: str) -> WorkingSet:
         ds = self._data()
-        ids = {r.id for r in ds.reps}
-        if rep_id not in ids:
-            # unknown rep (e.g. startup warm of a seed id) -> a barrier-rich OS rep
-            rep_id = next(r.id for r in ds.reps if r.role == "OS" and r.hcp_ids)
+        if rep_id not in {r.id for r in ds.reps}:
+            # Never substitute another rep: a mistyped id would start — and log — a call as a
+            # different, real rep. Startup warming skips unknown ids instead (GraphWarmer).
+            from callbot.interfaces import UnknownRepError
+            raise UnknownRepError(rep_id)
         return working_set_for(ds, rep_id)
 
     @staticmethod

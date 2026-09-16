@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from callbot.models import Rep, WorkingSet
 from callbot.warming import AffinityRouter, GraphWarmer
 
@@ -162,3 +164,30 @@ def test_affinity_single_node_owns_all():
     reps = [f"rep{i}" for i in range(10)]
     router = AffinityRouter(num_nodes=1)
     assert set(router.assigned_reps(reps, 0)) == set(reps)
+
+
+# ---- unknown reps are an error, never a substitution -----------------------------------
+
+class _StrictLoader:
+    """Loader that knows only rep1 — like the real ones now."""
+
+    def load_working_set(self, rep_id):
+        from callbot.interfaces import UnknownRepError
+        if rep_id != "rep1":
+            raise UnknownRepError(rep_id)
+        return CountingLoader().load_working_set(rep_id)
+
+
+def test_warm_all_skips_an_unknown_rep_instead_of_crashing_startup():
+    w = _warmer(_StrictLoader())
+    out = w.warm_all(["rep1", "stale_id_from_config"])
+    assert set(out) == {"rep1"}
+    assert w.skipped == ["stale_id_from_config"]
+    assert not w.is_hot("stale_id_from_config")
+
+
+def test_get_on_an_unknown_rep_raises_rather_than_serving_someone_else():
+    from callbot.interfaces import UnknownRepError
+    w = _warmer(_StrictLoader())
+    with pytest.raises(UnknownRepError):
+        w.get("no_such_rep")

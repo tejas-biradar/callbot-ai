@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 364 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 370 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -56,6 +56,8 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.latency_matrix --profile
 # Size a model role on EVIDENCE: replay ONE decision per case, exact production prompt.
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.gate_eval --provider openai --models gpt-5.4-nano,gpt-5.4-mini --context noisy
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --models gpt-5.4-nano,gpt-5.4-mini --show
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --suite free --models gpt-5.4-nano --repeats 2
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.writeback_eval --repeats 3
 ```
 A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
 11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
@@ -234,7 +236,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (364 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (370 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

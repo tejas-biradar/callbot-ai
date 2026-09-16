@@ -1,0 +1,11 @@
+# No candidate patient -> the discovery branch. Expect awareness, profile understanding,
+# current preference, what would make him consider it. Stage: "A. No patient currently identified".
+# Nothing here is a commitment.
+Hey, done with Fulton.
+Nobody on his list right now to be honest.
+He's heard of it but hasn't really looked into it.
+He's a bit fuzzy on where it fits after BCG.
+He mostly still refers them for cystectomy.
+If a patient refused surgery he'd probably look at it.
+That's all I've got.
+@end

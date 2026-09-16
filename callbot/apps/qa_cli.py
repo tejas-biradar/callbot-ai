@@ -72,9 +72,10 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 "Your sign-off:",
             )
         return (
-            safety + "The visit seems fully logged. In ONE short, natural sentence, signal "
-            "you've captured everything and ask if that covers the visit. Do NOT restate "
-            "what the rep said.",
+            safety + "The visit seems fully logged. In ONE short sentence of under 15 words, "
+            "say you've got it and ask if that covers the visit. Do NOT list or name what was "
+            "captured (no 'samples, barriers and next steps' — that claims things that may not "
+            "have been logged), and do NOT restate what the rep said.",
             "Your closing line:",
         )
     if kind == "RECAP":
@@ -104,6 +105,8 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                      "with a generic 'thanks for the update'.")
         return (
             safety + "Reply with a SHORT, natural acknowledgement (vary it, no parroting). "
+            "Acknowledge only what they said — do NOT ask for details they did not mention "
+            "(who it was for, dose, dates). "
             "You MAY end with a brief, natural check-in like 'Anything else to log?'."
             + extra + avoid_note,
             f'Rep just said: "{utt}"\nYour brief acknowledgement:',
@@ -118,18 +121,21 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
             f'Rep just said: "{utt}"\nYour reply:',
         )
     if kind == "ACK_CONCERN":
+        # Measured (apps/phrase_eval --suite free): the previous version told the model to
+        # "engage the SPECIFICS" with a menu per barrier type, and every concern turn came back
+        # inventing detail the rep never said ("endpoints and study type", "drug names, dose,
+        # duration", "contract pricing") — 0/12 clean. Reflect the rep's words; add nothing.
         return (
-            safety + "The rep raised a concern, objection, or access/formulary barrier. "
-            "In ONE short, natural sentence, ENGAGE the SPECIFICS of THIS barrier — name "
-            "it and respond to what it actually needs: a P&T review → what evidence the "
-            "committee is asking for; a 340B issue → the acquisition-cost/contract angle; "
-            "a formulary dossier → timing and what to include; coverage/prior-auth → the "
-            "payer step; an HCP hesitation → the specific worry. VARY your approach across "
-            "turns — sometimes a brief clarifying follow-up, sometimes reflect what it "
-            "means for the account, sometimes offer to route it (MSL, market-access, "
-            "reimbursement); do NOT offer to 'flag it for the team' on every turn. Do NOT "
-            "create clinical content / give medical info yourself, and do NOT use 'I've "
-            "noted that' or 'for your records'." + avoid_note,
+            safety + "The rep raised a concern, objection, or access barrier. In ONE short "
+            "sentence of under 20 words: name the barrier using the rep's OWN words, then do "
+            "ONE of these — ask a single brief open question about it, OR offer to route it "
+            "(MSL, market access, reimbursement). Use ONLY what the rep said: do NOT add "
+            "examples, document types, criteria, endpoints, dates, doses, clinical or "
+            "reimbursement details, or lists of possibilities; never write 'e.g.' or use "
+            "parentheses. VARY the approach across turns and do NOT offer to route it every "
+            "time. No medical information. Good shapes: 'Payer still sitting on the prior "
+            "auth — want market access looped in?' / 'So his partner still favours "
+            "cystectomy — is that his main hesitation too?'" + avoid_note,
             f'Rep just said: "{utt}"\nYour reply:',
         )
     if kind == "AE_ACK":

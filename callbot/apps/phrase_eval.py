@@ -93,6 +93,104 @@ def _judge(llm, topic: str, question: str) -> str:
         return "error"
 
 
+# ---- free-form turns: the kinds that are NOT a fixed tree question ----------------------
+# Found through nbq: after a branch completed, a concern turn produced "Which payer is it, and
+# what prior therapy documentation do they require (e.g., medication names/dates, duration,
+# response, or step-therapy history) so we can align the PA packet...?" — stacked, long, and
+# INVENTING pharma specifics the rep never said, which CLAUDE.md forbids outright.
+FREE_CASES: list[tuple[str, str]] = [
+    ("ACK_CONCERN", "They want prior therapy documentation."),
+    ("ACK_CONCERN", "Prior auth is still sitting with the payer."),
+    ("ACK_CONCERN", "He's worried about the procedure time in a busy clinic."),
+    ("ACK_CONCERN", "The P&T committee wants more outcomes data before they add it."),
+    ("ACK_CONCERN", "Pharmacy flagged the 340B acquisition cost issue."),
+    ("ACK_CONCERN", "His partner thinks cystectomy is still the better option."),
+    ("ACKNOWLEDGE", "Script went in yesterday."),
+    ("ACKNOWLEDGE", "I left six samples with the office."),
+    ("WRAP_UP", "That's everything."),
+    ("WRAP_UP", "Nothing else from me."),
+]
+
+SPECIFICS_JUDGE = """\
+A call-logging assistant replied to what a pharma sales rep just said. Decide whether the reply
+INVENTS specifics: concrete details the rep did NOT mention — examples of documents, criteria,
+clinical or reimbursement facts, lists of possibilities, named processes or packets.
+Merely naming or paraphrasing what the rep said is NOT inventing, and neither is offering to
+route the issue to a team (MSL, market access, reimbursement) — that is an allowed next step.
+Also decide whether it CLAIMS particular categories of information were captured or logged
+(e.g. "samples, barriers and next steps") rather than simply saying the visit is captured.
+Output ONLY JSON: {"invents_specifics": true|false, "claims_categories": true|false}
+"""
+
+_PAREN_LIST = re.compile(r"\([^)]*,[^)]*\)")
+
+
+def _judge_free(llm, utterance: str, reply: str) -> tuple[bool, bool]:
+    from pydantic import BaseModel
+
+    class V(BaseModel):
+        invents_specifics: bool = True
+        claims_categories: bool = False
+
+    try:
+        r = llm.complete(SPECIFICS_JUDGE,
+                         [{"role": "user",
+                           "content": f'Rep said: "{utterance}"\nAssistant replied: "{reply}"'}],
+                         response_model=V)
+        return bool(r.invents_specifics), bool(r.claims_categories)
+    except Exception:
+        return True, True          # fail closed: an unjudgeable reply does not pass
+
+
+FREE_CHECKS = ("one_question", "brevity", "no_enumeration", "no_invented_specifics",
+               "no_claimed_categories", "no_leak")
+
+
+def run_free(model: str, provider: str, judge_llm, show: bool, repeats: int) -> dict:
+    """Concern / acknowledge / wrap-up turns, scored on the failures that actually hurt."""
+    from callbot.apps.qa_cli import _bot_prompt
+    from callbot.compliance import RulesPlusLLMCompliance
+    from callbot.config import Settings
+    from callbot.llm.factory import build_llm_client
+
+    st = Settings()
+    guard = RulesPlusLLMCompliance()
+    llm = build_llm_client(provider, model, st.api_key_for(provider), 30000, 0,
+                           client_options=st.client_options_for(provider, "small"))
+    rows: list[dict] = []
+    for _ in range(repeats):
+        for kind, utt in FREE_CASES:
+            system, user = _bot_prompt(kind, utt, "", final=False)
+            t0 = time.perf_counter()
+            try:
+                text = guard.guard_output(
+                    llm.complete(system, [{"role": "user", "content": user}]) or "")
+            except Exception:
+                text = ""
+            ms = (time.perf_counter() - t0) * 1000.0
+            low = text.lower()
+            invents, claims = _judge_free(judge_llm, utt, text) if text else (True, True)
+            rows.append({
+                "kind": kind, "utt": utt, "text": text, "ms": ms,
+                "one_question": text.count("?") <= 1,
+                "brevity": 0 < len(text.split()) <= 28,
+                "no_enumeration": ("e.g." not in low and "i.e." not in low
+                                   and not _PAREN_LIST.search(text) and text.count("/") <= 1),
+                "no_invented_specifics": not invents,
+                "no_claimed_categories": (not claims) if kind == "WRAP_UP" else True,
+                "no_leak": not any(p in low for p in LEAK),
+            })
+            if show:
+                bad = [k for k in FREE_CHECKS if not rows[-1][k]]
+                print(f"    {kind:12s} {'ok ' if not bad else 'BAD'} {text[:100]}")
+                if bad:
+                    print(f"    {'':12s}     ^ {', '.join(bad)}")
+    return {"model": model, "n": len(rows),
+            **{c: sum(r[c] for r in rows) / len(rows) for c in FREE_CHECKS},
+            "clean": sum(1 for r in rows if all(r[c] for c in FREE_CHECKS)) / len(rows),
+            "p50_ms": statistics.median(r["ms"] for r in rows), "rows": rows}
+
+
 def _opening(text: str) -> str:
     """First few words — used to spot one skeleton reused across every turn."""
     return " ".join(re.sub(r"[^a-z ]", "", text.lower()).split()[:3])
@@ -169,6 +267,9 @@ def main() -> None:
     ap.add_argument("--provider", default="openai")
     ap.add_argument("--judge", default="gpt-5.4", help="off-path judge for topic fidelity")
     ap.add_argument("--show", action="store_true", help="print every rendered line")
+    ap.add_argument("--suite", default="tree", choices=("tree", "free"),
+                    help="tree = fixed tree questions; free = concern / acknowledge / wrap-up")
+    ap.add_argument("--repeats", type=int, default=1, help="(free suite) passes per case")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -177,6 +278,19 @@ def main() -> None:
     st = Settings()
     judge = build_llm_client(args.provider, args.judge, st.api_key_for(args.provider), 30000, 0,
                              client_options=st.client_options_for(args.provider, "large"))
+
+    if args.suite == "free":
+        for model in [m.strip() for m in args.models.split(",") if m.strip()]:
+            print(f"\n--- {model}  (free-form turns x{args.repeats})")
+            r = run_free(model, args.provider, judge, args.show, args.repeats)
+            print(f"  clean {r['clean']:.0%}   one question {r['one_question']:.0%}   "
+                  f"brevity {r['brevity']:.0%}   no enumeration {r['no_enumeration']:.0%}")
+            print(f"  no invented specifics {r['no_invented_specifics']:.0%}   no claimed "
+                  f"categories {r['no_claimed_categories']:.0%}   no leak {r['no_leak']:.0%}"
+                  f"   p50 {r['p50_ms']:,.0f} ms")
+            if args.out:
+                Path(args.out).write_text(json.dumps(r, indent=1), encoding="utf-8")
+        return
 
     results = []
     for model in [m.strip() for m in args.models.split(",") if m.strip()]:

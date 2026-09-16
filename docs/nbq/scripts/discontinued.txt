@@ -1,0 +1,8 @@
+@stage monitoring
+# Patient was on treatment and has stopped. Expect: treatment ongoing? -> discontinued -> reason.
+# Stage: "Treatment discontinued". Not an adverse event unless a side effect is described.
+Done with Dr. Fulton.
+Actually they stopped the treatment.
+The patient moved to a different centre closer to home.
+That's all.
+@end

@@ -1,0 +1,10 @@
+# A rushed rep: terse, vague, corrects themselves. The bot should re-ask what it could not
+# read, accept the correction, and never record a guess. Use this to judge robustness.
+fulton done
+idk maybe one patient
+ya
+wait no, he hasn't decided yet actually
+something about his partner not buying the data
+not sure
+whatever, that's it
+@end

@@ -135,9 +135,19 @@ class GraphRetriever(ABC):
     def retrieve(self, hcp_id: str, intent: Optional[str] = None) -> RetrievedContext: ...
 
 
+class UnknownRepError(LookupError):
+    """No such rep in the source of record. Raised rather than substituting another rep: a call
+    started (and logged) under the wrong rep is a data-integrity failure, not a fallback."""
+
+    def __init__(self, rep_id: str) -> None:
+        super().__init__(f"unknown rep '{rep_id}'")
+        self.rep_id = rep_id
+
+
 class WorkingSetLoader(ABC):
     @abstractmethod
-    def load_working_set(self, rep_id: str) -> WorkingSet: ...
+    def load_working_set(self, rep_id: str) -> WorkingSet:
+        """The rep's working set. Raises UnknownRepError for a rep that does not exist."""
 
 
 # ---- dialogue (fast path) -----------------------------------------------------

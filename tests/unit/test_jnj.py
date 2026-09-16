@@ -150,3 +150,15 @@ def test_working_set_bridge_hydrates_call_store():
     store.hydrate(ws)
     ctx = store.get_hcp_context(ws.hcps[0].id)
     assert ctx.hcp.id == ws.hcps[0].id
+
+
+def test_unknown_rep_is_an_error_not_the_first_os_rep():
+    """The loader used to substitute the first OS rep, so a mistyped id started — and would
+    log — a call as a different real rep."""
+    import pytest
+
+    from callbot.data.jnj import JnjWorkingSetLoader
+    from callbot.interfaces import UnknownRepError
+    with pytest.raises(UnknownRepError):
+        JnjWorkingSetLoader().load_working_set("os_0O1")        # letter O, not zero
+    assert JnjWorkingSetLoader().load_working_set("os_001").rep.id == "os_001"

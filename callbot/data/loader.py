@@ -102,8 +102,9 @@ class SeedLoader(WorkingSetLoader):
     def _filter_for_rep(ws: WorkingSet, rep_id: str) -> WorkingSet:
         """Return a copy of *ws* filtered to the rep with *rep_id*."""
         if ws.rep.id != rep_id:
-            # Rep not found in seed — return the seed as-is (best effort).
-            return ws
+            # Never serve another rep's panel under this id (see UnknownRepError).
+            from callbot.interfaces import UnknownRepError
+            raise UnknownRepError(rep_id)
 
         rep = ws.rep
         rep_hcp_ids = set(rep.hcp_ids)

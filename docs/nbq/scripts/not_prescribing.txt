@@ -1,0 +1,12 @@
+# Eligible patient, but the HCP is NOT prescribing. Expect:
+#   patient identified (yes) -> prescribing (no) -> primary barrier -> drill down -> next action
+# Stage should end at "B. Eligible patient exists, HCP is not prescribing".
+# The rep's "I'll bring the MSL" is a real commitment and should be logged as one.
+Just left Dr. Fulton's office.
+Yeah he has a guy who'd be a fit, post BCG.
+Honestly he hasn't pulled the trigger yet.
+He's just not convinced by the data compared to what he usually does.
+His partner is the sceptical one, it's been like that for a couple of visits.
+I'll bring the MSL in next time to go through the outcomes.
+That's it.
+@end

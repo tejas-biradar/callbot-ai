@@ -70,7 +70,8 @@ BOT  Is access all sorted on your end?
 | `/tree` | the whole tree, with `>>` marking the current question |
 | `/stages` | the stages you can jump to |
 | `/stage exec_access` | start a fresh call already at that stage — test one branch directly |
-| `/save` | save the transcript to a file you can send back |
+| `/note TEXT` | pin a comment to this exact point, e.g. `/note expected it to ask about scheduling` |
+| `/save` | export the call **so far** — works at any moment — to send to engineering |
 | `/end` | finish the call and see what would be written to the CRM |
 | `/restart` | start a fresh call from the beginning |
 | `/quit` | leave |
@@ -94,7 +95,9 @@ That's all.
 - `@stage NAME` on the **first line** starts the call at that stage.
 - `@end` finishes the call and shows what would be logged.
 
-Three examples are in `docs/nbq/scripts/`. Copy one and change the lines — it is the fastest
+Ten examples are in `docs/nbq/scripts/`, one per branch (access blocked, workflow barrier,
+patient anxious, not prescribing, no patient, second visit, monitoring with a side effect,
+discontinued, interruptions, and a messy rushed rep). Copy one and change the lines — it is the fastest
 way to re-check a branch after the tree changes.
 
 ---
@@ -116,8 +119,14 @@ For each branch you care about:
    `adverse event — flagged to the safety team`.
 7. **The write-up.** After `/end`, is what would be logged accurate?
 
-When something looks wrong, `/save` the transcript and send it with a one-line note of
-what you expected instead.
+When something looks wrong, add a `/note` saying what you expected, then `/save`. Each export
+writes two files to `nbq_exports/`:
+
+- a **`.md`** transcript you can read, with your notes shown exactly where you made them
+- a **`.json`** file for engineering, with every raw response, the models and the code version
+
+Send **both**. Anything you have not exported is saved automatically when you quit, restart,
+or jump to another stage — you will not lose a call.
 
 ---
 

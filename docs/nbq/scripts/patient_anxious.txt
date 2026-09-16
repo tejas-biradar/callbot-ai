@@ -1,0 +1,12 @@
+# Prescribing, but the PATIENT is the hold-up, then it gets resolved. Expect:
+#   patient barrier (yes) -> which barrier -> how addressed -> resolved? (yes) -> workflow question
+# Stage should reach "C. Execution - workflow readiness".
+Hi, just saw Dr. Fulton.
+He's considering it for one patient.
+He's decided, wants to go ahead.
+The patient is really nervous about the procedure itself.
+Mostly scared it'll be uncomfortable going in.
+The nurse walked him through it on Tuesday.
+Yeah he's comfortable now, ready to go.
+That's everything.
+@end
