@@ -30,13 +30,25 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 339 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 364 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --list
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --journeys all --seeds 2 --noise 0.3
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --until-converged --max-rounds 3
+
+# DOMAIN TEAM flow checker (guide: docs/nbq/README.md) — chat/run over real HTTP, tree
+# annotated in the flow document's wording; tree/validate/trees work offline.
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq trees
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq chat --brand INLEXZO --role OS
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq run docs/nbq/scripts/access_blocked.txt
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq validate fixtures/jnj/query_graphs/inlexzo_os.json
+
+# ENGINEER contract check over real HTTP: every endpoint, error paths, SSE framing, lifecycle.
+# `journeys` needs TEST_ENDPOINTS_ENABLED=true (POST /test/reset; loopback-only, never deployed).
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api_check smoke --spawn
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api_check journeys --spawn --coverage
 
 # Compare provider PROFILES on the real HTTP turn path (wall-clock + speculation hit rate)
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.latency_matrix --profiles openai
@@ -222,7 +234,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (339 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (364 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

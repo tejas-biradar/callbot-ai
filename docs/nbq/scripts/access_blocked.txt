@@ -1,0 +1,14 @@
+# From the beginning: eligible patient, HCP prescribing, site ready, script written,
+# prior auth still pending. Expect the bot to walk:
+#   patient identified -> prescribing -> patient barriers -> workflow -> Rx -> access
+# and to finish at stage "C. Execution - access / ordering" with the access barrier captured.
+Hi, just finished with Dr. Fulton at The Uro Group.
+He's got one patient he's thinking about for this.
+Yeah he wants to go ahead with it.
+Nothing on the patient side, she's keen.
+The site's ready, nurses and the procedure room are all set.
+Script went in yesterday.
+Prior auth is still sitting with the payer.
+They want prior therapy documentation.
+That's everything.
+@end

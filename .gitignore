@@ -69,3 +69,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# local tool output (nbq / api_check)
+api_check_server.log
+nbq_server.log
+nbq_transcript_*.md

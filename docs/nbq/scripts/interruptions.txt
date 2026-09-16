@@ -1,0 +1,14 @@
+# Same path as access_blocked, but the rep wanders off, asks the bot things and gets
+# confused along the way. The bot should decline / recap / re-orient and then carry on
+# with the SAME question — interruptions must not move the tree.
+Hi, just finished with Dr. Fulton.
+Parking at that place is a nightmare by the way.
+He's got one patient he's thinking about for this.
+Can you book me a table for lunch tomorrow?
+Yeah he wants to go ahead with it.
+What have we got down so far?
+Nothing on the patient side.
+Sorry, I'm not following you.
+The site's ready, nurses and the room are all set.
+That's everything.
+@end

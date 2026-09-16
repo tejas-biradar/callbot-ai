@@ -30,6 +30,19 @@ from callbot.models import (
 from callbot.query_graph import QueryGraph
 from callbot.registry import register
 
+def _answers_open_question(analysis) -> bool:
+    """Is this turn an ANSWER to an open (capture/topic) question?
+
+    Yes when the rep gave in-domain visit content. No for the interruptions the tree must not
+    move on — asking the bot something, confusion, a correction, off-domain chatter, wanting
+    to stop — and no when there is no analysis at all (no classifier wired)."""
+    if analysis is None:
+        return False
+    if not getattr(analysis, "in_domain", True):
+        return False
+    return (getattr(analysis, "intent", "") or "provide_info") == "provide_info"
+
+
 def gate_hint(qg, node: str) -> str:
     """The comprehension aid appended to the classifier context when the bot's last line was a
     GATE: the closed answer set, each labelled with what it MEANS.
@@ -691,12 +704,27 @@ class DialogueManager:
         return qg is not None and bool(node) and not qg.is_terminal(node)
 
     def _advance_graph(self, session, analysis) -> None:
-        """Apply the rep's GATE answer to the tree: advance the node, persist the new stage,
-        reload the branch. A missing/unmatched answer is a no-op - we simply keep walking the
-        current branch, so a classifier miss can never strand the call."""
+        """Apply the rep's answer to the tree: advance the node, persist the new stage, reload
+        the branch. A missing/unmatched answer is a no-op - the node stays pending and is
+        re-asked (bounded), so a classifier miss can never strand the call.
+
+        GATES advance on their closed `gate_answer`. OPEN questions (capture/topic) advance on
+        any substantive reply — the rep giving visit content in answer to them. Before this
+        they never advanced: an answered capture was re-asked, then logged as SKIPPED."""
         qg = self._graph(session)
         asked = session.qg_asked
-        if qg is None or not asked or not qg.is_gate(asked):
+        if qg is None or not asked:
+            return
+        if not qg.is_gate(asked):
+            if not _answers_open_question(analysis):
+                return
+            nxt = qg.step(asked)
+            session.qg_asked = ""
+            session.qg_path.append(asked + ":answered")
+            if not nxt or qg.is_terminal(nxt):
+                session.qg_node = ""     # branch complete for this visit
+                return
+            self._reload_branch(session, qg, nxt)
             return
         answer = getattr(analysis, "gate_answer", "") or ""
         step = qg.advance(asked, answer)

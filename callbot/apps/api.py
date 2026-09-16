@@ -28,7 +28,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -135,6 +135,7 @@ async def lifespan(app: FastAPI):
     # lanes (4a reasoning, rolling extraction) per in-flight call — a pool of 4 serialised them.
     app.state.executor = ThreadPoolExecutor(max_workers=12)
     app.state.sessions = {}
+    app.state.store_baselines = {}   # rep_id -> snapshot, for POST /test/reset
     try:
         yield
     finally:
@@ -160,6 +161,13 @@ class StartReq(BaseModel):
 
 class TurnReq(BaseModel):
     utterance: str
+
+
+class ResetReq(BaseModel):
+    rep_id: str
+    hcp_id: str
+    product: str = "INLEXZO"
+    stage: str = "unknown"     # query-graph stage to start the HCP x product at
 
 
 class FeedbackReq(BaseModel):
@@ -794,6 +802,53 @@ def end_call(sid: str):
     app.state.sessions.pop(sid, None)
     forensics.drop(sid)
     return result
+
+
+# ---------------------------------------------------------------------------
+# test support — off unless TEST_ENDPOINTS_ENABLED=true in .env; loopback-only
+# ---------------------------------------------------------------------------
+
+# What a call WRITES into a rep's warm store: commitments/objections, in-call barrier nodes,
+# committed interactions. Restored on reset so each scenario starts from the same state.
+_RESETTABLE_STORE_KEYS = ("_graph", "_commitments", "_objections", "_interactions", "_accounts")
+_LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+
+
+@app.post("/test/reset")
+def test_reset(req: ResetReq, request: Request):
+    """TEST SUPPORT: restore a rep's warm store to its baseline and set an HCP x product
+    query-graph stage, so an API-level run can start each scenario from a known state.
+
+    Returns 404 unless TEST_ENDPOINTS_ENABLED=true (indistinguishable from a missing route),
+    and 403 for a non-loopback client even when enabled. The baseline is snapshotted on the
+    FIRST reset for a rep — reset before a run's first call, or the baseline will include
+    whatever earlier calls on that server already wrote."""
+    import copy
+
+    st = app.state.sys.settings
+    if not getattr(st, "test_endpoints_enabled", False):
+        raise HTTPException(404, "Not Found")
+    host = (request.client.host if request.client else "") or ""
+    if host not in _LOOPBACK:
+        raise HTTPException(403, "test endpoints are loopback-only")
+    try:
+        store, _r, _ = app.state.sys.warmer.get(req.rep_id)
+    except Exception as e:
+        raise HTTPException(404, f"rep '{req.rep_id}' not found: {e}")
+    baselines = app.state.store_baselines
+    with store._lock:
+        if req.rep_id not in baselines:
+            baselines[req.rep_id] = {k: copy.deepcopy(getattr(store, k))
+                                     for k in _RESETTABLE_STORE_KEYS}
+            restored = False
+        else:
+            for k, v in baselines[req.rep_id].items():
+                setattr(store, k, copy.deepcopy(v))
+            restored = True
+        store.set_product_stage(req.hcp_id, req.product, req.stage or "unknown")
+    return {"ok": True, "rep_id": req.rep_id, "hcp_id": req.hcp_id,
+            "stage": store.get_product_stage(req.hcp_id, req.product),
+            "baseline": "restored" if restored else "captured"}
 
 
 def main() -> None:

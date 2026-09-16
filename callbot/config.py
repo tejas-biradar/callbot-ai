@@ -110,6 +110,12 @@ class Settings(BaseSettings):
     # ---- dialogue ----
     divergence_handling: str = "defer"  # inline | defer
 
+    # ---- test support (NEVER enable in a deployed environment) ----
+    # Exposes POST /test/reset so an API-level test run (apps/api_check) can put the store and
+    # an HCP's query-graph stage back to a known state between scenarios. Unauthenticated and
+    # state-mutating: off by default, and loopback-only even when on.
+    test_endpoints_enabled: bool = False
+
     # ---- rolling extraction (§10): background, every N turns, OFF the latency path ----
     # Keeps slot_state / the agenda thread authoritative DURING the call by extracting
     # the structured log incrementally in the background (the structured extractor is

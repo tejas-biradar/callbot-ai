@@ -589,3 +589,54 @@ def test_flat_checklist_brand_still_asks_continuity_as_its_own_topic():
     sess = _session()
     first = _identify(dm, sess, surf)
     assert first.topic.startswith("Last time"), "no gates here, so no misalignment to avoid"
+
+
+# ---------------------------------------------------------------------------
+# Open (capture/topic) questions advance on a substantive answer. Found reading an nbq
+# transcript: an answered capture was re-asked, then logged as SKIPPED.
+# ---------------------------------------------------------------------------
+
+def _to_capture(dm, sess):
+    """Walk g_start -> yes, leaving the open capture c_why pending."""
+    _identify(dm, sess, None)
+    dm.process_turn(sess, "the payer is holding it up")      # gate_answer=yes
+    assert sess.qg_asked == "c_why", sess.qg_asked
+
+
+def test_an_answered_capture_advances_instead_of_being_re_asked():
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),
+        TurnAnalysis(intent="provide_info"),                 # answers the open capture
+    ]), surf)
+    sess = _session()
+    _to_capture(dm, sess)
+    action = dm.process_turn(sess, "they want prior therapy documentation")
+    assert "c_why:answered" in sess.qg_path, "the capture answer was not recorded"
+    assert "c_why" not in sess.qg_skipped, "an ANSWERED capture was logged as skipped"
+    assert action.node_id != "c_why", "the answered capture was asked again"
+
+
+def test_an_interruption_does_not_answer_a_capture():
+    surf = FakeSurfacer()
+    for interruption in (TurnAnalysis(intent="question"), TurnAnalysis(intent="confusion"),
+                         TurnAnalysis(intent="off_domain", in_domain=False)):
+        dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info"),
+                                 TurnAnalysis(intent="provide_info", gate_answer="yes"),
+                                 interruption]), surf)
+        sess = _session()
+        _to_capture(dm, sess)
+        dm.process_turn(sess, "hang on")
+        assert "c_why:answered" not in sess.qg_path, interruption.intent
+
+
+def test_answering_the_last_open_question_completes_the_branch():
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info"),
+                             TurnAnalysis(intent="provide_info", gate_answer="yes"),
+                             TurnAnalysis(intent="provide_info")]), surf)
+    sess = _session()
+    _to_capture(dm, sess)                          # c_why -> next is the terminal "end"
+    dm.process_turn(sess, "they want prior therapy documentation")
+    assert sess.qg_node == "", "branch should be complete once its last question is answered"

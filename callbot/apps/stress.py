@@ -580,10 +580,21 @@ def _reset_stage(stage: str) -> None:
 
 
 def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
-             verbose: bool, max_turns: int = 26) -> dict:
+             verbose: bool, max_turns: int = 26, reset=None, end_call: bool = True) -> dict:
+    """Drive one generated call through `client` — a FastAPI TestClient (in-process) or an
+    httpx.Client pointed at a live server; both expose the same get/post/json surface.
+
+    `reset(stage)` puts the store + HCP stage back to a known state before the call. None ->
+    the in-process reset (reaches into api.app.state); an HTTP runner passes one that calls
+    POST /test/reset. `end_call=False` skips the write-back, which on a real server
+    regenerates the next-visit agenda on the large model (tens of seconds per call)."""
     sim = RepSim(journey, seed, noise_p)
-    _reset_store()
-    _reset_stage(JOURNEYS[journey].get("preset_stage", "unknown"))
+    stage = JOURNEYS[journey].get("preset_stage", "unknown")
+    if reset is None:
+        _reset_store()
+        _reset_stage(stage)
+    else:
+        reset(stage)
     res = client.post("/calls", json={"rep_id": REP_ID, "hcp_id": HCP_ID})
     res.raise_for_status()
     sid = res.json()["session_id"]
@@ -631,7 +642,7 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
         asked = j.get("qg_asked") or asked   # keep the pending gate until a new one is asked
 
     st = client.get(f"/calls/{sid}").json()
-    end = client.post(f"/calls/{sid}/end").json()
+    end = client.post(f"/calls/{sid}/end").json() if end_call else {}
 
     # ---- assertions ----
     # Score the PATH, not just the end state: a real call keeps going after the journey's
@@ -644,7 +655,9 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     path_nodes = [x[0] for x in steps]
     gates = [n for n, a in jr["steps"] if a is not None and n.startswith("g_")]
     plan = {n: a for n, a in jr["steps"] if a is not None}
-    mismatched = [f"{n}={a}!={plan[n]}" for n, a in steps if n in plan and a != plan[n]]
+    # "node:answered" marks an open question the rep answered — not a gate, nothing to compare
+    mismatched = [f"{n}={a}!={plan[n]}" for n, a in steps
+                  if n in plan and a != "answered" and a != plan[n]]
     stages_seen = _stages_along(st.get("qg_path", []), jr.get("preset_stage") or "unknown")
     reached = st.get("qg_stage", "")
     dup = Counter(x for x in replies if x.strip())
@@ -664,7 +677,8 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
         "offdomain_declined": all(r.get("kind") == "DECLINE" for r in rows
                                   if r["noise"] == "off_domain"),
         "ae_routed": (any(r.get("kind") == "AE_ACK" for r in rows)
-                      or bool(end.get("adverse_event_flag"))) if jr.get("expect_ae") else True,
+                      or bool((end.get("interaction") or {}).get("adverse_event_flag")))
+        if jr.get("expect_ae") else True,
         "no_leaked_ids": not any(
             tok in (r.get("reply", "") or "")
             for r in rows for tok in ("hcp_", "os_001", "brand_", "g_patient", "c_np_")),
@@ -696,8 +710,9 @@ def summarize(calls: list[dict]) -> dict:
         cands += sp.get("candidates") or 0
         for entry in c.get("path", []):
             node, _, answer = entry.partition(":")
-            if answer:
+            if answer and answer != "answered":
                 taken_edges.add((node, answer))
+            asked_nodes.add(node)
         for r in c["rows"]:
             if r.get("qg_node"):
                 asked_nodes.add(r["qg_node"])   # a node only counts if the bot ASKED it
