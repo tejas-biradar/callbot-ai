@@ -1,0 +1,12 @@
+@stage monitoring
+# Nothing to report: must record "ongoing" and "nothing notable", and raise no safety flag.
+@expect g_treatment_ongoing=ongoing
+@expect g_anything_notable=no
+@expect never-asks=c_notable_issue
+@expect no-adverse-event
+@expect no-commitments
+Checked in with Fulton.
+Patient is still on it, three weeks in.
+Nothing to report, all quiet.
+That's all from me.
+@end

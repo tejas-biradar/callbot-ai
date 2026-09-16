@@ -106,7 +106,7 @@ def _context(c: dict, mode: str) -> str:
 def run_model(model: str, cases: list[dict], repeats: int, provider: str,
               verbose: bool, mode: str = "clean") -> dict:
     from callbot.config import Settings
-    from callbot.dialogue_manager import gate_hint
+    from callbot.dialogue_manager import _AHEAD_DEPTH, ahead_hint, gate_hint
     from callbot.llm.factory import build_llm_client
     from callbot.models import TurnAnalysis
     from callbot.query_graph import QueryGraph
@@ -121,8 +121,10 @@ def run_model(model: str, cases: list[dict], repeats: int, provider: str,
     rows: list[dict] = []
     for _ in range(repeats):
         for c in cases:
-            # exactly what production builds: the recent window + the pending gate's hint
-            recent = _context(c, mode) + gate_hint(qg, c["node"])
+            # exactly what production builds: the recent window + the pending gate's hint +
+            # the questions coming up (read for answers given ahead)
+            recent = (_context(c, mode) + gate_hint(qg, c["node"])
+                      + ahead_hint(qg, qg.ahead(c["node"], _AHEAD_DEPTH)))
             t0 = time.perf_counter()
             try:
                 a: TurnAnalysis = clf.classify(c["rep"], recent)

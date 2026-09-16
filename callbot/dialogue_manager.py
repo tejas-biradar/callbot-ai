@@ -30,6 +30,44 @@ from callbot.models import (
 from callbot.query_graph import QueryGraph
 from callbot.registry import register
 
+def _is_correction(analysis) -> bool:
+    """Is the rep revising an EARLIER answer (rather than answering the pending question)?
+
+    Conservative on purpose: a reply that ANSWERS the pending question is never a correction,
+    whatever else it is flagged as - that combination was a genuine answer misflagged, both as
+    `revises_earlier` and as `intent=correction`, and acting on it undoes a correct earlier
+    answer. Misreading a correction leaves one answer uncorrected; a false correction corrupts a
+    correct one."""
+    if analysis is None:
+        return False
+    if getattr(analysis, "gate_answer", "") or "":
+        # It answers the question on the table. Measured: real corrections never do, and
+        # "Actually no, the PA is still with the payer" to "is access sorted?" came back as
+        # intent=correction WITH gate_answer=no - undoing the (correct) previous answer.
+        return False
+    return ((getattr(analysis, "intent", "") or "") == "correction"
+            or bool(getattr(analysis, "revises_earlier", False)))
+
+
+def _drop_no_op_revision(session, analysis) -> None:
+    """A "revision" to the answer already recorded changes nothing - it is a normal turn.
+
+    Live (stress round 2): asked why treatment stopped, "he moved to a different centre, so they
+    stopped here" came back as revising "stopped" to "stopped"; the manager undid the answer,
+    re-applied the identical one and asked for the reason again. And pushing back on the BOT's
+    guess ("was it the prior auth?" - "it's the 340B pricing") came back as intent=correction
+    revising access "no" to "no". Both are answers to the question on the table."""
+    if analysis is None or not getattr(analysis, "revises_earlier", False):
+        return
+    history = getattr(session, "qg_history", None) or []
+    revised = (getattr(analysis, "revised_answer", "") or "").strip().lower()
+    if history and revised and revised == str(history[-1].get("answer", "")).lower():
+        analysis.revises_earlier = False
+        analysis.revised_answer = ""
+        if analysis.intent == "correction":
+            analysis.intent = "provide_info"
+
+
 def _answers_open_question(analysis) -> bool:
     """Is this turn an ANSWER to an open (capture/topic) question?
 
@@ -41,6 +79,20 @@ def _answers_open_question(analysis) -> bool:
     if not getattr(analysis, "in_domain", True):
         return False
     return (getattr(analysis, "intent", "") or "provide_info") == "provide_info"
+
+
+def revision_hint(qg, previous: dict | None) -> str:
+    """Name the most recently ANSWERED gate and its answer set, so that when the rep corrects it
+    the classifier can return the new answer (`revised_answer`) on the same call."""
+    if qg is None or not previous or not qg.is_gate(previous.get("node", "")):
+        return ""
+    node = previous["node"]
+    answers = [a for a, _to, _st in qg.outcomes(node)]
+    meanings = qg.answer_meanings(node)
+    opts = " | ".join(f"{a} ({meanings[a]})" if a in meanings else a for a in answers)
+    return ("\n\n[The rep's most recent recorded answer was to the question about "
+            f"{qg.topic(node)}: \"{previous.get('answer')}\". If this reply REVISES that "
+            f"answer, set revises_earlier=true and revised_answer to one of: {opts}.]")
 
 
 def gate_hint(qg, node: str) -> str:
@@ -63,8 +115,181 @@ def gate_hint(qg, node: str) -> str:
             "not by whether the reply sounds positive. Use \"\" when the reply does not "
             "answer it - in particular a CLOSING line (\"that's the lot\", \"nothing else "
             "from me\", \"we're done\") is intent=decline_more with gate_answer=\"\", NOT "
-            "an answer to the question.]")
+            "an answer to the question. Likewise, if the rep is REVISING something they said "
+            "EARLIER (\"wait no, he hasn't decided yet\", \"scratch that\"), that is "
+            "intent=correction with gate_answer=\"\" - it is about their earlier answer, not "
+            "this question.]")
 
+
+def ahead_hint(qg, offered: list[str], known: dict | None = None) -> str:
+    """List the questions coming up LATER, so the classifier can record answers the rep gives
+    before being asked (`ahead_answers`) - on the call already on the path, no extra latency.
+    Answers the rep already gave ahead are shown, so a later contradiction reads as one."""
+    if qg is None or not offered:
+        return ""
+    known = known or {}
+    lines = []
+    for nid in offered:
+        if qg.is_gate(nid):
+            meanings = qg.answer_meanings(nid)
+            opts = " | ".join(f"{a} ({meanings[a]})" if a in meanings else a
+                              for a, _to, _st in qg.outcomes(nid))
+            if not opts:
+                continue
+            ans = f"answers: {opts}"
+        else:
+            ans = ('open question - "answered" only when the reply says WHAT it is (the '
+                   'barrier, the reason, the action); a yes/no in other words is not it')
+        said = f" [rep already said: {known[nid]}]" if nid in known else ""
+        lines.append(f"  - {nid}: {qg.topic(nid)} - {ans}{said}")
+    if not lines:
+        return ""
+    return ("\n\n[Questions coming up LATER in this debrief - the rep may already be answering "
+            "some of them:\n" + "\n".join(lines) + "\nFor each one this reply ALREADY "
+            "answers, add \"id=answer | quote\" to ahead_answers - the answer is REQUIRED "
+            "(\"g_x=yes | he's going ahead\", \"c_y=answered | the room was double-booked\"), "
+            "and the quote is ONLY the words that answer that one question. The test: if the "
+            "assistant asked that "
+            "question next, would the rep say \"I just told you\"? Only then. A natural "
+            "follow-up is NOT answered: a barrier being named does not say whether it is "
+            "resolved or what happens next; having a patient in mind does not say he has "
+            "decided. Each thing the rep says answers ONE question: words that answer the "
+            "question just asked are not also the answer to a later one. Never deduce one "
+            "answer from another. [] if none.]")
+
+
+def said_back(qg, node: str, answer: str) -> str:
+    """An answer recorded without asking, in words the phraser can say back."""
+    if qg is None:
+        return ""
+    if qg.is_gate(node):
+        meaning = qg.answer_meanings(node).get(answer, "")
+        return meaning or f"{qg.topic(node)}: {answer}"
+    return f"what they said about {qg.topic(node)}"
+
+
+# Word tokens for checking the model's quoted evidence against the reply. Not routing: the model
+# already decided; this only verifies its evidence is real and not counted twice.
+_EVIDENCE_WORD = re.compile(r"[a-z0-9]{2,}")
+
+
+def _words(text: str) -> set[str]:
+    return set(_EVIDENCE_WORD.findall((text or "").lower()))
+
+
+def _in_reply(quote: str, utterance: str) -> bool:
+    q = _words(quote)
+    return bool(q) and len(q & _words(utterance)) >= 0.8 * len(q)
+
+
+def _same_evidence(a: str, b: str) -> bool:
+    wa, wb = _words(a), _words(b)
+    return bool(wa and wb) and len(wa & wb) >= 0.5 * min(len(wa), len(wb))
+
+
+def _elaborates(qg, gate: str, answer: str, node: str) -> bool:
+    """May the same words answer this gate AND the open question its answer leads to?
+
+    Only after a YES. Naming a thing both affirms it and describes it: "their procedure room
+    was double-booked" says there IS a workflow barrier and what it is. After a NO the open
+    question asks why not - and saying it hasn't happened is not why. Live, "he hasn't actually
+    written the script yet" was recorded as answering "what's holding up the prescription?"
+    (3/3 runs; prompt wording did not move it). The reason needs words of its own: "No - the
+    payer wants the pathology report"."""
+    if not qg.is_gate(gate) or qg.is_gate(node) or (answer or "").lower() != "yes":
+        return False
+    step = qg.advance(gate, answer)
+    return bool(step) and step[0] == node
+
+
+def usable_ahead(qg, offered: list[str], pending: str, analysis,
+                 utterance: str = "") -> dict[str, str]:
+    """The ahead answers worth keeping. Each must be:
+      - to an OFFERED question, with a legal answer;
+      - backed by words actually in the reply ("id=answer | quote");
+      - not resting on words that already answer another question - "Yes, it's in" answers
+        "is the script in?" and nothing else (the one exception: a YES to a gate and the open
+        question it leads straight to - see `_elaborates`);
+      - on a branch no accepted answer has ruled out - including this reply's own answer to the
+        pending question ("No, she's keen" cannot also say a patient barrier was resolved).
+
+    Measured before this check (held-out cases): 12/36 runs invented an answer, nearly all by
+    reusing one phrase for two questions. A skipped question is recoverable; an invented answer
+    in a call record is not - so missing evidence means no answer."""
+    items = getattr(analysis, "ahead_answers", None) or []
+    if qg is None or not offered or not items:
+        return {}
+    allowed = set(offered)
+    claims: list[tuple[str, str, str]] = []      # accepted (node, answer, evidence)
+    excluded: set[str] = set()
+    if pending:
+        start = pending
+        intent = getattr(analysis, "intent", "") or "provide_info"
+        if qg.is_gate(pending):
+            gate = getattr(analysis, "gate_answer", "") or ""
+            step = qg.advance(pending, gate)
+            if step and intent in ("provide_info", "affirm") and not _is_correction(analysis):
+                start = step[0]
+                # no quote given -> treat the whole reply as the gate's evidence (precision)
+                claims.append((pending, gate.strip().lower(),
+                               getattr(analysis, "gate_quote", "") or utterance))
+                excluded |= qg.excluded_by(pending, gate.strip().lower())
+            else:
+                # The PENDING question got no answer, yet the model answered something that
+                # exists only behind one of ITS answers: "he mentioned one patient who'd fit"
+                # banked "has he decided = no" and the bot asked what's stopping him (stress
+                # round 3). Deeper unanswered gates are not held against an answer - "access is
+                # sorted" while patient barriers are pending is only applied if the walk gets
+                # there.
+                excluded |= qg.depends_on(pending)
+        elif _answers_open_question(analysis):
+            start = qg.step(pending) or pending
+            # An open question's answer is evidence too, and it claims the WHOLE reply. Without
+            # a claim, "mostly scared it'll be uncomfortable" answered "how is it being
+            # addressed?" AND was reused as "barrier resolved: no", ending the branch unasked
+            # (live, patient_anxious). Asked to quote the words answering an OPEN question, the
+            # model quoted the wrong part on 6/6 runs - so nothing else is taken from this reply:
+            # a later answer in it costs one extra question, never an invented answer.
+            claims.append((pending, "answered", utterance))
+        if start != pending:
+            allowed &= {start} | set(qg.ahead(start, _AHEAD_DEPTH))
+    stated: dict[str, tuple[str, str]] = {}
+    for item in items:
+        head, _, quote = str(item).partition("|")
+        nid, _, ans = head.partition("=")
+        nid, ans, quote = nid.strip(), ans.strip().lower(), quote.strip()
+        if nid not in allowed or not _in_reply(quote, utterance):
+            continue
+        if not pending and len(_words(quote)) >= 0.8 * len(_words(utterance)):
+            # The opener says who the rep saw. A "quote" that is the whole opener is that, not
+            # an answer: "Done with Dr. Fulton." came back as "patient identified: yes" and, at
+            # a monitoring stage, "treatment ongoing" - skipping the question (live, round 3).
+            continue
+        if qg.is_gate(nid):
+            if qg.advance(nid, ans) is None:
+                continue
+        else:
+            ans = "answered"
+        stated[nid] = (ans, quote)
+    out: dict[str, str] = {}
+    for nid in offered:                           # nearest first: an answer's branch rules
+        if nid not in stated or nid in excluded:  # out what lies behind its other outcomes
+            continue
+        ans, quote = stated[nid]
+        if any(_same_evidence(quote, ev) and not _elaborates(qg, cn, ca, nid)
+               for cn, ca, ev in claims):
+            continue
+        out[nid] = ans
+        claims.append((nid, ans, quote))
+        if qg.is_gate(nid):
+            excluded |= qg.excluded_by(nid, ans)
+    return out
+
+
+# How many answers ahead the classifier is shown (every branch). Depth 3 lists at most 9
+# questions on the INLEXZO tree (mean 3), which covers "access is sorted" said while the bot is
+# still on patient barriers.
+_AHEAD_DEPTH = 3
 
 # How many times one query-graph node may be asked before we move past it unanswered.
 _MAX_NODE_ASKS = 2
@@ -355,8 +580,9 @@ class DialogueManager:
         # ALWAYS include the recent conversation (not just as a fallback) so a SPECIFIC
         # question — "when is the procedure planned?" — can be answered from what the rep
         # actually said, even when structured facts also exist. Drop the current question.
+        from callbot.session import transcript_without_declined
         convo = [f"{'rep' if t.speaker == 'rep' else 'bot'}: {t.text}"
-                 for t in session.transcript[-12:] if t.text]
+                 for t in transcript_without_declined(session)[-12:] if t.text]
         if convo and convo[-1].startswith("rep:"):
             convo = convo[:-1]
         if convo:
@@ -387,6 +613,9 @@ class DialogueManager:
         """
         t0 = time.perf_counter()
         session.speculative = speculative  # transient: gate side-effecting surfacing below
+        session.qg_volunteered_now = []     # transient: answers recorded unasked THIS turn
+        if not speculative:
+            session.last_read = {}
 
         # ---- 2. Match -------------------------------------------------------
         match_result: MatchResult = self._matcher.match(
@@ -425,9 +654,12 @@ class DialogueManager:
         # First-class capture: discrete free-form facts the rep volunteered (eligible
         # patient, demo request, scheduled procedure) are banked on the session so recall
         # and the end-of-call summary are COMPLETE — independent of the slot machinery.
-        for note in (analysis.notes or []):
-            if note and note not in session.captured_notes:
-                session.captured_notes.append(note)
+        # ...but never from an off-domain turn: that content is DECLINED, and banking it put
+        # "parking at the office is a hassle" into the recap as if it had been logged.
+        if analysis.in_domain and intent != "off_domain":
+            for note in (analysis.notes or []):
+                if note and note not in session.captured_notes:
+                    session.captured_notes.append(note)
 
         # Off-path coverage (§4a, hidden between turns): prune checklist topics the reasoner
         # judged genuinely covered (common sense, per-patient aware) — so the on-path pool
@@ -444,9 +676,15 @@ class DialogueManager:
         # ---- 6/7. Route by (phase, intent). AE + off-domain are phase-independent. --------
         if ae:
             # Compliance-critical (§14): acknowledge ahead of anything else, in any phase.
+            # F: the side-effect report is often the ANSWER to the pending tree question
+            # ("anything notable?"). Record it first — the safety route never skipped the
+            # tree before, so the answer was lost and the same question was asked again.
+            self._advance_graph(session, analysis)
             action: BotAction = BotAction(kind="AE_ACK", text=rep_utterance)
+            self._attach_tree_question(session, action)
         elif not analysis.in_domain or intent == "off_domain":
             action = BotAction(kind="DECLINE", text=rep_utterance)
+            self._attach_tree_question(session, action)         # A + D: return to it
         else:
             action = self._route(session, intent, rep_utterance, slot_tags, match_result,
                                  analysis)
@@ -454,13 +692,14 @@ class DialogueManager:
         if action.kind == "DECLINE" and rep_utterance not in session.declined_utterances:
             session.declined_utterances.append(rep_utterance)
 
-        # The pending gate is the gate the bot is asking RIGHT NOW. If this turn produced
-        # anything else (a concern ack, a decline of off-domain chatter, a recap, a wrap),
-        # the bot's last line is no longer that question - so the rep's NEXT line is not an
-        # answer to it. Leaving it set made a later, unrelated utterance get scored against a
-        # gate asked several turns earlier and sent the tree down the wrong branch (the
-        # dominant failure in the stress run: "he's got a guy in mind" logged as no-patient).
-        if not (action.kind == "ASK" and action.node_id and action.node_id == session.qg_asked):
+        # The pending tree question stays pending ONLY while the bot's reply still carries it.
+        # A detour that asks something else (a surfaced barrier, a concern, a wrap offer)
+        # clears it — otherwise a later, unrelated line would be scored against a question
+        # asked turns earlier. An interruption (a decline, a recap, a clarification, an
+        # adverse-event acknowledgement) does NOT: `_attach_tree_question` puts the same
+        # question back in that reply, so the rep's answer when they return still counts.
+        # (Clearing it on interruptions lost the answer — defect A.)
+        if not (action.node_id and action.node_id == session.qg_asked):
             session.qg_asked = ""
 
         session.proposal = None  # one-shot: a §4a hint is consumed (in CAPTURE) or dropped
@@ -533,7 +772,23 @@ class DialogueManager:
         qg = self._graph(session)
         if qg is not None and session.qg_asked and qg.is_gate(session.qg_asked):
             recent += gate_hint(qg, session.qg_asked)
+        if qg is not None and session.qg_history:
+            recent += revision_hint(qg, session.qg_history[-1])
+        ahead_qg, offered = self._ahead_offer(session, qg)
+        recent += ahead_hint(ahead_qg, offered, session.qg_known)
         analysis = self._classifier.classify(utt, recent)
+        if not (qg is not None and session.qg_asked and qg.is_gate(session.qg_asked)):
+            # No yes/no question is pending, so a gate answer answers nothing - and left in, it
+            # blocked a real correction: after the branch had ended, "yeah he's comfortable now,
+            # ready to go" revised "ready? no" to yes, but also carried gate_answer=yes and so
+            # was not treated as a correction (live, round 6 patient_anxious).
+            analysis.gate_answer = ""
+            analysis.gate_quote = ""
+        _drop_no_op_revision(session, analysis)
+        session.last_read = {k: getattr(analysis, k, None) for k in (
+            "intent", "in_domain", "gate_answer", "gate_quote", "revises_earlier",
+            "revised_answer", "ahead_answers", "adverse_event")}
+        self._bank_ahead(session, ahead_qg, offered, analysis, utt)
         for f in analysis.fills:
             if f not in slot_tags:
                 slot_tags[f] = True
@@ -559,6 +814,47 @@ class DialogueManager:
                 analysis.in_domain = False
                 analysis.intent = "off_domain"
         return analysis
+
+    def _ahead_offer(self, session, qg) -> tuple:
+        """(graph, node ids) the rep may answer before being asked: everything within
+        `_AHEAD_DEPTH` answers of the pending question. At IDENTIFY the tree is not loaded
+        yet, but the opener can already carry answers ("saw Fulton - he's got a patient he's
+        starting") - so offer the HCP's entry question and what follows it."""
+        if qg is not None:
+            pending = session.qg_asked or session.qg_node
+            return (qg, qg.ahead(pending, _AHEAD_DEPTH)) if pending else (qg, [])
+        if session.phase != Phase.IDENTIFY or session.followups_loaded:
+            return None, []
+        prods = self._products_for_hcp(session)
+        if not prods:
+            return None, []
+        g = QueryGraph(prods[0].get("query_graph") or {})
+        entry = g.entry(prods[0].get("stage") or "unknown") if g else None
+        if not entry:
+            return None, []
+        return g, [entry] + g.ahead(entry, _AHEAD_DEPTH)
+
+    def _bank_ahead(self, session, qg, offered: list[str], analysis, utt: str = "") -> None:
+        """Keep valid ahead answers on the session; they are applied when the walk gets there.
+
+        Only answers to OFFERED questions with a legal answer are kept - the model cannot
+        invent a node or an outcome. The latest statement wins."""
+        intent = getattr(analysis, "intent", "") or "provide_info"
+        if not analysis.in_domain or intent not in ("provide_info", "affirm", "correction"):
+            return
+        pending = (session.qg_asked or session.qg_node) if session.qg_id else ""
+        changed = False
+        for nid, ans in usable_ahead(qg, offered, pending, analysis, utt).items():
+            old = session.qg_known.get(nid)
+            changed = changed or (old is not None and old != ans)
+            session.qg_known[nid] = ans
+        # Correcting something said AHEAD ("access is sorted", then "hang on, the PA is still
+        # pending") is fully handled by the update above. Nothing was recorded for it, so
+        # there is nothing to undo - and undoing would take back an unrelated correct answer.
+        if changed and _is_correction(analysis):
+            analysis.intent = "provide_info"
+            analysis.revises_earlier = False
+            analysis.revised_answer = ""
 
     def _speculative_intent(self, session) -> str:
         """The most-likely intent for the current phase — used to speculate control turns so
@@ -718,21 +1014,50 @@ class DialogueManager:
         if not qg.is_gate(asked):
             if not _answers_open_question(analysis):
                 return False
-            nxt = qg.step(asked)
-            session.qg_asked = ""
-            session.qg_path.append(asked + ":answered")
-            if not nxt or qg.is_terminal(nxt):
-                session.qg_node = ""     # branch complete for this visit
-                return True
-            self._reload_branch(session, qg, nxt)
-            return True
-        answer = getattr(analysis, "gate_answer", "") or ""
-        step = qg.advance(asked, answer)
-        if step is None:
-            return False
-        nxt, set_stage = step
+            answer = "answered"
+        else:
+            # Only an ANSWER answers a gate. A question to the bot, confusion, a correction or
+            # a wrap-up can still carry a stray yes/no reading ("wait NO, he hasn't decided").
+            if (getattr(analysis, "intent", "") or "provide_info") not in ("provide_info",
+                                                                           "affirm"):
+                return False
+            if _is_correction(analysis):
+                return False
+            answer = getattr(analysis, "gate_answer", "") or ""
+            if qg.advance(asked, answer) is None:
+                return False
+        self._record_answer(session, qg, asked, answer)
+        self._drain_known(session, qg)
+        return True
+
+    def _drain_known(self, session, qg: QueryGraph) -> None:
+        """Record answers the rep already gave, as the walk reaches their questions."""
+        for _ in range(_MAX_WALK_FORWARD * 2):
+            node = session.qg_node
+            answer = session.qg_known.get(node) if node else None
+            if answer is None:
+                return
+            if qg.is_gate(node) and qg.advance(node, answer) is None:
+                session.qg_known.pop(node, None)
+                return
+            self._record_answer(session, qg, node, answer, volunteered=True)
+
+    def _record_answer(self, session, qg: QueryGraph, node: str, answer: str,
+                       volunteered: bool = False) -> None:
+        """Record one answer (already validated) and move the tree on. The single path for an
+        asked answer and a volunteered one, so history, undo and stage persistence agree."""
+        if qg.is_gate(node):
+            nxt, set_stage = qg.advance(node, answer)
+        else:
+            nxt, set_stage = qg.step(node), ""
+        entry = {"node": node, "answer": answer, "stage_before": session.qg_stage}
+        if volunteered:
+            entry["volunteered"] = True
+            session.qg_volunteered_now.append({"node": node, "answer": answer})
+        session.qg_history.append(entry)
+        session.qg_known.pop(node, None)
         session.qg_asked = ""
-        session.qg_path.append(asked + ":" + answer)
+        session.qg_path.append(node + ":" + answer)
         if set_stage:
             session.qg_stage = set_stage
             if (not getattr(session, "speculative", False) and session.identified_products
@@ -740,11 +1065,10 @@ class DialogueManager:
                     and hasattr(self._surfacer, "set_product_stage")):
                 self._surfacer.set_product_stage(
                     session, session.identified_products[0], set_stage)
-        if qg.is_terminal(nxt):
+        if not nxt or qg.is_terminal(nxt):
             session.qg_node = ""     # branch complete for this visit
-            return True
+            return
         self._reload_branch(session, qg, nxt)
-        return True
 
     def _ask_tree_node(self, session, qg: QueryGraph, context_fact: str = ""):
         """Ask the CURRENT tree node. The node is NOT consumed: it stays current until the
@@ -752,6 +1076,7 @@ class DialogueManager:
         silently skipping it. After _MAX_NODE_ASKS attempts we move on along the likely path
         WITHOUT recording an answer — a skipped question is recoverable, a fabricated answer
         in a clinical record is not."""
+        self._drain_known(session, qg)              # never ask what the rep already said
         node = session.qg_node
         for _ in range(_MAX_WALK_FORWARD):
             if not node or qg.is_terminal(node):
@@ -760,7 +1085,12 @@ class DialogueManager:
             if session.qg_asks.get(node, 0) < _MAX_NODE_ASKS:
                 break
             session.qg_skipped.append(node)          # asked our limit, still no answer
-            node = qg.step(node)
+            if qg.is_gate(node):
+                # B: never guess which branch the rep is on. Following the LIKELY answer asked
+                # "what's stopping him from prescribing?" right after "he wants to go ahead".
+                session.qg_node = ""
+                return None
+            node = qg.step(node)                      # open question: only one way forward
             session.qg_node = node or ""
         else:
             session.qg_node = ""
@@ -772,12 +1102,60 @@ class DialogueManager:
         # the next cross-visit continuity item. Continuity is consumed only when actually used.
         if not context_fact and session.continuity_context:
             context_fact = session.continuity_context.pop(0)
+        confirmed = "; ".join(said_back(qg, v["node"], v["answer"])
+                              for v in session.qg_volunteered_now)
         return BotAction(kind="ASK", topic=qg.topic(node), node_id=node,
-                         context_fact=context_fact,
+                         context_fact=context_fact, confirmed=confirmed,
                          # upcoming questions: context for the phraser (don't stack/pre-empt),
                          # never a menu to choose from — see `fixed_topic` in apps/qa_cli.
                          topics_open=qg.branch_topics(node),
                          discussed=self._discussed_so_far(session))
+
+    def _attach_tree_question(self, session, action: BotAction) -> bool:
+        """Carry the tree question in a reply that is not itself a tree question — a decline,
+        a recap, a clarification, an adverse-event acknowledgement — so the bot returns to
+        where the debrief was and the rep's answer when they come back is still scored.
+
+        Re-carrying the SAME pending question does not count against its ask limit: the rep
+        interrupted, they did not fail to answer."""
+        qg = self._graph(session)
+        if qg is None:
+            return False
+        node = session.qg_asked or session.qg_node
+        if not node or qg.is_terminal(node):
+            return False
+        if session.qg_asked != node:                 # a fresh ask of the next question
+            session.qg_asks[node] = session.qg_asks.get(node, 0) + 1
+        session.qg_asked = node
+        session.qg_node = node
+        action.topic = qg.topic(node)
+        action.node_id = node
+        return True
+
+    def _undo_last_answer(self, session) -> Optional[str]:
+        """Undo the most recently recorded tree answer (a correction almost always refers to
+        the last thing said) and make that question current again. Returns the node, or None
+        when there is nothing to undo."""
+        qg = self._graph(session)
+        if qg is None or not session.qg_history:
+            return None
+        last = session.qg_history.pop()
+        node = last["node"]
+        for i in range(len(session.qg_path) - 1, -1, -1):
+            if session.qg_path[i].partition(":")[0] == node:
+                session.qg_path.pop(i)
+                break
+        before = last.get("stage_before") or session.qg_stage
+        if before != session.qg_stage:
+            session.qg_stage = before
+            if (not getattr(session, "speculative", False) and session.identified_products
+                    and self._surfacer is not None
+                    and hasattr(self._surfacer, "set_product_stage")):
+                self._surfacer.set_product_stage(session, session.identified_products[0], before)
+        session.qg_node = node
+        session.qg_asked = ""                         # _attach_tree_question re-asks it
+        session.qg_asks[node] = 0                     # a fresh chance at the corrected answer
+        return node
 
     def _next_followup(self, session, context_fact: str = ""):
         """The next debrief question.
@@ -823,6 +1201,8 @@ class DialogueManager:
             if qg.is_terminal(nxt):
                 continue
             probe = session.model_copy(deep=True)
+            probe.speculative = True             # a drained known answer must not hit the store
+            probe.qg_volunteered_now = []        # last turn's say-back is not this turn's
             probe.followup_queue = []            # continuity is answered before the tree
             self._reload_branch(probe, qg, nxt)
             act = self._ask_tree_node(probe, qg)
@@ -872,16 +1252,46 @@ class DialogueManager:
                    analysis=None) -> BotAction:
         # The rep just answered the tree's last question: a GATE answer advances the HCP's
         # stage and re-loads the branch, so the next question is the domain-correct one.
+        # C: a correction revises the answer it corrects — it is not an answer to whatever
+        # question happens to be pending ("wait no, he hasn't decided" was recorded as "no
+        # patient barrier" while "decided to prescribe: yes" stood).
+        if _is_correction(analysis):
+            undone = self._undo_last_answer(session)
+            if undone:
+                # The correction usually carries the new answer ("hasn't decided" = no). Apply
+                # it and move on, as a colleague would; re-ask only when it doesn't say.
+                qg = self._graph(session)
+                revised = (getattr(analysis, "revised_answer", "") or "").strip().lower()
+                if qg is not None and revised and qg.advance(undone, revised) is not None:
+                    session.qg_asked = undone
+                    self._advance_graph(session, TurnAnalysis(intent="provide_info",
+                                                              gate_answer=revised))
+                    nxt = self._next_followup(session)
+                    if nxt is not None:
+                        return nxt
+                    snippet = utt.strip().rstrip(".")
+                    return BotAction(kind="ACKNOWLEDGE", text=f"Got it — {snippet}.")
+                action = BotAction(kind="ASK")
+                self._attach_tree_question(session, action)
+                return action
+            # Nothing recorded to correct. Keep the question on the table: returning a bare
+            # acknowledgement dropped it ("did I mention the prior auth?" read as a correction).
+            action = BotAction(kind="ASK")
+            if self._attach_tree_question(session, action):
+                return action
+            snippet = utt.strip().rstrip(".")
+            return BotAction(kind="ACKNOWLEDGE", text=f"Got it — {snippet}.")
         consumed = self._advance_graph(session, analysis)
         if intent == "question":
-            return BotAction(kind="RECAP", text=self._build_recap(session))
+            action = BotAction(kind="RECAP", text=self._build_recap(session))
+            self._attach_tree_question(session, action)         # A + D
+            return action
         if intent in ("decline_more", "end_call"):
             return self._offer_wrap(session)
         if intent == "confusion":
-            return BotAction(kind="ASK", clarify=True)
-        if intent == "correction":
-            snippet = utt.strip().rstrip(".")
-            return BotAction(kind="ACKNOWLEDGE", text=f"Got it — {snippet}.")
+            action = BotAction(kind="ASK", clarify=True)
+            self._attach_tree_question(session, action)         # A + D
+            return action
         if intent == "affirm":
             # keep the debrief moving — ask the next topic if any, else acknowledge.
             return self._next_followup(session) or BotAction(kind="ACKNOWLEDGE", text="Got it.")

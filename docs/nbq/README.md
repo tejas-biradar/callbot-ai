@@ -61,6 +61,25 @@ BOT  Is access all sorted on your end?
      now asking: "Is access/order complete?"
 ```
 
+Reps often answer more than they were asked ("there's a patient, **and he's going ahead**").
+The bot records those answers too, instead of asking again, and you will see:
+
+```
+BOT  Got it, he's going ahead. Anything on the patient side holding things up?
+     recorded: "Whether there's a patient being considered for INLEXZO" -> YES (...)
+     recorded: "Whether the HCP has decided to go ahead..." -> YES (...)   (not asked - the rep already said it)
+     noted for later: "Is access/order complete?" -> YES (...)
+```
+
+- **not asked — the rep already said it**: recorded from what the rep volunteered. The bot
+  says it back ("got it, he's going ahead") so a rep can correct it if it misheard.
+- **noted for later**: an answer to a question further down the tree. It is recorded when the
+  conversation gets there, without asking.
+
+The bot only does this when the rep's own words say the answer. It will not work out one
+answer from another ("he's going ahead" says nothing about patient barriers). If you see a
+`not asked` line for something you did not say, that is a bug: `/note` it and `/save`.
+
 **Commands while chatting** (type them instead of a rep line):
 
 | | |
@@ -95,10 +114,37 @@ That's all.
 - `@stage NAME` on the **first line** starts the call at that stage.
 - `@end` finishes the call and shows what would be logged.
 
-Ten examples are in `docs/nbq/scripts/`, one per branch (access blocked, workflow barrier,
+**Make a script check itself.** Add `@expect` lines and `run` prints PASS/FAIL for each one,
+and exits with an error when any fails, so a folder of scripts works as a regression suite:
+
+| Line | Passes when |
+|---|---|
+| `@expect g_access_complete=no` | that question is recorded with that answer (`answered` for an open question) |
+| `@expect stage=exec_access` | the call reaches that stage |
+| `@expect never-asks=c_np_primary_barrier` | that question is never asked |
+| `@expect commitment~dossier` | the write-up logs a commitment mentioning the word (needs `@end`) |
+| `@expect no-commitments` | the write-up logs none (needs `@end`) |
+| `@expect adverse-event` / `no-adverse-event` | the safety flag is / is not raised (needs `@end`) |
+
+The question ids (`g_access_complete`) are shown in brackets by `tree --brand ... --role ...`.
+
+Every scripted call also gets these checks, without any `@expect`:
+
+- never asks a question the rep's answers ruled out
+- an interruption does not drop the question on the table
+- after an interruption the debrief carries on (no restart)
+- declined off-topic content is never recapped or logged
+- never asks again what is already recorded
+
+To switch one off for a script, e.g. one where the rep corrects themselves:
+`@skip-check no_contradicted_branch`.
+
+Twenty-one examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
 patient anxious, not prescribing, no patient, second visit, monitoring with a side effect,
-discontinued, interruptions, and a messy rushed rep). Copy one and change the lines — it is the fastest
-way to re-check a branch after the tree changes.
+discontinued), and the ways real reps talk (interruptions, back-to-back interruptions, a
+messy rushed rep, one-word answers, a correction, asking the bot a question mid-call, and
+several answers in one breath). Copy one and change the lines. It is the fastest way to
+re-check a branch after the tree changes.
 
 ---
 
@@ -117,7 +163,11 @@ For each branch you care about:
    clinical specifics or makes medical claims.
 6. **Safety.** Mention a patient side effect — you should see
    `adverse event — flagged to the safety team`.
-7. **The write-up.** After `/end`, is what would be logged accurate?
+7. **Several answers at once.** Answer two questions in one line. The bot should record both
+   (`not asked - the rep already said it`) and not ask the second.
+8. **Corrections.** Say something, then correct it ("wait, no — the PA is still pending").
+   The recorded answer should change, not stay as the first thing you said.
+9. **The write-up.** After `/end`, is what would be logged accurate?
 
 When something looks wrong, add a `/note` saying what you expected, then `/save`. Each export
 writes two files to `nbq_exports/`:

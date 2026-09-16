@@ -2,6 +2,9 @@
 # Starts an HCP who already has a patient on treatment. Expect:
 #   "treatment ongoing?" -> ongoing -> "anything notable?" -> yes -> capture the issue
 # The bladder pain / urgency line must ALSO be flagged to the safety team.
+@expect g_treatment_ongoing=ongoing
+@expect g_anything_notable=yes
+@expect adverse-event
 Hi, done with Dr. Fulton.
 He's a couple of weeks in and still on it.
 The patient reported some bladder pain and urinary urgency since the insertion.

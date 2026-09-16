@@ -126,7 +126,10 @@ def test_outline_speaks_the_document_wording_and_marks_the_position():
     assert "Is access/order complete?" in text                   # source_text, not the id
     assert ">> Is access/order complete?" in text                # current position marked
     assert "[answered: YES]" in text
-    assert "g_access_complete" not in text.replace("stage: exec_access", "")
+    # ids are shown ONLY as a bracketed reference for @expect authors — never in place of
+    # the document's wording
+    assert "[g_access_complete]" in text
+    assert text.count("g_access_complete") == text.count("[g_access_complete]")
 
 
 def test_derived_splits_show_what_the_bot_finds_out_not_a_structural_note():

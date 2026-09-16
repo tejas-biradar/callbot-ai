@@ -1,0 +1,17 @@
+# A rep answering in single words. Closed questions must still be read correctly.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect g_workflow_barrier=no
+@expect g_rx_completed=yes
+@expect g_access_complete=yes
+@expect stage=exec_scheduling
+Fulton done.
+Yep.
+Yes.
+Nope.
+Nope.
+Done.
+Sorted.
+That's it.
+@end

@@ -2,6 +2,10 @@
 # A RETURN visit: last time prior auth was pending. The bot should open on that open gate
 # ("is access complete?") rather than starting from the top, then move on to scheduling.
 # Stage should reach "C. Execution - insertion".
+@expect g_access_complete=yes
+@expect g_insertion_scheduled=yes
+@expect stage=exec_insertion
+@expect never-asks=g_patient_identified
 Back from Dr. Fulton's again.
 Good news, the prior auth came through.
 Insertion is booked for next Thursday.

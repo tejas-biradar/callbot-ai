@@ -56,6 +56,9 @@ def test_api_end_to_end(tmp_path):
             assert r["kind"]
             assert isinstance(r["reply"], str)
             assert "first_token_ms" in r and "full_ms" in r
+            # the tree fields nbq annotates from: answers recorded unasked / banked for later
+            assert isinstance(r["qg_volunteered"], list) and isinstance(r["qg_known"], dict)
+            assert isinstance(r["confirmed"], str)
             ae_seen = ae_seen or r["ae_routed"]
         assert ae_seen, "the rash turn should have routed an adverse event"
 

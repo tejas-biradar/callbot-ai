@@ -39,6 +39,7 @@ from callbot.config import load_settings
 from callbot.container import build_system
 from callbot.models import AEEvent, CallSession, SlotState, Turn, fact_id
 from callbot.session import (
+    transcript_text_for_extraction,
     apply_rolling_interaction,
     enrich_from_utterance,
     enrich_store_from_interaction,
@@ -362,7 +363,8 @@ def _prompt_for(a, utt: str, recent: list, transcript: list) -> tuple[str, str]:
                        intro=a.intro, clarify=a.clarify, topic=a.topic,
                        topics_open=a.topics_open, discussed=a.discussed,
                        # a query-graph node is not the phraser's choice to second-guess
-                       fixed_topic=bool(a.node_id), context_fact=a.context_fact)
+                       fixed_topic=bool(a.node_id), context_fact=a.context_fact,
+                       confirmed=a.confirmed)
 
 
 def _actions_match(a, b) -> bool:
@@ -374,10 +376,12 @@ def _actions_match(a, b) -> bool:
         bid = b.agenda_item.id if b.agenda_item else None
         # context_fact changes the rendered sentence, so a speculative phrasing without it is
         # NOT reusable for an action that carries one.
-        return ((a.topic, a.intro, a.clarify, a.category, aid, a.context_fact)
-                == (b.topic, b.intro, b.clarify, b.category, bid, b.context_fact))
+        return ((a.topic, a.intro, a.clarify, a.category, aid, a.context_fact, a.confirmed)
+                == (b.topic, b.intro, b.clarify, b.category, bid, b.context_fact, b.confirmed))
     return ((a.text or "") == (b.text or "") and a.final == b.final and a.recall == b.recall
-            and a.followup == b.followup and a.category == b.category)
+            and a.followup == b.followup and a.category == b.category
+            and (a.topic, a.node_id, a.context_fact, a.clarify, a.confirmed)
+            == (b.topic, b.node_id, b.context_fact, b.clarify, b.confirmed))
 
 
 def _spec_candidates(s, snap, utt: str, recent: list) -> list:
@@ -400,7 +404,7 @@ def _spec_candidates(s, snap, utt: str, recent: list) -> list:
             return
         key = (action.kind, action.topic, action.node_id, action.text or "",
                action.category, action.final, action.intro, action.clarify,
-               action.context_fact)
+               action.context_fact, action.confirmed)
         if key in seen:
             return
         seen.add(key)
@@ -486,7 +490,7 @@ def _finalize_turn(s, cs: "_Sess", sid: str, action, utt: str, reply: str,
     except Exception:
         pass
     if app.state.rolling_on and cs.extract_fut is None and rep_turns % app.state.roll_n == 0:
-        ttext = "\n".join(f"{t.speaker.upper()}: {t.text}" for t in sess.transcript)
+        ttext = transcript_text_for_extraction(sess)   # declined chatter is not visit content
         cs.extract_fut = app.state.executor.submit(
             trace.with_session(sid, _safe_extract, s.extractor, ttext, sess.hcp_id, sess.rep_id)
         )
@@ -581,7 +585,8 @@ def turn(sid: str, req: TurnReq):
                                       intro=a.intro, clarify=a.clarify, topic=a.topic,
                                       topics_open=a.topics_open, discussed=a.discussed,
                                       fixed_topic=bool(a.node_id),
-                                      context_fact=a.context_fact)
+                                      context_fact=a.context_fact,
+                                      confirmed=a.confirmed)
             reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
         out = _finalize_turn(s, cs, sid, a, utt, reply, ttft, total)
     out.update({"reply": reply, "via_4a": used_4a, "rolling_applied": rolled,
@@ -589,9 +594,16 @@ def turn(sid: str, req: TurnReq):
                 "recall": a.recall, "recall_text": a.recall_text,
                 # latency instrumentation: was the pre-phrased reply reused, and the
                 # server-side wall-clock for the whole turn (what a caller actually waits)
-                "kind": a.kind, "spec_reused": spec_reused,
+                "kind": a.kind, "spec_reused": spec_reused, "clarify": a.clarify,
                 # a §4a fact woven INTO this question rather than taking a turn of its own
                 "context_fact": a.context_fact,
+                # answers recorded without asking (the rep already said them), and answers
+                # banked for questions not reached yet
+                "confirmed": a.confirmed,
+                "qg_volunteered": [v["node"] for v in cs.session.qg_volunteered_now],
+                "qg_known": dict(cs.session.qg_known),
+                # what the classifier read this turn - diagnosis only
+                "read": dict(cs.session.last_read),
                 "spec_candidates": len(spec_futs),
                 "qg_node": a.node_id or "", "qg_stage": cs.session.qg_stage,
                 "qg_asked": cs.session.qg_asked, "qg_path": list(cs.session.qg_path),

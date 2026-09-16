@@ -354,25 +354,41 @@ def test_branch_self_heals_but_does_not_loop():
     assert sess.followup_queue == []           # gives up cleanly instead of re-asking forever
 
 
-def test_pending_gate_is_cleared_when_the_bot_changes_the_subject():
-    """`qg_asked` must track the bot's LAST line. If the turn produced a decline/ack/recap
-    instead of the gate question, the rep's next line is not an answer to that gate - scoring
-    it as one sent the tree down the wrong branch."""
+def test_an_interruption_keeps_the_pending_question_and_the_answer_still_counts():
+    """Defect A. This test used to assert the OPPOSITE - that declining an off-topic remark
+    cleared the pending question. That locked the bug in: the rep's answer right after the
+    interruption was then lost, and the question re-asked until skipped. A decline now carries
+    the same question, so the answer when the rep comes back is scored against it."""
     surf = FakeSurfacer()
     dm = _dm(FakeClassifier([
         TurnAnalysis(intent="provide_info"),                      # IDENTIFY -> asks g_start
         TurnAnalysis(intent="off_domain", in_domain=False),       # rep wanders off
-        TurnAnalysis(intent="provide_info", gate_answer="yes"),   # then says something else
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),   # then answers the question
     ]), surf)
     sess = _session()
     _identify(dm, sess, surf)
     assert sess.qg_asked == "g_start"
     action = dm.process_turn(sess, "parking there was a nightmare")
     assert action.kind == "DECLINE"
-    assert sess.qg_asked == ""            # the bot's last line is no longer the gate
-    dm.process_turn(sess, "anyway it was a good visit")
-    assert sess.qg_path == []             # that line was NOT scored as a gate answer
-    assert sess.qg_stage == "unknown"
+    assert sess.qg_asked == "g_start", "the decline dropped the pending question"
+    assert action.node_id == "g_start"                  # D: the decline returns to it
+    dm.process_turn(sess, "yes, he has one patient in mind")
+    assert sess.qg_path == ["g_start:yes"], "the answer after the interruption was lost"
+
+
+def test_a_detour_that_asks_something_else_still_clears_the_pending_question():
+    """Why the pending question is ever cleared: a later, unrelated line must not be scored
+    against a question the bot moved away from. A decline returns to the question; a surfaced
+    account barrier does not."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info"),
+                             TurnAnalysis(intent="provide_info")]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    sess.qg_node = ""                                   # tree closed -> surfacing allowed
+    action = dm.process_turn(sess, "we walked through the new dosing leaflet")
+    assert action.kind == "SURFACE"
+    assert sess.qg_asked == ""
 
 
 def test_an_unanswered_gate_is_re_asked_not_skipped():
@@ -430,25 +446,24 @@ def _turn(dm, sess, text):
 
 
 def test_declined_off_domain_is_not_fed_back_as_captured_content():
-    """Declining "book me a table for lunch" and then, a turn later, saying "Got it — lunch
-    tomorrow is on the calendar" tells the rep we did the thing we just refused to do. The
-    declined utterance must not reach the phraser's "what's been captured" context."""
+    """Declining "book me a table for lunch" and then, a turn later, saying "Got it - lunch
+    tomorrow is on the calendar" tells the rep we did the thing we refused to do. The declined
+    utterance must not reach the phraser's "what's been captured" context - while real visit
+    content from the same call still does. (Tested on the context builder directly: the old
+    version went through a turn whose question has since, correctly, hit its ask limit.)"""
     surf = FakeSurfacer()
     dm = _dm(FakeClassifier([
         TurnAnalysis(intent="provide_info"),
         TurnAnalysis(intent="provide_info", gate_answer=""),
         TurnAnalysis(intent="off_domain", in_domain=False),
-        TurnAnalysis(intent="provide_info", gate_answer=""),
     ]), surf)
     sess = _session()
     _turn(dm, sess, "I saw Dr. Smith at County Urology")
-    # real visit content first, so we can prove the filter is selective, not blanket
     _turn(dm, sess, "he was positive about the data overall")
     declined = "Can you book me a table for lunch tomorrow?"
     assert _turn(dm, sess, declined).kind == "DECLINE"
     assert declined in sess.declined_utterances
-    action = _turn(dm, sess, "Yeah.")
-    discussed = action.discussed or ""
+    discussed = dm._discussed_so_far(sess)
     assert "lunch" not in discussed.lower(), discussed
     assert "positive about the data" in discussed, "real content was filtered too"
 
@@ -675,3 +690,245 @@ def test_a_new_concern_after_the_branch_is_already_closed_is_still_engaged():
     dm.process_turn(sess, "they want prior therapy documentation")
     action = dm.process_turn(sess, "and his partner prefers cystectomy")
     assert action.kind == "ACK_CONCERN"
+
+
+
+# ---------------------------------------------------------------------------
+# A-F: defects a live nbq run found and the stress harness passed.
+# ---------------------------------------------------------------------------
+
+def test_B_an_unanswerable_yes_no_question_stops_the_walk_instead_of_guessing_a_branch():
+    """Following the LIKELY answer of a skipped gate asked "what's stopping him from
+    prescribing?" straight after "he wants to go ahead". A skipped gate ends the walk."""
+    from callbot.dialogue_manager import _MAX_NODE_ASKS
+
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info", gate_answer="")] * 8), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    asked = []
+    for _ in range(_MAX_NODE_ASKS + 2):
+        asked.append(dm.process_turn(sess, "hard to say really").node_id)
+    assert "g_start" in sess.qg_skipped
+    assert sess.qg_node == ""
+    assert not ({"g_second", "c_why"} & set(asked)), f"guessed a branch: {asked}"
+
+
+def test_C_a_correction_undoes_the_last_answer_and_re_asks_it():
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),
+        TurnAnalysis(intent="correction", gate_answer=""),
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking it")
+    assert sess.qg_path == ["g_start:no"] and sess.qg_stage == "ready"
+    action = dm.process_turn(sess, "wait, sorry, actually the payer is blocking it")
+    assert sess.qg_path == [], "the corrected answer was not undone"
+    assert sess.qg_stage == "unknown", "the stage was not restored"
+    assert action.node_id == "g_start" and sess.qg_asked == "g_start"
+    dm.process_turn(sess, "yes, the payer is blocking it")
+    assert sess.qg_path == ["g_start:yes"] and sess.qg_stage == "blocked"
+
+
+def test_C_a_correction_is_never_scored_against_the_pending_question():
+    """'wait NO, he hasn't decided' carried a stray 'no' that was recorded against whatever
+    question was pending at the time."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="correction", gate_answer="no"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "wait no, scratch that")
+    assert "g_start:no" not in sess.qg_path
+
+
+def test_F_a_side_effect_report_that_answers_the_question_is_recorded():
+    """The adverse-event route used to bypass the tree: a side effect answering "anything
+    notable?" was never recorded, and the question was asked again."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes", adverse_event=True),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    action = dm.process_turn(sess, "the patient reported pain since the insertion")
+    assert action.kind == "AE_ACK"                       # safety still comes first
+    assert sess.qg_path == ["g_start:yes"], "the answer inside the AE report was lost"
+    assert action.node_id == "c_why", "the AE reply should carry the next tree question"
+
+
+def test_E_declined_turns_are_not_extraction_or_recap_material():
+    from callbot.models import Turn
+    from callbot.session import transcript_text_for_extraction, transcript_without_declined
+
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info"),
+                             TurnAnalysis(intent="off_domain", in_domain=False,
+                                          notes=["parking is a hassle"])]), surf)
+    sess = _session()
+    _turn(dm, sess, "I saw Dr. Smith at County Urology")
+    sess.transcript.append(Turn(speaker="bot", text="Is anything blocking the start?"))
+    _turn(dm, sess, "parking there is a nightmare")
+    sess.transcript.append(Turn(speaker="bot", text="Can't help with parking - anything blocking?"))
+    kept = [t.text for t in transcript_without_declined(sess)]
+    assert "parking there is a nightmare" not in kept
+    assert not any("parking" in t.lower() for t in kept), "the decline reply leaked through"
+    assert "I saw Dr. Smith at County Urology" in kept
+    assert "parking" not in transcript_text_for_extraction(sess).lower()
+    assert "parking is a hassle" not in sess.captured_notes, "notes banked from a declined turn"
+    assert "parking" not in dm._build_recap(sess).lower()
+
+
+def test_D_decline_and_clarify_prompts_return_to_the_question_instead_of_a_menu():
+    from callbot.apps.qa_cli import _bot_prompt
+    for kind, kw in (("DECLINE", {}), ("ASK", {"clarify": True})):
+        system, _user = _bot_prompt(kind, "book me lunch", "",
+                                    topic="whether access is sorted", **kw)
+        assert "whether access is sorted" in system, kind
+        assert "list" in system.lower(), f"{kind}: no instruction against category menus"
+
+
+def test_C_revises_earlier_triggers_the_undo_even_when_intent_looks_like_an_answer():
+    """Folding self-corrections into `intent` plateaued: "hang on, no, the PA is still pending"
+    kept coming back as provide_info, because "no, still pending" also answers the question on
+    the table. The dedicated `revises_earlier` signal must be enough on its own."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),                      # g_start
+        # measured: in every REAL self-correction the model leaves gate_answer empty
+        TurnAnalysis(intent="provide_info", revises_earlier=True),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")
+    assert sess.qg_path == ["g_start:no"]
+    action = dm.process_turn(sess, "hang on, no, the payer is holding it up after all")
+    assert sess.qg_path == [], "the revision was scored as an answer instead of undoing"
+    assert action.node_id == "g_start"
+
+
+def test_C_a_correction_that_states_the_new_answer_is_applied_without_re_asking():
+    """Live: "wait no, he hasn't decided yet" was undone and then RE-ASKED, although it already
+    said "no". The rep's vague follow-ups ran out the ask limit and nothing was recorded."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),
+        TurnAnalysis(intent="correction", revises_earlier=True, revised_answer="yes"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")
+    assert sess.qg_path == ["g_start:no"] and sess.qg_stage == "ready"
+    action = dm.process_turn(sess, "wait no, the payer is blocking it actually")
+    assert sess.qg_path == ["g_start:yes"], "the revised answer was not applied"
+    assert sess.qg_stage == "blocked"
+    assert action.node_id == "c_why", "should move on, not re-ask the corrected question"
+
+
+def test_C_the_classifier_is_told_the_previous_answer_it_may_be_revising():
+    surf = FakeSurfacer()
+    clf = FakeClassifier([TurnAnalysis(intent="provide_info"),
+                          TurnAnalysis(intent="provide_info", gate_answer="no"),
+                          TurnAnalysis(intent="provide_info")])
+    dm = _dm(clf, surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")
+    dm.process_turn(sess, "and he liked the data")
+    ctx = clf.contexts[-1]
+    assert "most recent recorded answer" in ctx and '"no"' in ctx
+    assert "revised_answer" in ctx
+
+
+def test_C_a_misflagged_revision_that_also_answers_the_question_is_treated_as_the_answer():
+    """Live: "no, prior auth is still with the payer" answering "is access sorted?" came back
+    with revises_earlier=true AND an answer. Acting on the revision would have undone the
+    correct "script is in" and written "no". It must be taken as the answer it is."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),              # g_start = no
+        TurnAnalysis(intent="provide_info", gate_answer="yes",              # answers g_second
+                     revises_earlier=True, revised_answer="yes"),           # ...misflagged
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")                               # -> g_second asked
+    dm.process_turn(sess, "yes, the date is set")
+    assert sess.qg_path == ["g_start:no", "g_second:yes"], sess.qg_path
+
+
+@pytest.mark.parametrize("analysis, expected", [
+    (TurnAnalysis(intent="correction"), True),
+    # answering the question on the table is never a correction - measured: "Actually no,
+    # the PA is still with the payer" (to "is access sorted?") came back like this and undid
+    # the previous, correct answer; real corrections never carried a pending answer (0/42)
+    (TurnAnalysis(intent="correction", gate_answer="no"), False),
+    (TurnAnalysis(intent="provide_info", revises_earlier=True), True),
+    (TurnAnalysis(intent="provide_info", revises_earlier=True, gate_answer="no"), False),
+    (TurnAnalysis(intent="provide_info", gate_answer="no"), False),
+])
+def test_C_the_correction_rule(analysis, expected):
+    from callbot.dialogue_manager import _is_correction
+    assert _is_correction(analysis) is expected
+
+
+def test_C_a_revision_to_the_answer_already_recorded_is_a_normal_answer():
+    """Stress round 2: asked why treatment stopped, the reason came back as 'revising' the
+    recorded answer to the SAME answer - the manager undid and re-applied it, and asked again."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes"),
+        TurnAnalysis(intent="correction", revises_earlier=True, revised_answer="yes"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "yes, the payer is blocking it")
+    assert sess.qg_path == ["g_start:yes"] and sess.qg_asked == "c_why"
+    dm.process_turn(sess, "it's the prior auth they're sitting on")
+    assert sess.qg_path == ["g_start:yes", "c_why:answered"]
+
+
+def test_C_a_correction_with_nothing_to_undo_keeps_the_question():
+    """Stress round 3: "did I mention the prior auth already?" read as a correction with nothing
+    recorded yet - the bare acknowledgement dropped the pending question."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="correction", revises_earlier=True),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    action = dm.process_turn(sess, "did I mention the prior auth already or not?")
+    assert action.node_id == "g_start" and sess.qg_asked == "g_start"
+
+
+def test_C_with_no_question_pending_a_stray_gate_answer_does_not_block_a_correction():
+    """Round 6 live: the branch had ended on "ready? no"; "yeah he's comfortable now, ready to
+    go" came back as a revision to yes WITH gate_answer=yes. A gate answer only means something
+    while a yes/no question is pending - it must not stop the correction."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),         # -> g_second asked
+        TurnAnalysis(intent="provide_info", gate_answer="no"),         # g_second: no -> end
+        TurnAnalysis(intent="provide_info", gate_answer="yes", revises_earlier=True,
+                     revised_answer="yes"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")
+    dm.process_turn(sess, "no date yet")
+    assert sess.qg_path == ["g_start:no", "g_second:no"] and not sess.qg_asked
+    dm.process_turn(sess, "actually yes, the date is set now")
+    assert sess.qg_path == ["g_start:no", "g_second:yes"]

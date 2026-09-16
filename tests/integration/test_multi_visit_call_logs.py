@@ -212,6 +212,25 @@ def test_adverse_event_routed_to_safety_queue(tmp_path):
     assert ev.hcp_id == HCP and ev.status == "suspected"
 
 
+def test_the_bots_own_words_never_raise_a_safety_report(tmp_path):
+    """Stress round 2: two calls with no side effect in them went to the safety queue at
+    write-back - the bot had clarified with "(like side effects, cost, ...)" and the detector
+    read the bot's lines. Only what the rep said can report an adverse event."""
+    from callbot.models import Turn
+
+    s = _mock_system(tmp_path)
+    sm = s.session_manager
+    sess = sm.start_call(REP, HCP)
+    sess.transcript += [
+        Turn(speaker="bot", text="Anything on the patient side, like side effects or cost?"),
+        Turn(speaker="rep", text="No, the patient is doing well and keen to continue."),
+    ]
+    before = len(s.ae_sink.events)
+    inter = sm.end_call(sess)
+    assert inter.adverse_event_flag is False
+    assert len(s.ae_sink.events) == before
+
+
 @pytest.mark.parametrize("visit", [VISIT_1, VISIT_2])
 def test_every_turn_gets_a_bot_reply(tmp_path, visit):
     s = _mock_system(tmp_path)

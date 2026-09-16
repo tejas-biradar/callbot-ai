@@ -30,12 +30,12 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 370 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 444 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --list
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --journeys all --seeds 2 --noise 0.3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --journeys all --seeds 2 --noise 0.3 --ahead 0.3
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --until-converged --max-rounds 3
 
 # DOMAIN TEAM flow checker (guide: docs/nbq/README.md) — chat/run over real HTTP, tree
@@ -58,6 +58,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.gate_eval --provider ope
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --models gpt-5.4-nano,gpt-5.4-mini --show
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --suite free --models gpt-5.4-nano --repeats 2
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.writeback_eval --repeats 3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.ahead_eval --repeats 3   # answers given ahead: misses vs INVENTIONS, held-out batches
 ```
 A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
 11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
@@ -152,6 +153,35 @@ is equal to mini and ~116 ms faster.
   (`session.continuity_context`), one piece of context per question, §4a first. Declined
   off-domain turns are excluded from the phraser's "discussed" context (else the next turn
   acknowledged "lunch tomorrow is on the calendar").
+  **Interruptions keep the question** (`_attach_tree_question`: DECLINE / RECAP / clarify /
+  AE_ACK re-carry the pending node without spending an ask) and a yes/no gate that exhausts
+  its asks STOPS the walk — never follow the `likely` branch on no answer.
+  **Corrections** (`_is_correction`: `intent=correction` or `revises_earlier`, and NEVER when
+  the reply also carries a `gate_answer` — answering the pending question was measured to be a
+  genuine answer every time, while a false correction undoes a correct one) undo the last
+  recorded answer (`qg_history`) and apply `revised_answer` when the correction states it. A
+  "revision" to the answer ALREADY recorded is a normal turn (`_drop_no_op_revision`); a
+  `gate_answer` is cleared when no yes/no question is pending (it blocked a real correction);
+  a correction with nothing to undo re-carries the pending question.
+  **Answers given AHEAD** ("there's a patient AND he's going ahead"): the classifier sees the
+  questions `_AHEAD_DEPTH`=3 answers deep on every branch (`ahead_hint`) and returns
+  `ahead_answers` as `id=answer | quote`. `usable_ahead` keeps one only if the quote is in the
+  reply, its words are not already another answer's evidence (`gate_quote`; shared words only
+  for a YES gate and the open question it leads to), and no accepted answer excludes its
+  branch. An OPEN question's answer claims the whole reply (the model mis-quotes which words
+  answer an open question), and at IDENTIFY a quote covering the whole opener is who they
+  saw, not an answer. When the PENDING gate went unanswered, nothing that exists only behind
+  one of its answers is banked (`QueryGraph.depends_on`). Kept answers are banked (`qg_known`),
+  recorded when the walk reaches them
+  (`_drain_known` → `_record_answer`, the single recording path) and SAID BACK
+  (`BotAction.confirmed`) so a misreading is audible and correctable. Prompt rules alone
+  invented answers on 1/3 of held-out runs; with the evidence check ~1/140 (`ahead_eval`), at
+  the price of misses (~25%: the rep is asked once more). Known limit: a reply entirely about
+  later questions can still be read as answering the pending gate; and ANY on-topic reply
+  counts as answering an open question (elaborating the barrier "answers" how it is addressed).
+  **Safety detection reads the REP's words only** (write-back `detect_adverse_event` and the
+  extractor rule) — the bot's own "(like side effects, cost...)" raised false safety reports.
+  `read` in the turn response is what the classifier read (diagnosis only).
 - **IDENTIFY → product-driven debrief** — IDENTIFY confirms the **HCP + account FIRST** (the
   identity question; never name a product/brand there). The **product is NOT asked — it's
   derived SILENTLY from the graph** (`store.products_for_hcp` matches HCP `disease_group` →
@@ -236,7 +266,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (370 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (444 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first
@@ -246,8 +276,15 @@ turn full > 2000 ms). Latest realistic run (§4a + rolling active): 20/20.
 after touching routing, the classifier prompt or the tree. It generates calls instead of
 replaying scripts: a **phrase bank** of natural variants per (node, answer) so the
 classifier must read meaning, a **responsive `RepSim`** that answers the node the bot
-ACTUALLY asked (`qg_asked` from the turn response), and **injected noise** (off-domain,
-questions, confusion, filler) that must not advance the tree. It asserts stage reached,
+ACTUALLY asked (`qg_asked` from the turn response) — repeating its answer when re-asked,
+sometimes answering the NEXT question in the same breath (`--ahead`) and sometimes correcting
+itself — and **injected noise** (off-domain, questions, confusion, filler) that must not
+advance the tree. Every call (stress AND `nbq run`) also gets the behavioural checks in
+`apps/flow_checks.py` — what a person reading the transcript would object to (contradicted
+branch, dropped question after an interruption, restart menus, declined chatter logged,
+expected answers, re-asking a recorded or volunteered answer). **Each check has a unit test
+proving it FAILS on the defect** (`tests/unit/test_flow_checks.py`): the older harness passed
+calls with six defects because its checks counted state and could not fail on them. It asserts stage reached,
 answers recorded, no repeats, off-domain declined, AE routed, no id leaks — and reports
 wall-clock + speculation hit rate. `--until-converged` repeats with fresh paraphrases until
 pass rate and p50 stop moving.

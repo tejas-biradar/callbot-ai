@@ -1,0 +1,11 @@
+@stage exec_insertion
+# A return visit where the insertion was booked last time. It did NOT happen.
+@expect g_insertion_occurred=no
+@expect c_insertion_blocker=answered
+@expect stage=exec_insertion
+@expect never-asks=g_patient_identified
+Saw Dr. Fulton again today.
+The insertion didn't go ahead in the end.
+The product wasn't delivered to the site in time.
+That's it.
+@end

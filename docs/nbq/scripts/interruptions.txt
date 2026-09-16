@@ -1,6 +1,13 @@
 # Same path as access_blocked, but the rep wanders off, asks the bot things and gets
 # confused along the way. The bot should decline / recap / re-orient and then carry on
 # with the SAME question — interruptions must not move the tree.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect g_workflow_barrier=no
+@expect stage=exec_rx
+@expect never-asks=c_np_primary_barrier
+@expect no-adverse-event
 Hi, just finished with Dr. Fulton.
 Parking at that place is a nightmare by the way.
 He's got one patient he's thinking about for this.

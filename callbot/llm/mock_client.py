@@ -243,13 +243,18 @@ class MockLLMClient(LLMClient):
         else:
             transcript_text = combined
 
-        # Detect adverse events — scan ONLY transcript text
+        # Detect adverse events — scan ONLY what the REP said. Bot lines ("anything like side
+        # effects or cost?") are questions, not reports; transcripts without speaker labels
+        # are scanned whole.
+        rep_lines = [ln.split(":", 1)[1] for ln in transcript_text.splitlines()
+                     if ln.strip().startswith("rep:")]
+        ae_text = "\n".join(rep_lines) if rep_lines else transcript_text
         ae_keywords = [
             "rash", "side effect", "adverse event", "adverse reaction",
             "nausea", "vomiting", "allergic reaction",
         ]
         for kw in ae_keywords:
-            if kw in transcript_text:
+            if kw in ae_text:
                 adverse_event_flag = True
                 break
 

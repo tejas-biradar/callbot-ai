@@ -398,7 +398,7 @@
       },
       "answers": {
         "no": "NO patient-side barrier - the patient is ready / on board / fine",
-        "yes": "there IS a patient-side barrier holding things up"
+        "yes": "there IS a barrier on the PATIENT's side (fears, preferences, health, logistics). Site, prescription, coverage or access matters are NOT patient-side - they are asked later"
       }
     },
     "c_patient_barrier": {
@@ -459,8 +459,8 @@
         }
       },
       "answers": {
-        "no": "NO workflow/practice barrier - the site, staff and room are ready",
-        "yes": "there IS a workflow/practice barrier"
+        "no": "NO workflow/practice barrier - the site, staff, room and scheduling process are ready",
+        "yes": "there IS a workflow/practice barrier at the site (staff, room, training, process). Prescription, prior auth, coverage or payer issues are NOT workflow - they are asked later"
       }
     },
     "c_workflow_barrier": {

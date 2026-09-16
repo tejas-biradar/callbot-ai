@@ -420,7 +420,9 @@ def outline(tree: Tree, mark: str = "", answered: Optional[dict] = None) -> list
             got = answered.get(cur)
             done = S.green(f"  [answered: {got.upper()}]") if got else ""
             q = tree.said(cur)
-            lines.append(f"  {here} {q}{done}" if cur != mark else S.bold(f"  {here} {q}") + done)
+            ident = S.dim(f"   [{cur}]")
+            lines.append(f"  {here} {q}{done}{ident}" if cur != mark
+                         else S.bold(f"  {here} {q}") + done + ident)
             if n.get("on"):
                 for ans, e in n["on"].items():
                     tgt = (e or {}).get("to", "")
@@ -514,11 +516,13 @@ class Session:
         self.be, self.tree, self.target, self.reviewer = be, tree, target, reviewer
         self.sid = ""
         self.path: list[str] = []          # "node:answer" entries recorded so far
+        self.known: dict[str, str] = {}    # answers given ahead, not reached yet
         self.stage = ""
         self.asked = ""
         self.events: list[dict] = []       # greeting | turn | error | note | end
         self.meta: dict = {}
         self.saved_upto = 0                # len(events) at the last export
+        self.verdict: Optional[dict] = None   # set by `nbq run` when a script has checks
 
     @property
     def unsaved(self) -> bool:
@@ -608,10 +612,17 @@ class Session:
         returns the plain-text lines for the export."""
         notes: list[str] = []
         new = [p for p in (t.get("qg_path") or []) if p not in self.path]
+        volunteered = set(t.get("qg_volunteered") or [])
         for entry in new:
             nid, _, ans = entry.partition(":")
+            unasked = "   (not asked - the rep already said it)" if nid in volunteered else ""
             notes.append(S.green(f"recorded: \"{self.tree.said(nid)}\" -> "
-                                 f"{self.tree.answer_label(nid, ans)}"))
+                                 f"{self.tree.answer_label(nid, ans)}{unasked}"))
+        for nid, ans in (t.get("qg_known") or {}).items():
+            if self.known.get(nid) != ans:
+                notes.append(S.dim(f"noted for later: \"{self.tree.said(nid)}\" -> "
+                                   f"{self.tree.answer_label(nid, ans)}"))
+        self.known = dict(t.get("qg_known") or {})
         stage = t.get("qg_stage") or ""
         if stage and stage != self.stage:
             if self.stage:
@@ -749,7 +760,8 @@ class Session:
     def _render_json(self) -> dict:
         logged = next((e["logged"] for e in reversed(self.events) if e["type"] == "end"), None)
         return {"format": "nbq-export/1", "exported": _now(), "meta": self.meta,
-                "recorded_against_tree": self.path, "events": self.events, "logged": logged}
+                "recorded_against_tree": self.path, "events": self.events, "logged": logged,
+                "checks": self.verdict}
 
     def _render_markdown(self) -> str:
         m = self.meta
@@ -794,6 +806,12 @@ class Session:
         if notes:
             out += ["", "## Reviewer notes", ""]
             out += [f"- after turn {e['after_turn']}: {e['text']}" for e in notes]
+        if self.verdict:
+            v = self.verdict
+            out += ["", f"## Checks — {v['passed']}/{v['total']} passed", ""]
+            out += [f"- {'PASS' if c['ok'] else '**FAIL**'} — {c['name']}"
+                    + (f": {c['detail']}" if c["detail"] and not c["ok"] else "")
+                    for c in v["results"]]
         return "\n".join(out) + "\n"
 
 
@@ -824,6 +842,134 @@ def _stages_help(tree: Tree) -> None:
     say(S.bold("Stages you can start at (use /stage NAME):"))
     for sid, st in tree.stages.items():
         say(f"  {sid:28s} {st.get('label', '')}")
+
+
+# ---------------------------------------------------------------------------------------
+# scenario checks — a script says what SHOULD happen, and `run` verifies it
+# ---------------------------------------------------------------------------------------
+
+BEHAVIOUR_LABELS = {
+    "no_contradicted_branch": "never asks a question the rep's answers ruled out",
+    "pending_survives_interruptions": "an interruption does not drop the question on the table",
+    "no_restart_after_interruption": "after an interruption the debrief carries on (no restart)",
+    "declined_content_not_logged": "declined off-topic content is never recapped or logged",
+    "expected_answers_recorded": "every expected answer is recorded as expected",
+    "no_reask_of_recorded": "never asks again what is already recorded",
+}
+
+
+def parse_directives(lines: list[str]) -> tuple[str, list[str], set[str]]:
+    """-> (starting stage, @expect clauses, checks to skip). Directive lines are removed."""
+    stage, expects, skips = "", [], set()
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("@stage"):
+            parts = line.split(None, 1)
+            stage = parts[1].strip() if len(parts) > 1 else ""
+        elif line.startswith("@expect"):
+            parts = line.split(None, 1)
+            if len(parts) > 1:
+                expects.append(parts[1].strip())
+        elif line.startswith("@skip-check"):
+            skips |= set(line.split()[1:])
+    return stage, expects, skips
+
+
+def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -> dict:
+    """Score a finished scripted call. Two kinds of check:
+      * the script's own @expect clauses (what the domain team says should happen)
+      * behaviour checks that apply to EVERY call (apps/flow_checks) — the ones a person
+        reading the transcript would object to, which the older harness never looked at."""
+    from callbot.apps import flow_checks
+    from callbot.query_graph import QueryGraph
+
+    qg = QueryGraph(sess.tree.d)
+    turns = [e for e in sess.events if e["type"] == "turn"]
+    rows = [{"rep": e["rep"], "bot": e["bot"], "kind": e["raw"].get("kind", ""),
+             "asked": e["raw"].get("qg_asked") or "", "node": e["raw"].get("qg_node") or "",
+             "path": e["raw"].get("qg_path") or [], "clarify": bool(e["raw"].get("clarify"))}
+            for e in turns]
+    logged = next((e["logged"] for e in reversed(sess.events) if e["type"] == "end"), None)
+    final_path = rows[-1]["path"] if rows else []
+    asked = {r["node"] for r in rows if r["node"]}
+
+    answers: dict[str, str] = {}
+    results: list[dict] = []
+
+    def add(name: str, ok: bool, detail: str = "") -> None:
+        results.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    stages = [stage or "unknown"]
+    for entry in final_path:
+        node, _, ans = entry.partition(":")
+        step = qg.advance(node, ans) if ans != "answered" else None
+        if step and step[1]:
+            stages.append(step[1])
+    commits = [str(c).lower() for c in ((logged or {}).get("commitments") or [])]
+
+    for clause in expects:
+        c = clause.strip()
+        low = c.lower()
+        if low.startswith("stage="):
+            want = c.split("=", 1)[1].strip()
+            add(f"reaches stage {sess.tree.stage_label(want)}", want in stages,
+                f"stages were {' -> '.join(stages)}")
+        elif low.startswith("never-asks="):
+            node = c.split("=", 1)[1].strip()
+            add(f"never asks \"{sess.tree.said(node)}\"", node not in asked,
+                "it was asked")
+        elif low.startswith("commitment~"):
+            kw = c.split("~", 1)[1].strip().lower()
+            if logged is None:
+                add(f"logs a commitment about '{kw}'", False, "the script has no @end")
+            else:
+                add(f"logs a commitment about '{kw}'", any(kw in x for x in commits),
+                    f"commitments: {(logged or {}).get('commitments')}")
+        elif low == "no-commitments":
+            if logged is None:
+                add("logs no commitments", False, "the script has no @end")
+            else:
+                add("logs no commitments", not commits,
+                    f"commitments: {(logged or {}).get('commitments')}")
+        elif low in ("adverse-event", "no-adverse-event"):
+            want = low == "adverse-event"
+            label = "flags an adverse event" if want else "does not flag an adverse event"
+            if logged is None:
+                add(label, False, "the script has no @end")
+            else:
+                add(label, bool(logged.get("adverse_event_flag")) == want,
+                    f"adverse_event_flag={logged.get('adverse_event_flag')}")
+        elif "=" in c:
+            node, want = (x.strip() for x in c.split("=", 1))
+            answers[node] = want          # checked below, as one behaviour check with detail
+        else:
+            add(f"@expect {c}", False, "not understood — see docs/nbq/README.md")
+
+    behaviour = flow_checks.run_all(rows, qg, answers, logged)
+    if not answers:
+        behaviour.pop("expected_answers_recorded", None)
+    # needs to know which answers the rep gave unasked - a script does not say, so the check
+    # could never fail here; @expect NODE=ANSWER covers those answers instead
+    behaviour.pop("volunteered_not_reasked", None)
+    for name, (ok, detail) in behaviour.items():
+        if name in skips:
+            continue
+        add(BEHAVIOUR_LABELS.get(name, name), ok, detail)
+
+    passed = sum(1 for r in results if r["ok"])
+    return {"passed": passed, "total": len(results), "results": results,
+            "expected_answers": answers, "skipped_checks": sorted(skips)}
+
+
+def print_verdict(v: dict) -> None:
+    say()
+    colour = S.green if v["passed"] == v["total"] else S.red
+    say(colour(S.bold(f"Checks: {v['passed']}/{v['total']} passed")))
+    for r in v["results"]:
+        mark = S.green("PASS") if r["ok"] else S.red("FAIL")
+        say(f"  {mark}  {r['name']}")
+        if not r["ok"] and r["detail"]:
+            say(S.dim(f"        {r['detail']}"))
 
 
 # ---------------------------------------------------------------------------------------
@@ -914,16 +1060,24 @@ def cmd_chat(args) -> int:
 
 def cmd_run(args) -> int:
     """Script format — one rep line per line. Blank lines and lines starting with # are
-    ignored. `@stage NAME` (first line) starts the HCP at that stage. `@end` finishes the
-    call and shows what would be logged."""
+    ignored. Directives:
+      @stage NAME             start the HCP at that stage
+      @expect NODE=ANSWER     that question is recorded with that answer (yes/no/... or
+                              'answered' for an open question) — ids are shown by `nbq tree`
+      @expect stage=NAME      the call reaches that stage
+      @expect never-asks=NODE that question is never asked (a branch the rep ruled out)
+      @expect commitment~WORD the write-up logs a commitment mentioning WORD (needs @end)
+      @expect no-commitments  the write-up logs none (needs @end)
+      @expect adverse-event / no-adverse-event                      (needs @end)
+      @skip-check NAME        switch off one of the always-on behaviour checks
+      @end                    finish the call and write it up
+    Exits 1 if any check fails, so a folder of scripts works as a regression suite."""
     script = Path(args.script)
     if not script.exists():
         say(S.red(f"Script not found: {script}"))
         return 2
     lines = [l.rstrip() for l in script.read_text(encoding="utf-8").splitlines()]
-    stage = ""
-    if lines and lines[0].strip().startswith("@stage"):
-        stage = lines.pop(0).split(None, 1)[1].strip() if len(lines[0].split()) > 1 else ""
+    stage, expects, skips = parse_directives(lines)
     be, tree, target = _open(args, interactive=False)
     if be is None:
         return 2
@@ -937,6 +1091,8 @@ def cmd_run(args) -> int:
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
+            if line.startswith(("@stage", "@expect", "@skip-check")):
+                continue
             if line == "@end":
                 sess.end()          # prints what was logged AND what was recorded
                 ended = True
@@ -947,10 +1103,13 @@ def cmd_run(args) -> int:
         if not ended:
             say()
             sess.captured()
+        sess.verdict = evaluate(sess, stage, expects, skips)
+        print_verdict(sess.verdict)
         sess.export(args.save or "")
     finally:
         be.close()
-    return 0
+    v = sess.verdict
+    return 0 if (v is None or v["passed"] == v["total"]) else 1
 
 
 # ---------------------------------------------------------------------------------------

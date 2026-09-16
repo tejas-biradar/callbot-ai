@@ -1,0 +1,17 @@
+# Rep says access is sorted, then corrects themselves. The tree must end with access = NO,
+# not keep the first answer.
+@expect g_rx_completed=yes
+@expect g_access_complete=no
+@expect c_access_barrier=answered
+@expect stage=exec_access
+@skip-check no_contradicted_branch
+Back from Fulton's.
+There's a patient, and he's going ahead.
+No patient concerns.
+Site's ready.
+Script's in.
+Yeah access is sorted.
+Hang on, no, I got that wrong - the prior auth is still pending.
+They need the prior treatment history from the referring urologist.
+That's everything.
+@end

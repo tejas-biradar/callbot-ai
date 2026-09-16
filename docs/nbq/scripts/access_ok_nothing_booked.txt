@@ -1,0 +1,18 @@
+# Everything is cleared up to access, but no insertion date yet.
+@expect g_rx_completed=yes
+@expect g_access_complete=yes
+@expect g_insertion_scheduled=no
+@expect c_scheduling_barrier=answered
+@expect stage=exec_scheduling
+@expect never-asks=c_access_barrier
+Just finished with Fulton.
+Yes there's a patient.
+He's prescribing, yeah.
+No issues on the patient side.
+Site's all set up.
+Order went through on Monday.
+Coverage came back approved, all good.
+No date on the calendar yet.
+Their procedure list is full until the end of the month.
+Nothing else.
+@end

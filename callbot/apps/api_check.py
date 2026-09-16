@@ -354,7 +354,7 @@ def run_journeys(api: Api, rep: Report, args, verbose: bool) -> None:
                 print(f"\n[{name} seed={seed} noise={args.noise}]")
             t0 = time.perf_counter()
             c = stress.run_call(api.c, name, seed, args.noise, args.gap, verbose,
-                                reset=http_reset, end_call=args.end_calls)
+                                reset=http_reset, end_call=args.end_calls, ahead_p=args.ahead)
             rep.time("journey call (whole)", (time.perf_counter() - t0) * 1000.0)
             for row in c["rows"]:
                 if row.get("wall_ms"):
@@ -468,6 +468,8 @@ def main(argv: Optional[list[str]] = None,
     ap.add_argument("--journeys", default="all")
     ap.add_argument("--seeds", type=int, default=1)
     ap.add_argument("--noise", type=float, default=0.25)
+    ap.add_argument("--ahead", type=float, default=0.3,
+                    help="P(the rep also answers the next question in the same breath)")
     ap.add_argument("--gap", type=float, default=0.0)
     ap.add_argument("--coverage", action="store_true")
     ap.add_argument("--end-calls", action="store_true",

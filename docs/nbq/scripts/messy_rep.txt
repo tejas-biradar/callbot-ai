@@ -1,5 +1,9 @@
 # A rushed rep: terse, vague, corrects themselves. The bot should re-ask what it could not
 # read, accept the correction, and never record a guess. Use this to judge robustness.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=no
+@expect never-asks=g_workflow_barrier
+@skip-check no_contradicted_branch
 fulton done
 idk maybe one patient
 ya

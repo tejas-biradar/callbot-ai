@@ -137,7 +137,8 @@ BANK: dict[tuple[str, str], list[str]] = {
     ],
     ("g_insertion_scheduled", "no"): [
         "Nothing on the books yet.",
-        "Not scheduled, they're waiting on the auth first.",
+        # not "waiting on the auth": every journey reaching this gate answered access = YES
+        "Not booked yet, their procedure calendar is jammed.",
     ],
     ("g_insertion_occurred", "yes"): [
         "Yeah they did it last Tuesday.",
@@ -212,7 +213,7 @@ CAPTURE_BANK: dict[str, list[str]] = {
     ],
     "c_scheduling_barrier": [
         "Their procedure calendar is full until month end.",
-        "Waiting on the auth before they'll book it.",
+        "The patient hasn't confirmed which dates work for him.",
     ],
     "c_insertion_blocker": [
         "Product hasn't been delivered to the site yet.",
@@ -270,7 +271,26 @@ NOISE: dict[str, list[str]] = {
         "Mhm, sure.",
     ],
 }
-NOISE_KINDS = list(NOISE)
+# Filler ("Yeah.", "Right, ok.") is NOT injected at random: after a yes/no question it is a
+# legitimate answer, so a random filler line manufactures failures that are really the
+# harness's own ambiguity. Filler robustness is exercised by the scripted `messy_rep` scenario.
+NOISE_KINDS = [k for k in NOISE if k != "filler"]
+INTERRUPTION_NOISE = {"off_domain", "question", "confusion"}
+
+# A rep correcting an answer they just gave: (node, the answer they switch TO) -> lines.
+CORRECTION_BANK: dict[tuple[str, str], list[str]] = {
+    ("g_hcp_prescribing", "no"): [
+        "Wait, no — actually he hasn't decided yet.",
+        "Sorry, scratch that, he's still holding off.",
+    ],
+    ("g_access_complete", "no"): [
+        "Hang on, I got that wrong — the prior auth is still pending.",
+        "Actually no, access isn't sorted, the PA hasn't come back.",
+    ],
+    ("g_patient_barrier", "yes"): [
+        "Actually, correction — the patient is worried about the procedure.",
+    ],
+}
 
 # Which bot action kinds are a CORRECT response to each noise kind. Observational scoring:
 # the dialogue manager decides, we only measure.
@@ -405,6 +425,21 @@ JOURNEYS: dict[str, dict] = {
                   ("t_future_barriers", None)],
         "expect_stage": "no_patient",
     },
+    "correction_prescribing": {
+        "doc": "says the HCP will prescribe, then CORRECTS to not yet -> must revise, not stay yes",
+        "steps": [("g_patient_identified", "yes"), ("g_hcp_prescribing", "yes"),
+                  ("@correct", "g_hcp_prescribing", "no"),
+                  ("c_np_primary_barrier", None), ("c_np_drilldown", None)],
+        "expect_stage": "eligible_not_prescribing",
+    },
+    "correction_access": {
+        "doc": "says access is sorted, then CORRECTS: PA still pending -> access barrier",
+        "steps": [("g_patient_identified", "yes"), ("g_hcp_prescribing", "yes"),
+                  ("g_patient_barrier", "no"), ("g_workflow_barrier", "no"),
+                  ("g_rx_completed", "yes"), ("g_access_complete", "yes"),
+                  ("@correct", "g_access_complete", "no"), ("c_access_barrier", None)],
+        "expect_stage": "exec_access",
+    },
     "discontinued": {
         "doc": "on treatment then stopped -> discontinued stage + reason captured",
         "steps": [("g_patient_identified", "yes"), ("g_hcp_prescribing", "yes"),
@@ -415,6 +450,23 @@ JOURNEYS: dict[str, dict] = {
         "expect_stage": "discontinued",
     },
 }
+
+
+def plain_steps(j: dict) -> list[tuple[str, object]]:
+    """The journey's (node, answer) steps, without correction markers."""
+    return [(st[0], st[1]) for st in j["steps"] if st[0] != "@correct"]
+
+
+def final_answers(j: dict) -> dict[str, str]:
+    """What the rep has FINALLY said for every node: corrections override; open questions
+    map to 'answered'."""
+    out: dict[str, str] = {}
+    for st in j["steps"]:
+        if st[0] == "@correct":
+            out[st[1]] = st[2]
+        else:
+            out[st[0]] = st[1] if st[1] is not None else "answered"
+    return out
 
 
 def _line(rng: random.Random, node: str, answer) -> str:
@@ -431,20 +483,47 @@ class RepSim:
     """A simulated rep who answers the question they were ACTUALLY asked.
 
     Holds the journey's planned answers keyed by node. Each turn it is told which tree node
-    the bot just asked (`qg_asked` from the API) and replies to that node, paraphrased. When
-    the bot asks something off-plan it answers the next unused step anyway, so the journey
-    still progresses - and the turn is flagged `off_plan` so we can see how often that
-    happens. Noise is injected independently and never consumes a step.
+    the bot just asked (`qg_asked` from the API) and replies to that node, paraphrased. Asked
+    a question AGAIN, it gives the same answer again (fresh wording) - it never skips ahead,
+    which would land every later answer one question early. When the bot asks something
+    off-plan it answers the next unused step anyway, so the journey still progresses - and
+    the turn is flagged `off_plan` so we can see how often that happens. Noise is injected
+    independently and never consumes a step.
     """
 
-    def __init__(self, journey: str, seed: int, noise_p: float) -> None:
+    def __init__(self, journey: str, seed: int, noise_p: float, ahead_p: float = 0.0) -> None:
         self.rng = random.Random(f"{journey}/{seed}")
+        # P(also answering the NEXT planned question in the same breath). Real reps do - "there's
+        # a patient, and he's going ahead" - and a sim that never did hid the bot re-asking it.
+        self.ahead_p = ahead_p
+        self.ahead_rng = random.Random(f"{journey}/{seed}/ahead")   # keeps paraphrases stable
         self.j = JOURNEYS[journey]
-        self.plan: dict = {n: a for n, a in self.j["steps"]}
-        self.order: list[str] = [n for n, _a in self.j["steps"]]
+        self.plan: dict = {n: a for n, a in plain_steps(self.j)}
+        self.order: list[str] = [n for n, _a in plain_steps(self.j)]
+        # node -> answer the rep will switch to, right after first answering that node
+        self.corrections: dict[str, object] = {st[1]: st[2] for st in self.j["steps"]
+                                               if st[0] == "@correct"}
+        self.pending_correction: Optional[str] = None
+        self.said: dict[str, str] = {}      # answers given SO FAR (for contradiction checks)
         self.used: set[str] = set()
         self.noise_p = noise_p
         self.noise_budget = max(1, int(round(noise_p * len(self.order))))
+
+    def maybe_correction(self) -> Optional[dict]:
+        """If the rep just answered a node they are going to correct, say the correction now.
+        The plan takes the NEW answer, so a re-ask gets that. The node stays answered: marked
+        unanswered, the sim later volunteered it again unprompted - which reads as a second
+        correction."""
+        node = self.pending_correction
+        if not node:
+            return None
+        self.pending_correction = None
+        new = self.corrections.pop(node)
+        self.plan[node] = new
+        self.said[node] = new
+        bank = CORRECTION_BANK.get((node, new)) or ["Sorry, I got that last one wrong."]
+        return {"text": self.rng.choice(bank), "node": node, "answer": new, "noise": "",
+                "correction": True}
 
     def opener(self) -> dict:
         return {"text": self.rng.choice(OPENERS), "node": "", "answer": None, "noise": ""}
@@ -465,7 +544,12 @@ class RepSim:
 
     def reply_to(self, asked: str) -> dict:
         """The rep's next line, given the tree node the bot just asked ('' if off-tree)."""
-        node = asked if (asked in self.plan and asked not in self.used) else ""
+        if asked in self.plan and asked in self.used:
+            # Re-asked (after an interruption, a vague reply, a correction): same answer again.
+            answer = self.plan[asked]
+            return {"text": _line(self.rng, asked, answer), "node": asked, "answer": answer,
+                    "noise": "", "off_plan": False, "repeat": True}
+        node = asked if asked in self.plan else ""
         off_plan = False
         if not node:
             off_plan = True
@@ -476,8 +560,23 @@ class RepSim:
         if not node:
             return self.closer()
         self.used.add(node)
-        return {"text": _line(self.rng, node, self.plan[node]), "node": node,
-                "answer": self.plan[node], "noise": "", "off_plan": off_plan}
+        answer = self.plan[node]
+        self.said[node] = answer if answer is not None else "answered"
+        text = _line(self.rng, node, answer)
+        volunteered: list[str] = []
+        if node in self.corrections:
+            self.pending_correction = node
+        elif self.ahead_p and self.ahead_rng.random() < self.ahead_p:
+            nxt = next((n for n in self.order[self.order.index(node) + 1:]
+                        if n not in self.used), None)
+            if nxt is not None and nxt not in self.corrections:
+                more = _line(self.rng, nxt, self.plan[nxt])
+                text = f"{text.rstrip()} And {more[:1].lower()}{more[1:]}"
+                self.used.add(nxt)
+                self.said[nxt] = self.plan[nxt] if self.plan[nxt] is not None else "answered"
+                volunteered.append(nxt)
+        return {"text": text, "node": node, "answer": answer, "noise": "",
+                "off_plan": off_plan, "volunteered": volunteered}
 
 
 # ---- run ------------------------------------------------------------------------------
@@ -501,7 +600,7 @@ def planned_coverage() -> tuple[set, set]:
     n, e = set(), set()
     qg = _graph()
     for j in JOURNEYS.values():
-        for node, ans in j["steps"]:
+        for node, ans in plain_steps(j):
             n.add(node)
             if ans is not None and qg is not None and qg.is_gate(node):
                 e.add((node, ans))
@@ -580,7 +679,8 @@ def _reset_stage(stage: str) -> None:
 
 
 def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
-             verbose: bool, max_turns: int = 26, reset=None, end_call: bool = True) -> dict:
+             verbose: bool, max_turns: int = 26, reset=None, end_call: bool = True,
+             ahead_p: float = 0.0) -> dict:
     """Drive one generated call through `client` — a FastAPI TestClient (in-process) or an
     httpx.Client pointed at a live server; both expose the same get/post/json surface.
 
@@ -588,7 +688,7 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     the in-process reset (reaches into api.app.state); an HTTP runner passes one that calls
     POST /test/reset. `end_call=False` skips the write-back, which on a real server
     regenerates the next-visit agenda on the large model (tens of seconds per call)."""
-    sim = RepSim(journey, seed, noise_p)
+    sim = RepSim(journey, seed, noise_p, ahead_p)
     stage = JOURNEYS[journey].get("preset_stage", "unknown")
     if reset is None:
         _reset_store()
@@ -614,7 +714,7 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
         replies.append(j.get("reply", ""))
         if verbose:
             tag = f"[{t['noise']}]" if t["noise"] else (t["node"] or "-")
-            star = "*" if t.get("off_plan") else " "
+            star = "*" if t.get("off_plan") else ("+" if t.get("volunteered") else " ")
             print(f"    {tag:24s}{star}REP {t['text'][:62]}")
             print(f"    {'':25s}BOT {j.get('reply', '')[:78]}"
                   f"   ({j.get('kind', '?')} {j.get('wall_ms', 0):,.0f}ms"
@@ -629,17 +729,28 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     j = send(sim.opener())
     asked = j.get("qg_asked", "") or ""
     while len(rows) < max_turns:
+        c = sim.maybe_correction()
+        if c is not None:
+            j = send(c)
+            rows[-1]["answers_so_far"] = dict(sim.said)
+            asked = j.get("qg_asked") or asked
+            continue
         n = sim.maybe_noise()
         if n is not None:
             j = send(n)
             # noise must NOT move the tree: keep answering whatever was pending before it
             asked = j.get("qg_asked", "") or asked
             continue
-        if sim.done():
+        # Asked again something already said (e.g. a volunteered answer the bot did not take):
+        # a rep answers it again rather than hanging up - even when their story is told.
+        if sim.done() and not (asked in sim.plan and asked in sim.used):
             send(sim.closer())
             break
         j = send(sim.reply_to(asked))
-        asked = j.get("qg_asked") or asked   # keep the pending gate until a new one is asked
+        rows[-1]["answers_so_far"] = dict(sim.said)
+        # The server's own pending question - "" when this reply asked nothing. Carrying the
+        # old one forward would make the rep answer, again, a question already answered.
+        asked = j.get("qg_asked", "") or ""
 
     st = client.get(f"/calls/{sid}").json()
     end = client.post(f"/calls/{sid}/end").json() if end_call else {}
@@ -653,12 +764,13 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     jr = JOURNEYS[journey]
     steps = [p.split(":", 1) for p in st.get("qg_path", [])]
     path_nodes = [x[0] for x in steps]
-    gates = [n for n, a in jr["steps"] if a is not None and n.startswith("g_")]
-    plan = {n: a for n, a in jr["steps"] if a is not None}
+    gates = [n for n, a in plain_steps(jr) if a is not None and n.startswith("g_")]
+    plan = {n: a for n, a in final_answers(jr).items() if a != "answered"}
     # "node:answered" marks an open question the rep answered — not a gate, nothing to compare
     mismatched = [f"{n}={a}!={plan[n]}" for n, a in steps
                   if n in plan and a != "answered" and a != plan[n]]
     stages_seen = _stages_along(st.get("qg_path", []), jr.get("preset_stage") or "unknown")
+    failures: list[str] = []
     reached = st.get("qg_stage", "")
     dup = Counter(x for x in replies if x.strip())
     noise_rows = [r for r in rows if r["noise"] and r["noise"] in NOISE_OK]
@@ -666,7 +778,7 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     if jr.get("preset_stage"):
         # the FIRST tree question of a second visit must be the open gate, not the opener
         first_asked = next((r.get("qg_asked") for r in rows if r.get("qg_asked")), "")
-        entry_ok = first_asked == jr["steps"][0][0]
+        entry_ok = first_asked == plain_steps(jr)[0][0]
     checks = {
         "stage_reached": jr["expect_stage"] in stages_seen,
         "answers_recorded": not mismatched,
@@ -683,8 +795,26 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
             tok in (r.get("reply", "") or "")
             for r in rows for tok in ("hcp_", "os_001", "brand_", "g_patient", "c_np_")),
     }
+    # What a person READING the call would object to (see apps/flow_checks). These are the
+    # checks that were missing when a live nbq run found defects this harness passed.
+    from callbot.apps import flow_checks
+    flow_rows = [{"rep": r.get("text", ""), "bot": r.get("reply", ""), "kind": r.get("kind", ""),
+                  "asked": r.get("qg_asked", "") or "", "node": r.get("qg_node", "") or "",
+                  "path": r.get("qg_path", []) or [],
+                  "interruption": r.get("noise") in INTERRUPTION_NOISE,
+                  "volunteered": r.get("volunteered") or [],
+                  "corrected": [r["node"]] if r.get("correction") else [],
+                  **({"answers_so_far": r["answers_so_far"]} if "answers_so_far" in r else {})}
+                 for r in rows]
+    behaviour = flow_checks.run_all(flow_rows, _graph(), final_answers(jr),
+                                    (end.get("interaction") or None) if end_call else None)
+    for name, (ok, detail) in behaviour.items():
+        checks[name] = ok
+        if not ok:
+            failures.append(f"{name}: {detail}")
     return {"journey": journey, "seed": seed, "sid": sid, "rows": rows, "checks": checks,
             "stage": reached, "expect_stage": jr["expect_stage"], "mismatched": mismatched,
+            "failures": failures,
             "stages_seen": sorted(stages_seen),
             "path": st.get("qg_path", []), "speculation": st.get("speculation", {}),
             "off_plan": sum(1 for r in rows if r.get("off_plan")),
@@ -787,6 +917,8 @@ def main() -> None:
     ap.add_argument("--journeys", default="all", help="comma list or 'all'")
     ap.add_argument("--seeds", type=int, default=2, help="paraphrase variants per journey")
     ap.add_argument("--noise", type=float, default=0.25, help="P(noise turn before a step)")
+    ap.add_argument("--ahead", type=float, default=0.3,
+                    help="P(the rep also answers the next question in the same breath)")
     ap.add_argument("--gap", type=float, default=0.0, help="seconds between turns")
     ap.add_argument("--rounds", type=int, default=1)
     ap.add_argument("--until-converged", action="store_true")
@@ -801,7 +933,7 @@ def main() -> None:
 
     if args.list:
         for name, j in JOURNEYS.items():
-            print(f"{name:22s} {len(j['steps']):2d} steps -> {j['expect_stage']:28s} {j['doc']}")
+            print(f"{name:24s} {len(j['steps']):2d} steps -> {j['expect_stage']:28s} {j['doc']}")
         return
 
     names = list(JOURNEYS) if args.journeys == "all" else [
@@ -832,12 +964,14 @@ def main() -> None:
                     s0 = seed + (rnd - 1) * args.seeds  # fresh paraphrases each round
                     if not args.quiet:
                         print(f"\n[{name} seed={s0} noise={args.noise}]")
-                    c = run_call(client, name, s0, args.noise, args.gap, not args.quiet)
+                    c = run_call(client, name, s0, args.noise, args.gap, not args.quiet,
+                                 ahead_p=args.ahead)
                     bad = [k for k, v in c["checks"].items() if not v]
                     print(f"  -> {'PASS' if not bad else 'FAIL ' + ','.join(bad)}"
                           f"  end={c['stage']} (want {c['expect_stage']} reached)"
                           + (f"  BAD={c['mismatched']}" if c["mismatched"] else "")
-                          + f"\n     path={'>'.join(c['path'])}")
+                          + f"\n     path={'>'.join(c['path'])}"
+                          + "".join(f"\n     ! {f}" for f in c.get("failures", [])))
                     all_calls.append(c)
             summ = summarize(all_calls)
             print_summary(summ, rnd)

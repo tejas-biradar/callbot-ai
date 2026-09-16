@@ -16,8 +16,9 @@ from a sales rep's transcript.
 Rules:
 1. Extract ONLY what was explicitly said in the transcript — do not infer or invent.
 2. Use raw mentions for products and people (names as spoken, not resolved IDs).
-3. Set adverse_event_flag to true if any side effect, adverse event, allergic reaction, \
-or safety concern is described.
+3. Set adverse_event_flag to true if the REP describes any side effect, adverse event, \
+allergic reaction, or safety concern. The ASSISTANT's lines are questions, not reports - \
+"anything like side effects or cost?" describes nothing.
 4. File each fact in the ONE field it belongs to (definitions below). An empty list is the \
 correct answer whenever nothing fits — most visits have no commitment at all. Never move a \
 fact into a field just so the field is not empty.

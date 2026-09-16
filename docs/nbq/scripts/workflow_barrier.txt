@@ -1,6 +1,13 @@
 # Prescribing, patient fine, but the practice isn't ready. Expect:
 #   workflow barrier (yes) -> which barrier -> resolved? (no) -> next action
 # Stage: "C. Execution - workflow barrier open". "I'll set up OCE training" is a commitment.
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect g_workflow_barrier=yes
+@expect c_workflow_barrier=answered
+@expect g_workflow_resolved=no
+@expect stage=exec_workflow_barrier_open
+@expect commitment~oce
 Finished with Dr. Fulton.
 He's got one patient he wants to start on it.
 Yes, he's going ahead.

@@ -1,6 +1,11 @@
 # No candidate patient -> the discovery branch. Expect awareness, profile understanding,
 # current preference, what would make him consider it. Stage: "A. No patient currently identified".
 # Nothing here is a commitment.
+@expect g_patient_identified=no
+@expect t_awareness=answered
+@expect stage=no_patient
+@expect never-asks=g_hcp_prescribing
+@expect no-commitments
 Hey, done with Fulton.
 Nobody on his list right now to be honest.
 He's heard of it but hasn't really looked into it.

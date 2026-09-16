@@ -1,6 +1,12 @@
 # Prescribing, but the PATIENT is the hold-up, then it gets resolved. Expect:
 #   patient barrier (yes) -> which barrier -> how addressed -> resolved? (yes) -> workflow question
 # Stage should reach "C. Execution - workflow readiness".
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=yes
+@expect c_patient_barrier=answered
+@expect g_patient_barrier_resolved=yes
+@expect stage=exec_workflow
+@expect no-commitments
 Hi, just saw Dr. Fulton.
 He's considering it for one patient.
 He's decided, wants to go ahead.

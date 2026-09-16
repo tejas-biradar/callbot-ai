@@ -1,0 +1,17 @@
+# Several asides in a row before answering. The question on the table must survive all of
+# them — nothing may be lost or skipped.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=no
+@expect c_np_primary_barrier=answered
+@expect stage=eligible_not_prescribing
+@expect never-asks=g_patient_barrier
+Done with Fulton.
+Ugh the traffic on the way back was terrible.
+And I still haven't had lunch.
+Sorry, what did you ask?
+Yes, one patient he's considering.
+Hold on, my phone's ringing.
+No, he's not going ahead yet.
+He wants to see how his last BCG patients do first.
+That's it.
+@end

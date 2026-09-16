@@ -1,0 +1,16 @@
+# The HCP wants to prescribe but the patient won't start yet — barrier stays open.
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=yes
+@expect c_patient_barrier=answered
+@expect g_patient_barrier_resolved=no
+@expect stage=prescribing_patient_barrier
+@expect never-asks=g_workflow_barrier
+Hi, done with Dr. Fulton.
+He has one patient who'd be a good fit.
+He's keen to go ahead.
+The patient isn't willing to start yet.
+He's scared of having something inserted into his bladder.
+Fulton explained it but he wants to wait and think.
+No, not resolved, still undecided.
+That's the lot.
+@end

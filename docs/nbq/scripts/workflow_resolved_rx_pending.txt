@@ -1,0 +1,19 @@
+# The site WAS the problem but it's sorted now; the script still isn't written.
+# Walk: prescribing -> patient fine -> workflow barrier yes -> which -> resolved yes -> Rx no -> blocker
+@expect g_workflow_barrier=yes
+@expect c_workflow_barrier=answered
+@expect g_workflow_resolved=yes
+@expect g_rx_completed=no
+@expect c_rx_blocker=answered
+@expect stage=exec_rx
+@expect no-adverse-event
+Back from Dr. Fulton at the Uro Group.
+There's a patient he's lining up for it.
+He's decided, he's going ahead.
+Patient's fine, no concerns there.
+Their procedure room was double-booked every morning.
+They moved the slots around last week so that's fixed now.
+He hasn't actually written the script yet.
+He wants the benefits check done before he writes it.
+That's the lot.
+@end

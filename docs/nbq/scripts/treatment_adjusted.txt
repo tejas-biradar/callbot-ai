@@ -1,0 +1,11 @@
+@stage monitoring
+# Patient is on treatment; the HCP changed the management.
+@expect g_treatment_ongoing=modified
+@expect c_management_modification=answered
+@expect stage=monitoring
+@expect no-adverse-event
+Done with Dr. Fulton.
+He's still treating but he's changed the plan a bit.
+He pushed the next instillation back a week around the patient's travel.
+That's everything.
+@end

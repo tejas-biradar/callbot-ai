@@ -1,0 +1,16 @@
+# The rep asks the bot something specific in the middle. The bot should answer it from what
+# was said, then carry on with the SAME question.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect g_workflow_barrier=no
+@expect stage=exec_rx
+Just saw Dr. Fulton.
+There's a patient he's thinking about.
+Hang on, did I already say which HCP this was?
+He's decided to go for it.
+What have I told you so far?
+Nothing on the patient side.
+All good on the practice side too.
+That's everything.
+@end

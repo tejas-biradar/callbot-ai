@@ -49,7 +49,7 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 recall: bool = False, recall_text: str = "", final: bool = False,
                 intro: bool = False, clarify: bool = False, topic: str = "",
                 topics_open: list | None = None, discussed: str = "", fixed_topic: bool = False,
-                context_fact: str = "",
+                context_fact: str = "", confirmed: str = "",
                 rep_name: str = "") -> tuple[str, str]:
     safety = (
         "You are a friendly, concise voice assistant whose ONLY job is helping a pharma "
@@ -79,6 +79,8 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
             "Your closing line:",
         )
     if kind == "RECAP":
+        back = (f" Then, in a few words, return to where the debrief was by asking about: "
+                f"{topic}." if topic else "")
         return (
             safety + "The rep is asking you to RECALL something from THIS call — either a "
             "general summary, OR a SPECIFIC question (e.g. 'when is the procedure planned?'). "
@@ -86,14 +88,19 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
             "DIRECTLY and briefly with what they told you (e.g. \"You mentioned it's planned "
             "for next week.\"). If it's a general recap, summarize in one or two sentences. If "
             "the answer genuinely isn't in the information below, say you don't have that noted "
-            "— do NOT guess, and do NOT turn the question back on them.",
+            "— do NOT guess, and do NOT turn the question back on them." + back,
             f'Rep asked: "{utt}"\nWhat was logged this call: {question}\nYour answer:',
         )
     if kind == "DECLINE":
+        # Measured live: without a destination the model "steered back" by restarting the
+        # debrief with a menu ("what did you cover — products, samples, access...?").
+        where = (f"then in the SAME sentence ask about: {topic}" if topic else
+                 "then say you're ready for the next thing from the visit")
         return (
-            safety + "The rep said something OUTSIDE logging the visit. In one short, "
-            "friendly sentence, politely note that's outside what you can help with and "
-            "steer back to logging the visit. Vary the wording." + avoid_note,
+            safety + "The rep said something OUTSIDE logging the visit. In ONE short, "
+            f"friendly sentence: briefly note that's outside what you can help with, {where}. "
+            "Do NOT restart the debrief, do NOT ask who they saw or what they covered, and do "
+            "NOT list categories. Vary the wording." + avoid_note,
             f'Rep just said: "{utt}"\nYour reply:',
         )
     if kind == "ACKNOWLEDGE":
@@ -147,7 +154,9 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
             "closing check-in is optional). Keep it to one short sentence. "
             "e.g. 'Got the rash logged and sent to safety.' / 'I'll flag those headaches "
             "with the safety team right away.' / 'Noted the swelling — safety team will "
-            "take a look.'" + avoid_note,
+            "take a look.'"
+            + (f" After that acknowledgement, briefly ask about: {topic}." if topic else "")
+            + avoid_note,
             f'Rep just said: "{utt}"\nYour reply:',
         )
     if kind == "SURFACE" and followup:
@@ -185,10 +194,21 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 f'Your opening line:',
             )
         if clarify:
+            # Measured live: "ask what they'd like to capture" produced a category menu and
+            # abandoned the question on the table. Re-ask THAT question more plainly instead.
+            if topic:
+                return (
+                    safety + "Your last question confused the rep. In ONE short, friendly "
+                    f"sentence, apologise briefly and ask again, more plainly, about: {topic}. "
+                    "Use simpler words than before. Do NOT list options or categories, give "
+                    "no examples, and put nothing in parentheses - a list like '(side effects, "
+                    "cost...)' puts words in the rep's mouth.",
+                    f'Rep just said: "{utt}"\nYour reply:',
+                )
             return (
                 safety + "Your last line confused the rep. In ONE short, friendly sentence, "
-                "back up and re-orient: make clear you're just here to log this visit and ask "
-                "plainly what they'd like to capture. Don't repeat the confusing question.",
+                "back up and say you're just logging this visit and they can tell you "
+                "whatever's next. Do NOT list options or categories.",
                 f'Rep just said: "{utt}"\nYour reply:',
             )
         if topic and fixed_topic:
@@ -204,13 +224,21 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                     "the SAME sentence before the question — mention it naturally and "
                     f"specifically, do not just allude to it: {context_fact}"
                     if context_fact else "")
+            # Answers recorded without asking: say them back in a few words so a misreading
+            # is heard and can be corrected - never ask them again.
+            said = ("\nThe rep ALREADY told you this, so it is recorded and you must NOT ask it: "
+                    f"{confirmed}. Start by saying it back in a few words (so they can correct "
+                    "you if you misheard), then ask. Two short sentences at most."
+                    if confirmed else "")
             return (
                 safety + "You're logging this visit. Ask about EXACTLY the one topic below in "
                 "ONE short, NATURAL sentence — the way a colleague would ('Any <x>?' / 'Is <x> "
                 "sorted?'). Do NOT substitute a different topic, do NOT stack two topics in one "
                 "breath, and do NOT use stiff constructions like 'did the topic of X come up'. "
+                "Do NOT suggest what the answer might be ('was it the prior auth?') - ask it "
+                "openly and let the rep say. "
                 "Briefly acknowledge the rep's last point only if it flows naturally."
-                + lead + covered + avoid_note,
+                + lead + said + covered + avoid_note,
                 f'Rep just said: "{utt}"\nDiscussed so far: {discussed or "(nothing yet)"}\n'
                 f'Ask about: {topic}\nYour question:',
             )
@@ -425,7 +453,8 @@ def main() -> None:
                                    topic=action.topic, topics_open=action.topics_open,
                                    discussed=action.discussed,
                                    fixed_topic=bool(getattr(action, "node_id", "")),
-                                   context_fact=getattr(action, "context_fact", ""))
+                                   context_fact=getattr(action, "context_fact", ""),
+                                   confirmed=getattr(action, "confirmed", ""))
 
         sys.stdout.write("BOT  ")
         sys.stdout.flush()

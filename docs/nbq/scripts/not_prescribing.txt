@@ -2,6 +2,12 @@
 #   patient identified (yes) -> prescribing (no) -> primary barrier -> drill down -> next action
 # Stage should end at "B. Eligible patient exists, HCP is not prescribing".
 # The rep's "I'll bring the MSL" is a real commitment and should be logged as one.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=no
+@expect c_np_primary_barrier=answered
+@expect stage=eligible_not_prescribing
+@expect never-asks=g_patient_barrier
+@expect commitment~msl
 Just left Dr. Fulton's office.
 Yeah he has a guy who'd be a fit, post BCG.
 Honestly he hasn't pulled the trigger yet.

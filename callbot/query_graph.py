@@ -171,6 +171,84 @@ class QueryGraph:
             yield nid
             nid = self._step(nid)
 
+    def successors(self, nid: str) -> list[str]:
+        """Every node one answer away: all of a gate's outcomes, or an open question's `next`."""
+        if self.is_gate(nid):
+            return [to for _a, to, _st in self.outcomes(nid)]
+        nxt = (self._nodes.get(nid) or {}).get("next")
+        return [nxt] if nxt in self._nodes else []
+
+    def ahead(self, start: str, depth: int = 3) -> list[str]:
+        """Askable nodes up to `depth` answers beyond `start`, on EVERY branch (breadth-first,
+        nearest first, `start` excluded).
+
+        These are the questions a rep may answer before being asked ("there's a patient and
+        he's going ahead" answers two). All branches, not just the likely one: which branch
+        applies depends on answers not given yet, and the walk only ever applies an answer
+        once it actually reaches that node - so an answer banked for a branch never taken is
+        simply unused."""
+        seen = {start}
+        frontier = [start]
+        out: list[str] = []
+        for _ in range(max(0, depth)):
+            nxt_frontier: list[str] = []
+            for nid in frontier:
+                for s in self.successors(nid):
+                    if s in seen or self.is_terminal(s):
+                        continue
+                    seen.add(s)
+                    out.append(s)
+                    nxt_frontier.append(s)
+            frontier = nxt_frontier
+        return out
+
+    def reachable(self, start: str) -> set[str]:
+        """Every non-terminal node reachable from `start`, inclusive."""
+        seen: set[str] = set()
+        stack = [start]
+        while stack:
+            nid = stack.pop()
+            if nid in seen or nid not in self._nodes or self.is_terminal(nid):
+                continue
+            seen.add(nid)
+            stack.extend(self.successors(nid))
+        return seen
+
+    def excluded_by(self, gate: str, answer: str) -> set[str]:
+        """Nodes reachable ONLY through the answers NOT given to `gate` (branches that rejoin
+        the given answer's branch are not excluded)."""
+        on = (self._nodes.get(gate) or {}).get("on") or {}
+        if not self.is_gate(gate) or answer not in on:
+            return set()
+        via_given = self.reachable((on[answer] or {}).get("to", ""))
+        out: set[str] = set()
+        for a, edge in on.items():
+            if a != answer:
+                out |= self.reachable((edge or {}).get("to", "")) - via_given
+        return out
+
+    def depends_on(self, gate: str) -> set[str]:
+        """Nodes that exist only behind SOME answer of `gate` - asking them presupposes how it
+        was answered. Nodes every answer leads to (branches rejoin) are not included."""
+        out: set[str] = set()
+        for a in ((self._nodes.get(gate) or {}).get("on") or {}):
+            out |= self.excluded_by(gate, a)
+        return out
+
+    def on_cycle(self, nid: str) -> bool:
+        """Can `nid` be reached again after answering it? (A tree with a loop may legitimately
+        re-ask such a node; an acyclic one never should.)"""
+        stack, seen = list(self.successors(nid)), set()
+        while stack:
+            x = stack.pop()
+            if x == nid:
+                return True
+            if x in seen:
+                continue
+            seen.add(x)
+            stack.extend(self.successors(x))
+        return False
+
     def branch(self, start: str, cap: Optional[int] = None,
                cross_stage: bool = True) -> list[tuple[str, str]]:
         """The open pool for the phraser: [(node_id, topic)] from `start` along the likely

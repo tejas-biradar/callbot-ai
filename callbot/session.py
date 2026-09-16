@@ -64,6 +64,32 @@ _COMMIT_TRIGGER = _re.compile(
 )
 
 
+def transcript_without_declined(session) -> list:
+    """The transcript minus off-domain turns the bot DECLINED, and the decline replies.
+
+    Anything built from the transcript — the rolling extraction, the end-of-call write-back,
+    the recap — must not treat declined chatter as visit content (defect E: "parking at the
+    office is a hassle" came back in the recap as logged)."""
+    declined = set(getattr(session, "declined_utterances", []) or [])
+    if not declined:
+        return list(session.transcript)
+    out, skip_reply = [], False
+    for t in session.transcript:
+        if t.speaker == "rep" and t.text in declined:
+            skip_reply = True
+            continue
+        if skip_reply and t.speaker == "bot":
+            skip_reply = False
+            continue
+        skip_reply = False
+        out.append(t)
+    return out
+
+
+def transcript_text_for_extraction(session) -> str:
+    return "\n".join(f"{t.speaker.upper()}: {t.text}" for t in transcript_without_declined(session))
+
+
 def enrich_from_utterance(store, hcp_id: str, utterance: str, *,
                           turn: Optional[int] = None, session_id: str = "") -> Optional[str]:
     """Real-time enrichment FROM the rep's words (§E1). A forward COMMITMENT is opened as a
@@ -367,9 +393,7 @@ class CallSessionManager:
         if self._extract_at.get(session.id) == rep_turns:  # already scheduled here
             return
         self._extract_at[session.id] = rep_turns
-        transcript_text = "\n".join(
-            f"{t.speaker.upper()}: {t.text}" for t in session.transcript
-        )
+        transcript_text = transcript_text_for_extraction(session)
         self._extract_futures[session.id] = self._executor.submit(
             self._safe_extract, transcript_text, session.hcp_id, session.rep_id
         )
@@ -410,17 +434,20 @@ class CallSessionManager:
         hcp_id = session.hcp_id
         rep_id = session.rep_id
 
-        transcript_text = "\n".join(
-            f"{t.speaker.upper()}: {t.text}" for t in session.transcript
-        )
+        transcript_text = transcript_text_for_extraction(session)
 
         interaction: Interaction = self._writeback_extractor.extract(
             transcript_text, hcp_id, rep_id, SlotSchema.default()
         )
 
+        # The fail-open detector reads what the REP said - every rep line, declined ones too
+        # (safety never depends on a routing decision) - but not the bot. Scanning the bot's own
+        # lines flagged calls with no side effect in them: a clarification had offered "(like
+        # side effects, cost, or trouble getting meds)" (stress round 2, 2 false safety reports).
+        rep_text = "\n".join(t.text for t in session.transcript if t.speaker == "rep")
         interaction.adverse_event_flag = (
             interaction.adverse_event_flag
-            or self._compliance.detect_adverse_event(transcript_text)
+            or self._compliance.detect_adverse_event(rep_text)
         )
         # Fail-open: the slow path independently routes any suspected AE, catching
         # subtle ones the fast keyword tripwire missed. Defense-in-depth (§14).

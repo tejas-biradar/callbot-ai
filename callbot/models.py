@@ -281,6 +281,17 @@ class CallSession(BaseModel):
     qg_path: list[str] = Field(default_factory=list)  # nodes traversed this call (audit/forensics)
     qg_asks: dict[str, int] = Field(default_factory=dict)  # times each node was asked (re-ask bound)
     qg_skipped: list[str] = Field(default_factory=list)  # nodes moved past unanswered (audit)
+    # One entry per recorded answer, newest last: {node, answer, stage_before}. Lets a
+    # correction ("wait no, he hasn't decided") UNDO the answer it corrects and re-ask it.
+    qg_history: list[dict] = Field(default_factory=list)
+    # Answers the rep gave BEFORE the tree asked ({node: answer}). Applied, without asking,
+    # when the walk reaches the node - a colleague does not re-ask what they were just told.
+    qg_known: dict[str, str] = Field(default_factory=dict)
+    # Transient, this turn only: what the classifier READ (intent, gate_answer, ...), for
+    # diagnosis in exports. Never used for routing.
+    last_read: dict = Field(default_factory=dict)
+    # Transient, this turn only: [{node, answer}] recorded from qg_known without being asked.
+    qg_volunteered_now: list[dict] = Field(default_factory=list)
     # Cross-visit CONTINUITY for a tree-driven product, in STATEMENT form ("last visit you
     # planned to chase the prior auth"). Woven into tree questions as context rather than asked
     # as separate turns — asking them ahead of the tree misaligned every later answer.
@@ -359,6 +370,9 @@ class BotAction(BaseModel):
     # the question above — so the reasoner can enrich a turn instead of consuming one. Empty
     # when there is nothing worth weaving in.
     context_fact: str = ""
+    # Answers recorded WITHOUT asking because the rep already gave them. Said back before the
+    # question, so an answer the bot misheard is audible and the rep can correct it.
+    confirmed: str = ""
 
 
 # Closed set of per-turn dialogue intents — the comprehension layer's read of what the rep
@@ -389,6 +403,21 @@ class TurnAnalysis(BaseModel):
     # this is the rep's answer. "" when the last line was not a gate or the reply doesn't answer
     # it. Costs nothing extra - it rides the classifier call that is already on the path.
     gate_answer: str = ""  # yes | no | ongoing | modified | discontinued | ""
+    # True when the rep is REVISING or CONTRADICTING something THEY said earlier in the call
+    # ("wait no, he hasn't decided", "hang on, the PA is still pending" after saying access was
+    # sorted). A revision undoes the answer it corrects instead of answering the pending question.
+    revises_earlier: bool = False
+    # When revises_earlier: the rep's NEW answer to that earlier question, if the correction
+    # states it ("wait no, he hasn't decided" -> "no"). "" when the correction doesn't say.
+    revised_answer: str = ""
+    # Answers to LATER tree questions the rep already gave ("there's a patient AND he's going
+    # ahead"), as "node_id=answer | the rep's words that say it", chosen only from the upcoming
+    # questions listed in the classifier context. Banked on the session and applied when the
+    # walk reaches them - if the quoted evidence checks out (dialogue_manager.usable_ahead).
+    ahead_answers: list[str] = Field(default_factory=list)
+    # The rep's own words that answer the pending gate (evidence: the same words cannot also
+    # be the answer to a later question).
+    gate_quote: str = ""
     # dialogue intent (closed set above) — what the rep is DOING this turn. Drives routing.
     intent: str = "provide_info"
     # discrete free-form facts stated this turn (patient, demo request, scheduled procedure)

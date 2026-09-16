@@ -37,11 +37,21 @@ intent — first that fits:
   question: asking YOU to recall/summarize/answer ("?", "summarize", "what did I log",
     "what about the insertion?", "when is X?").
   confusion: doesn't follow you ("not following", "what do you mean", "you lost me").
-  correction: correcting/pushing back on what you just said.
+  correction: correcting something — either pushing back on what YOU said, OR the rep
+    REVISING something THEY said earlier ("wait no, he hasn't decided yet", "scratch that",
+    "sorry, I got that wrong — the PA is still pending", "actually I meant the other one").
+    It is ALSO a correction when the reply CONTRADICTS something the rep stated earlier in the
+    context — e.g. they said access was sorted, and now say the prior auth is still pending.
+    A correction is not an answer to your latest question even if it contains "no".
   end_call: wants to end now ("wrap up", "we're done", "bye").
   decline_more: nothing more to add — ONLY when answering an open "anything else?".
   affirm: content-free yes/go-ahead/confirmation, no new info.
-  off_domain: non-pharma chit-chat (traffic/weather/meals).
+  off_domain: anything that is not about the visit — remarks about the rep's own day
+    (traffic, parking, weather, meals, coffee, their car) or requests for unrelated help
+    (bookings, errands). An aside like "sorry, my coffee just went everywhere" is off_domain
+    even mid-debrief. NEVER off_domain: saying WHERE they were or WHO they saw — "back from
+    Fulton's", "out of his office now", "heading back from the Uro Group, quick one" — that
+    is the rep starting the visit report (provide_info), however short or casual.
   provide_info: DEFAULT — giving visit content, INCLUDING answering your question with "none/no".
 adverse_event: a PATIENT had a side effect/symptom (NOT an HCP merely discussing the profile).
 objection: HCP pushback/hesitation OR an access/formulary/payer/prior-auth/340B/P&T/billing barrier.
@@ -50,13 +60,36 @@ fills: slots provided, subset of
 notes: short free-form facts not fitting a slot (eligible patient, demo request, scheduled
   procedure); [] if none.
 in_domain: false only for off_domain. sentiment: positive|neutral|negative|mixed|unknown.
+revises_earlier: true ONLY when the rep takes back, corrects or CONTRADICTS something THEY
+  said EARLIER in this call — "wait no, he hasn't decided yet" after saying he had; "hang on, the
+  prior auth is still pending" after saying access was sorted; "scratch that". false for a
+  normal answer, even one that starts with "no" or "actually" ("actually no issues at all" to a
+  question about barriers is a normal answer). When true, gate_answer must be "".
+revised_answer: ONLY when revises_earlier is true and the correction itself states the NEW
+  answer to that earlier question — "wait no, he hasn't decided yet" revising "has he decided?"
+  = "no". Use the answer options given for the earlier question. "" if it doesn't say.
+ahead_answers: ONLY when the context lists questions "coming up LATER": "id=answer | quote" for
+  each one this reply ALREADY answers — the answer is required ("g_x=yes | he's going ahead";
+  open questions: "c_y=answered | ..."), the quote is ONLY the words answering that question.
+  An open question ("what's holding it up?") is answered only by saying WHAT it is — "he
+  hasn't written the script yet" answers "is the script in?" but not what is holding it up — "there's a patient and he's going ahead" answers both "is
+  there a patient?" and "has he decided?". Test: would the rep say "I just told you" if asked
+  it next? Never deduce one answer from another ("he's going ahead" says nothing about patient
+  barriers; naming a barrier says nothing about whether it's resolved). Each thing the rep
+  says answers ONE question: words that answer the question just asked are not also the answer
+  to a later one. [] if none, or if no such list is given.
 gate_answer: ONLY when the assistant's last line was a closed yes/no-style question (e.g.
   "any patient-level barriers?", "is the prescription in?", "is the insertion scheduled?",
   "how is treatment going?"), give the rep's ANSWER to it: "yes" | "no" | "ongoing" |
   "modified" | "discontinued". Judge by meaning, not wording: "she is keen to go ahead" to
   "any barriers?" = "no"; "PA is still pending" to "is access complete?" = "no"; "booked for
   Thursday" to "is it scheduled?" = "yes". Use "" when the last line was not such a question,
-  or the reply does not answer it. This only advances the checklist - never a safety decision.
+  or the reply does not answer it — a reply about a LATER question is not an answer to this
+  one: "access is sorted" to "anything on the patient side?" = "" (put it in ahead_answers).
+  This only advances the checklist - never a safety decision.
+gate_quote: when gate_answer is set, ONLY the words of the reply that answer the question you
+  asked — not words that answer something else: "Yep, and she had it done Monday" to "is it
+  booked?" -> "Yep". "" otherwise.
 """
 
 
