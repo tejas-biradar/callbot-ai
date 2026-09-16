@@ -48,7 +48,8 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 opening: bool = False, followup: bool = False, category: str = "",
                 recall: bool = False, recall_text: str = "", final: bool = False,
                 intro: bool = False, clarify: bool = False, topic: str = "",
-                topics_open: list | None = None, discussed: str = "",
+                topics_open: list | None = None, discussed: str = "", fixed_topic: bool = False,
+                context_fact: str = "",
                 rep_name: str = "") -> tuple[str, str]:
     safety = (
         "You are a friendly, concise voice assistant whose ONLY job is helping a pharma "
@@ -183,6 +184,29 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 "back up and re-orient: make clear you're just here to log this visit and ask "
                 "plainly what they'd like to capture. Don't repeat the confusing question.",
                 f'Rep just said: "{utt}"\nYour reply:',
+            )
+        if topic and fixed_topic:
+            # Query-graph node: the core already chose. Ask THIS, nothing else - the rep's
+            # answer is recorded against this node and may advance the HCP's stage.
+            others = [t for t in (topics_open or []) if t != topic]
+            covered = ("\nAlready queued for later (do NOT ask these now): "
+                       + "; ".join(others[:3])) if others else ""
+            # A §4a-proposed account fact rides ALONG with the question rather than taking a
+            # turn of its own: lead with it, then ask. One turn, both jobs — what a colleague
+            # would actually say ("prior auth is still open on this one — is access sorted?").
+            lead = ("\nYou also know this about the account, and it is worth leading with in "
+                    "the SAME sentence before the question — mention it naturally and "
+                    f"specifically, do not just allude to it: {context_fact}"
+                    if context_fact else "")
+            return (
+                safety + "You're logging this visit. Ask about EXACTLY the one topic below in "
+                "ONE short, NATURAL sentence — the way a colleague would ('Any <x>?' / 'Is <x> "
+                "sorted?'). Do NOT substitute a different topic, do NOT stack two topics in one "
+                "breath, and do NOT use stiff constructions like 'did the topic of X come up'. "
+                "Briefly acknowledge the rep's last point only if it flows naturally."
+                + lead + covered + avoid_note,
+                f'Rep just said: "{utt}"\nDiscussed so far: {discussed or "(nothing yet)"}\n'
+                f'Ask about: {topic}\nYour question:',
             )
         if topic:
             pool = "\n".join(f"  - {t}" for t in (topics_open or [topic]))
@@ -393,7 +417,9 @@ def main() -> None:
                                    recall=action.recall, recall_text=action.recall_text,
                                    final=action.final, intro=action.intro, clarify=action.clarify,
                                    topic=action.topic, topics_open=action.topics_open,
-                                   discussed=action.discussed)
+                                   discussed=action.discussed,
+                                   fixed_topic=bool(getattr(action, "node_id", "")),
+                                   context_fact=getattr(action, "context_fact", ""))
 
         sys.stdout.write("BOT  ")
         sys.stdout.flush()

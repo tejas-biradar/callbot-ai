@@ -168,30 +168,52 @@ class ValidatingLLM(LLMClient):
 # ---------------------------------------------------------------------------
 
 
+_OPENAI_PROTOCOL = ("openai", "azure", "minimax", "openai_compat")
+_MINIMAX_BASE_URL = "https://api.minimax.io/v1"
+
+
 def build_llm_client(
     provider: str,
     model_id: str,
     api_key: str,
     timeout_ms: int = 30000,
     max_retries: int = 1,
+    client_options: Optional[dict] = None,
 ) -> LLMClient:
     """Build and return an LLMClient for the given provider.
 
     Real providers are wrapped in ValidatingLLM (JSON-only contract).
     MockLLMClient handles validation internally and is returned as-is.
+
+    Every OpenAI-protocol provider (openai / azure / minimax / openai_compat) shares ONE
+    client class and differs only by `client_options` (base_url, azure auth, json_mode,
+    extra_body) - see Settings.client_options_for. Adding a vendor is config, not code.
     """
     provider = provider.lower()
+    opts = dict(client_options or {})
 
     if provider == "mock":
         return MockLLMClient(model_id=model_id)
 
-    if provider == "openai":
+    if provider in _OPENAI_PROTOCOL:
         from callbot.llm.openai_client import OpenAIClient
+        if provider == "minimax":
+            opts.setdefault("base_url", _MINIMAX_BASE_URL)
+            opts.setdefault("json_mode", False)
+        elif provider == "openai_compat":
+            if not opts.get("base_url"):
+                raise ValueError("provider 'openai_compat' needs OPENAI_COMPAT_BASE_URL")
+            opts.setdefault("json_mode", False)
+        elif provider == "azure":
+            if not (opts.get("azure") or {}).get("endpoint"):
+                raise ValueError("provider 'azure' needs AZURE_OPENAI_ENDPOINT "
+                                 "(and *_MODEL_ID set to the deployment name)")
         inner = OpenAIClient(
             model_id=model_id,
             api_key=api_key,
             timeout_ms=timeout_ms,
             max_retries=max_retries,
+            **opts,
         )
         return ValidatingLLM(inner)
 
@@ -217,15 +239,20 @@ def build_llm_client(
 
     raise ValueError(
         f"Unknown provider {provider!r}. "
-        "Supported: 'openai', 'google', 'anthropic', 'mock'."
+        "Supported: 'openai', 'azure', 'minimax', 'openai_compat', 'google', 'anthropic', 'mock'."
     )
 
 
 def build_llm_from_settings(settings: Any, role: str) -> LLMClient:
-    """Build an LLMClient using Settings for the given role ('large'|'small'|'incall')."""
+    """Build an LLMClient using Settings for the given role ('large'|'small'|'incall'...)."""
     provider = settings.provider_for(role)
     model_id = settings.model_for(role)
     api_key = settings.api_key_for(provider)
+    opts_fn = getattr(settings, "client_options_for", None)
+    try:
+        client_options = opts_fn(provider, role) if callable(opts_fn) else {}
+    except TypeError:            # a Settings stub without the role parameter
+        client_options = opts_fn(provider) if callable(opts_fn) else {}
     timeout_ms = settings.llm_timeout_ms
     # On-path roles (the synchronous classifier + user-facing phrasing) must fail FAST on a
     # stalled connection so the turn falls back to the instant deterministic phraser instead
@@ -240,4 +267,5 @@ def build_llm_from_settings(settings: Any, role: str) -> LLMClient:
         api_key=api_key,
         timeout_ms=timeout_ms,
         max_retries=max_retries,
+        client_options=client_options,
     )

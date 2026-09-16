@@ -77,6 +77,27 @@ def _extract_code(text: str) -> Optional[str]:
     return m.group(0) if m else None
 
 
+# Commitments/objections this similar to one already open are the same fact re-worded.
+_NEAR_DUP_THRESHOLD = 85
+
+
+def _near_duplicate(text: str, existing) -> bool:
+    """True when `text` is a re-phrasing of any `existing` text (token-set similarity).
+
+    Token-set scoring ignores word order and filler, so "follow up on the post-BCG patient"
+    and "follow up on that post-BCG patient case" match, while genuinely different promises
+    ("send the dossier" vs "book the OCE demo") do not."""
+    t = (text or "").strip().lower()
+    if not t:
+        return False
+    try:
+        from rapidfuzz import fuzz
+    except Exception:                      # no rapidfuzz: fall back to exact match only
+        return any(t == (e or "").strip().lower() for e in existing)
+    return any(fuzz.token_set_ratio(t, (e or "").strip().lower()) >= _NEAR_DUP_THRESHOLD
+               for e in existing)
+
+
 @register("networkx", GraphStore)
 class NetworkxGraphStore(GraphStore, StorePersistence):
     """In-memory GraphRAG store backed by networkx + O(1) dicts (§19.1)."""
@@ -96,6 +117,8 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         self._objections: dict[str, Objection] = {}
         self._accounts: dict[str, Account] = {}
         self._cached_agendas: dict[str, list[AgendaItem]] = {}
+        # (hcp_id, product) -> query-graph stage; survives between calls in this hot store.
+        self._product_stage: dict[tuple[str, str], str] = {}
 
         # rep_id -> list[hcp_id]  (loaded from Rep.hcp_ids on hydrate)
         self._rep_hcp_ids: dict[str, list[str]] = {}
@@ -321,6 +344,14 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
                 )
 
     def open_commitment(self, commitment: Commitment) -> None:  # noqa: D102
+        # Reject a near-duplicate of a promise already OPEN for this HCP. Exact-id dedup alone
+        # let the rolling extractor's re-phrasings of one promise pile up as separate
+        # commitments, each resurfacing as its own continuity follow-up next visit.
+        if _near_duplicate(commitment.text, (
+                c.text for c in self._commitments.values()
+                if c.hcp_id == commitment.hcp_id and c.status == "open"
+                and c.id != commitment.id)):
+            return
         self._commitments[commitment.id] = commitment
         self._graph.add_node(
             f"commitment:{commitment.id}",
@@ -342,6 +373,11 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
             )
 
     def add_objection(self, objection: Objection) -> None:  # noqa: D102
+        if _near_duplicate(objection.text, (
+                o.text for o in self._objections.values()
+                if o.hcp_id == objection.hcp_id and o.status == "open"
+                and o.id != objection.id)):
+            return
         self._objections[objection.id] = objection
         self._graph.add_node(
             f"objection:{objection.id}",
@@ -464,6 +500,23 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         return [p for p in self._products.values()
                 if p.disease_group and p.disease_group in dgs]
 
+    def get_product_stage(self, hcp_id: str, product: str) -> str:
+        """This HCP x product's position in the product's query graph (see query_graph.py).
+        Persisted BETWEEN visits, so the next call re-enters at the open gate rather than
+        restarting the checklist. '' == first contact."""
+        return self._product_stage.get((hcp_id, product), "")
+
+    def set_product_stage(self, hcp_id: str, product: str, stage: str) -> None:
+        """Record the stage. In-call this tracks the live position; the authoritative commit
+        is the end-of-call writeback (off the latency path)."""
+        if stage:
+            self._product_stage[(hcp_id, product)] = stage
+
+    def rep_role(self) -> str:
+        """The hot-loaded rep's ROLE (OS | IS | OCE | MSL ...). Selects which of a product's
+        per-role query graphs this call walks."""
+        return getattr(self._rep, "role", "") or ""
+
     def rep_name(self) -> str:
         """The hot-loaded rep's display name (the graph is warmed per rep) — used to greet
         the rep by name when the bot opens the call."""
@@ -583,6 +636,7 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         self._objections = {}
         self._accounts = {}
         self._cached_agendas = {}
+        self._product_stage = {}
         self._rep_hcp_ids = {}
         self._rep_product_ids = {}
         self._rep = None

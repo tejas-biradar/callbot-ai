@@ -37,7 +37,20 @@ class Product(BaseModel):
     disease_group: str = ""  # Heme | Dermatology | Gastroenterology | ...
     # Predefined, product-specific follow-up questions the bot walks once this product is
     # confirmed for the visit (e.g. INLEXZO -> eligibility, barriers, insertion procedures).
+    # FLAT fallback: used when the product has no query graph (below).
     followups: list[str] = Field(default_factory=list)
+    # The domain team's stage-gated conversation TREES for this product, keyed by REP ROLE
+    # (fixtures/jnj/query_graphs/*.json; each file declares its own product_id + roles). When
+    # one matches the calling rep's role it REPLACES the flat list: the HCP's stage selects the
+    # branch and the branch supplies this visit's open topics. See callbot/query_graph.py.
+    # Different roles legitimately walk different trees for the SAME brand — an OS works the
+    # promotional funnel, an OCE the procedure/workflow subtree.
+    query_graphs: dict[str, dict] = Field(default_factory=dict)
+
+    def graph_for_role(self, role: str) -> dict:
+        """This product's tree for `role`; a "*" entry serves any role. {} when the brand has
+        no tree for that role — the caller then walks the flat `followups`."""
+        return self.query_graphs.get(role or "") or self.query_graphs.get("*") or {}
 
 
 class Account(BaseModel):
@@ -260,9 +273,25 @@ class CallSession(BaseModel):
     # a rep<->HCP discussion topic the bot prompts the rep to debrief, then pops.
     followup_queue: list[str] = Field(default_factory=list)
     followups_loaded: bool = False       # queue has been populated (once, on product confirm)
+    # ---- product query-graph position (when the product has a tree; see query_graph.py) ----
+    qg_id: str = ""           # id of the active product query graph (lookup key, not the data)
+    qg_stage: str = ""        # this HCP x product's funnel stage (persisted across visits)
+    qg_node: str = ""         # node whose topic we are about to ask / just asked
+    qg_asked: str = ""        # the node the bot's LAST question came from (gate answers apply here)
+    qg_path: list[str] = Field(default_factory=list)  # nodes traversed this call (audit/forensics)
+    qg_asks: dict[str, int] = Field(default_factory=dict)  # times each node was asked (re-ask bound)
+    qg_skipped: list[str] = Field(default_factory=list)  # nodes moved past unanswered (audit)
+    # Cross-visit CONTINUITY for a tree-driven product, in STATEMENT form ("last visit you
+    # planned to chase the prior auth"). Woven into tree questions as context rather than asked
+    # as separate turns — asking them ahead of the tree misaligned every later answer.
+    continuity_context: list[str] = Field(default_factory=list)
     # Discrete free-form facts captured this call (patient, demo request, scheduled
     # procedure) — first-class so on-demand recall/summaries are COMPLETE.
     captured_notes: list[str] = Field(default_factory=list)
+    # Utterances we DECLINED (off-domain). Kept so they are never fed back to the phraser
+    # as captured content — declining something and then acknowledging it as logged is worse
+    # than either alone: it tells the rep we did something we refused to do.
+    declined_utterances: list[str] = Field(default_factory=list)
     proposal: Optional[ReasoningProposal] = None  # latest §4a background proposal
     rolling_interaction: Optional[Interaction] = None  # latest background rolling extraction
 
@@ -315,6 +344,7 @@ class BotAction(BaseModel):
     recall_text: str = ""   # the already-discussed item being recalled
     final: bool = False      # WRAP_UP terminal sign-off: close out, ask nothing further
     intro: bool = False      # ASK is the opener's identity question (who/account/location)
+    node_id: str = ""        # query-graph node this ASK came from (so its answer can advance it)
     clarify: bool = False    # ASK is a re-orient after the rep was confused (plain restate)
     # A predefined product discussion-TOPIC (a question the rep would raise with the HCP) to
     # DEBRIEF — the phraser frames it as "did this come up / what did you capture?", never
@@ -325,6 +355,10 @@ class BotAction(BaseModel):
     # covered, re-ask per-patient). The deterministic core never decides coverage itself.
     topics_open: list[str] = Field(default_factory=list)
     discussed: str = ""   # compact "what's been captured so far" context for that judgment
+    # A grounded account fact (§4a-proposed barrier/insight) to LEAD WITH while still asking
+    # the question above — so the reasoner can enrich a turn instead of consuming one. Empty
+    # when there is nothing worth weaving in.
+    context_fact: str = ""
 
 
 # Closed set of per-turn dialogue intents — the comprehension layer's read of what the rep
@@ -350,6 +384,11 @@ class TurnAnalysis(BaseModel):
     objection: bool = False  # HCP objection OR an access/formulary/payer barrier
     fills: list[str] = Field(default_factory=list)  # slots this utterance fills
     sentiment: str = ""  # positive | neutral | negative | mixed | unknown
+    # Closed-answer read of a GATE question: when the assistant's last line was a yes/no-style
+    # gate ("any patient-level barriers?", "is the insertion scheduled?", "treatment ongoing?"),
+    # this is the rep's answer. "" when the last line was not a gate or the reply doesn't answer
+    # it. Costs nothing extra - it rides the classifier call that is already on the path.
+    gate_answer: str = ""  # yes | no | ongoing | modified | discontinued | ""
     # dialogue intent (closed set above) — what the rep is DOING this turn. Drives routing.
     intent: str = "provide_info"
     # discrete free-form facts stated this turn (patient, demo request, scheduled procedure)

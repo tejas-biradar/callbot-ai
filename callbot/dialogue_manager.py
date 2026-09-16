@@ -27,7 +27,36 @@ from callbot.models import (
     TurnTelemetry,
     fact_id,
 )
+from callbot.query_graph import QueryGraph
 from callbot.registry import register
+
+def gate_hint(qg, node: str) -> str:
+    """The comprehension aid appended to the classifier context when the bot's last line was a
+    GATE: the closed answer set, each labelled with what it MEANS.
+
+    The meanings matter. On a barrier gate the labels are inverted relative to natural
+    affirmation - "squared away" answers "any barriers?" with NO - and the bare labels alone
+    produced exactly that misread. Factored out so `apps/gate_eval` measures the real
+    production string rather than an approximation of it."""
+    if qg is None or not node or not qg.is_gate(node):
+        return ""
+    answers = [a for a, _to, _st in qg.outcomes(node)]
+    if not answers:
+        return ""
+    meanings = qg.answer_meanings(node)
+    opts = " | ".join(f"{a} ({meanings[a]})" if a in meanings else a for a in answers)
+    return ("\n\n[The assistant's last line was a CLOSED question about "
+            f"{qg.topic(node)}. Set gate_answer to exactly one of: {opts} - judge by MEANING, "
+            "not by whether the reply sounds positive. Use \"\" when the reply does not "
+            "answer it - in particular a CLOSING line (\"that's the lot\", \"nothing else "
+            "from me\", \"we're done\") is intent=decline_more with gate_answer=\"\", NOT "
+            "an answer to the question.]")
+
+
+# How many times one query-graph node may be asked before we move past it unanswered.
+_MAX_NODE_ASKS = 2
+# How far we may skip forward in a single turn looking for a node we have not exhausted.
+_MAX_WALK_FORWARD = 6
 
 # ---------------------------------------------------------------------------
 # Lightweight slot taggers — keyword/regex heuristics, no LLM
@@ -220,6 +249,9 @@ class DialogueManager:
         self._settings = settings
         self._surfacer = surfacer
         self._classifier = classifier
+        # product name -> QueryGraph. Populated once at IDENTIFY from the store; read on the
+        # SPECULATIVE path too (which may not touch the store), so it must outlive the turn.
+        self._qg_cache: dict[str, QueryGraph] = {}
 
     def _mark_item_facts_raised(self, session: CallSession, item: AgendaItem) -> None:
         """When we ask an agenda item, mark its grounding facts raised so the
@@ -403,7 +435,20 @@ class DialogueManager:
         elif not analysis.in_domain or intent == "off_domain":
             action = BotAction(kind="DECLINE", text=rep_utterance)
         else:
-            action = self._route(session, intent, rep_utterance, slot_tags, match_result)
+            action = self._route(session, intent, rep_utterance, slot_tags, match_result,
+                                 analysis)
+
+        if action.kind == "DECLINE" and rep_utterance not in session.declined_utterances:
+            session.declined_utterances.append(rep_utterance)
+
+        # The pending gate is the gate the bot is asking RIGHT NOW. If this turn produced
+        # anything else (a concern ack, a decline of off-domain chatter, a recap, a wrap),
+        # the bot's last line is no longer that question - so the rep's NEXT line is not an
+        # answer to it. Leaving it set made a later, unrelated utterance get scored against a
+        # gate asked several turns earlier and sent the tree down the wrong branch (the
+        # dominant failure in the stress run: "he's got a guy in mind" logged as no-patient).
+        if not (action.kind == "ASK" and action.node_id and action.node_id == session.qg_asked):
+            session.qg_asked = ""
 
         session.proposal = None  # one-shot: a §4a hint is consumed (in CAPTURE) or dropped
         # status is DERIVED from phase (the API/writeback contract is unchanged).
@@ -468,6 +513,13 @@ class DialogueManager:
                     in_domain, intent = False, "off_domain"
             return TurnAnalysis(intent=intent, adverse_event=ae, in_domain=in_domain)
         recent = "\n".join(f"{t.speaker}: {t.text}" for t in session.transcript[-5:])
+        # If the bot's last line was a query-graph GATE, tell the classifier the CLOSED set of
+        # legal answers. Inferring yes/no from prose is where it slipped ("he's committed,
+        # wants to start him on it" read as "no"); choosing from an enumerated set is the kind
+        # of judgement a small fast model is reliable at. Costs no extra call.
+        qg = self._graph(session)
+        if qg is not None and session.qg_asked and qg.is_gate(session.qg_asked):
+            recent += gate_hint(qg, session.qg_asked)
         analysis = self._classifier.classify(utt, recent)
         for f in analysis.fills:
             if f not in slot_tags:
@@ -508,7 +560,7 @@ class DialogueManager:
         return "provide_info"
 
     def _route(self, session: CallSession, intent: str, utt: str,
-               slot_tags: dict, match_result: MatchResult) -> BotAction:
+               slot_tags: dict, match_result: MatchResult, analysis=None) -> BotAction:
         """Dispatch by conversation phase. Each phase defines its legal actions, so the
         "anything else?" loop and post-wrap agenda bleed are impossible by construction."""
         phase = session.phase
@@ -521,10 +573,11 @@ class DialogueManager:
         if phase == Phase.IDENTIFY:
             return self._h_identify(session, intent, utt, slot_tags)
         if phase == Phase.WRAP:
-            return self._h_wrap(session, intent, utt, slot_tags, match_result)
+            return self._h_wrap(session, intent, utt, slot_tags, match_result, analysis)
         if phase == Phase.CLOSED:
-            return self._h_closed(session, intent, utt, slot_tags, match_result)
-        return self._h_capture(session, intent, utt, slot_tags, match_result)  # CAPTURE
+            return self._h_closed(session, intent, utt, slot_tags, match_result, analysis)
+        return self._h_capture(session, intent, utt, slot_tags, match_result,
+                               analysis)  # CAPTURE
 
     # ---- per-phase handlers ----
 
@@ -575,28 +628,146 @@ class DialogueManager:
         return []
 
     def _load_followups(self, session, product_name: str) -> None:
-        """Populate the debrief checklist ONCE: cross-visit continuity first (last time's
-        commitments/objections), then this product's predefined topics."""
+        """Populate the debrief checklist ONCE: cross-visit CONTINUITY first (last time's
+        commitments/objections), then this product's topics.
+
+        The product's topics come from its QUERY GRAPH when it has one: the HCP's persisted
+        STAGE selects the entry node and we load only that BRANCH (a few open topics), not
+        the whole product list. Brands without a graph keep the flat `followups`."""
         if session.followups_loaded:
             return
         queue: list[str] = []
-        if self._surfacer is not None and hasattr(self._surfacer, "continuity_followups"):
+        tree_driven = False
+        for p in self._products_for_hcp(session):
+            if p.get("name") != product_name:
+                continue
+            qg = QueryGraph(p.get("query_graph") or {})
+            if qg:
+                self._qg_cache[product_name] = qg
+                session.qg_id = qg.id or product_name
+                session.qg_stage = p.get("stage") or "unknown"
+                entry = qg.entry(session.qg_stage)
+                if entry:
+                    # The tree is NOT queued - `qg_node` is the position, advanced only by a
+                    # real answer.
+                    session.qg_node = entry
+                    tree_driven = True
+                    break
+            queue += list(p.get("followups", []) or [])  # flat fallback
+            break
+        if self._surfacer is not None:
             try:
-                queue += self._surfacer.continuity_followups(session)
+                if tree_driven and hasattr(self._surfacer, "continuity_facts"):
+                    # Woven into tree questions as context. Asked as separate turns ahead of
+                    # the tree they shifted every later answer onto the wrong gate (31/32 live
+                    # calls; 1/1 passed without them vs 6/31 with).
+                    session.continuity_context = self._surfacer.continuity_facts(session)
+                elif hasattr(self._surfacer, "continuity_followups"):
+                    queue = self._surfacer.continuity_followups(session) + queue
             except Exception:
                 pass
-        for p in self._products_for_hcp(session):
-            if p.get("name") == product_name:
-                queue += list(p.get("followups", []) or [])
-                break
         session.followup_queue = queue
         session.followups_loaded = True
 
-    def _next_followup(self, session):
-        """Lead with the next debrief topic. HYBRID coverage: we pop ONE topic (guarantees
-        the checklist drains — progress, no loop), but hand the phraser the WHOLE open pool +
-        what's been discussed so it picks the next genuinely-open topic with common sense
-        (skip covered, re-ask per-patient). The deterministic core never decides coverage."""
+    # ---- query-graph traversal (deterministic; never an LLM decision) ----
+
+    def _graph(self, session) -> Optional[QueryGraph]:
+        """The active product's graph, from the process-level cache (store-free, so the
+        SPECULATIVE pass can use it too)."""
+        if not session.qg_id or not session.identified_products:
+            return None
+        return self._qg_cache.get(session.identified_products[0])
+
+    def _reload_branch(self, session, qg: QueryGraph, node: str) -> None:
+        """Move the tree position. The queue holds continuity promises only, so there is
+        nothing to rebuild - the position alone decides the next question."""
+        session.qg_node = node
+
+    def _tree_open(self, session) -> bool:
+        """Is a tree question still outstanding? (Used to keep the generic SURFACE/concern
+        detours from displacing it.)"""
+        qg = self._graph(session)
+        node = session.qg_node
+        return qg is not None and bool(node) and not qg.is_terminal(node)
+
+    def _advance_graph(self, session, analysis) -> None:
+        """Apply the rep's GATE answer to the tree: advance the node, persist the new stage,
+        reload the branch. A missing/unmatched answer is a no-op - we simply keep walking the
+        current branch, so a classifier miss can never strand the call."""
+        qg = self._graph(session)
+        asked = session.qg_asked
+        if qg is None or not asked or not qg.is_gate(asked):
+            return
+        answer = getattr(analysis, "gate_answer", "") or ""
+        step = qg.advance(asked, answer)
+        if step is None:
+            return
+        nxt, set_stage = step
+        session.qg_asked = ""
+        session.qg_path.append(asked + ":" + answer)
+        if set_stage:
+            session.qg_stage = set_stage
+            if (not getattr(session, "speculative", False) and session.identified_products
+                    and self._surfacer is not None
+                    and hasattr(self._surfacer, "set_product_stage")):
+                self._surfacer.set_product_stage(
+                    session, session.identified_products[0], set_stage)
+        if qg.is_terminal(nxt):
+            session.qg_node = ""     # branch complete for this visit
+            return
+        self._reload_branch(session, qg, nxt)
+
+    def _ask_tree_node(self, session, qg: QueryGraph, context_fact: str = ""):
+        """Ask the CURRENT tree node. The node is NOT consumed: it stays current until the
+        rep's answer advances it, so an unread answer RE-ASKS the same question instead of
+        silently skipping it. After _MAX_NODE_ASKS attempts we move on along the likely path
+        WITHOUT recording an answer — a skipped question is recoverable, a fabricated answer
+        in a clinical record is not."""
+        node = session.qg_node
+        for _ in range(_MAX_WALK_FORWARD):
+            if not node or qg.is_terminal(node):
+                session.qg_node = ""
+                return None
+            if session.qg_asks.get(node, 0) < _MAX_NODE_ASKS:
+                break
+            session.qg_skipped.append(node)          # asked our limit, still no answer
+            node = qg.step(node)
+            session.qg_node = node or ""
+        else:
+            session.qg_node = ""
+            return None
+        session.qg_node = node
+        session.qg_asked = node
+        session.qg_asks[node] = session.qg_asks.get(node, 0) + 1
+        # One piece of context per question: a §4a fact when there is one this turn, otherwise
+        # the next cross-visit continuity item. Continuity is consumed only when actually used.
+        if not context_fact and session.continuity_context:
+            context_fact = session.continuity_context.pop(0)
+        return BotAction(kind="ASK", topic=qg.topic(node), node_id=node,
+                         context_fact=context_fact,
+                         # upcoming questions: context for the phraser (don't stack/pre-empt),
+                         # never a menu to choose from — see `fixed_topic` in apps/qa_cli.
+                         topics_open=qg.branch_topics(node),
+                         discussed=self._discussed_so_far(session))
+
+    def _next_followup(self, session, context_fact: str = ""):
+        """The next debrief question.
+
+        With a QUERY GRAPH: cross-visit CONTINUITY promises first (they are commitments from
+        the last visit, not tree nodes), then the tree's current node — which is asked, not
+        popped (see `_ask_tree_node`).
+
+        Without one: the original flat checklist behaviour — pop ONE topic (so the list always
+        drains) and hand the phraser the whole open pool so it picks the next genuinely-open
+        one with common sense. There the core never decides coverage; with a tree it does."""
+        qg = self._graph(session)
+        if qg is not None:
+            if session.followup_queue:
+                lead = session.followup_queue.pop(0)
+                return BotAction(kind="ASK", topic=lead,
+                                 topics_open=list(session.followup_queue),
+                                 discussed=self._discussed_so_far(session))
+            return self._ask_tree_node(session, qg, context_fact)
         if not session.followup_queue:
             return None
         pool = list(session.followup_queue)         # full open checklist for the on-path judge
@@ -604,13 +775,49 @@ class DialogueManager:
         return BotAction(kind="ASK", topic=lead, topics_open=pool,
                          discussed=self._discussed_so_far(session))
 
+    # ---- speculation support (latency) ----
+
+    def gate_candidates(self, session: CallSession) -> list[BotAction]:
+        """Every question the tree could ask NEXT, given the gate the bot just asked.
+
+        A gate has 2-3 answers, each leading to a different next question - all knowable
+        BEFORE the rep replies. The API phrases these in parallel with the classifier, so a
+        gate turn reuses a pre-phrased reply whichever way the rep answers instead of paying
+        classifier + phrasing serially. Pure and side-effect-free: it works on a copy and
+        never touches the store."""
+        qg = self._graph(session)
+        asked = session.qg_asked
+        if qg is None or not asked or not qg.is_gate(asked):
+            return []
+        out: list[BotAction] = []
+        for _answer, nxt, _set_stage in qg.outcomes(asked):
+            if qg.is_terminal(nxt):
+                continue
+            probe = session.model_copy(deep=True)
+            probe.followup_queue = []            # continuity is answered before the tree
+            self._reload_branch(probe, qg, nxt)
+            act = self._ask_tree_node(probe, qg)
+            if act is not None:
+                out.append(act)
+        return out
+
     def _prune_covered(self, session, covered) -> None:
         """Remove checklist topics the §4a reasoner echoed as covered (verbatim substring
-        match against the checklist). The judgment is the model's; this just applies it."""
+        match against the checklist). The judgment is the model's; this just applies it.
+
+        EXCEPT query-graph nodes. A gate is 'covered' when the rep ANSWERS it - that is read
+        deterministically by `_advance_graph`. Letting a background model delete the pending
+        gate empties a 1-3 node branch, and the tree then stops advancing for the rest of the
+        call (observed in the stress run once the store had accumulated barriers). §4a keeps
+        its say over continuity and flat-checklist topics, where its common sense helps."""
         cov = [c.strip().lower() for c in covered if c and c.strip()]
         if not cov:
             return
+        qg = self._graph(session)
+
         def is_covered(topic: str) -> bool:
+            if qg is not None and qg.node_for_topic(topic) is not None:
+                return False  # tree node: only the rep's answer closes it
             tl = topic.strip().lower()
             return any(c == tl or c in tl or tl in c for c in cov)
         session.followup_queue = [t for t in session.followup_queue if not is_covered(t)]
@@ -622,12 +829,21 @@ class DialogueManager:
         notes = getattr(session, "captured_notes", None)
         if notes:
             parts.append("noted: " + "; ".join(notes[-6:]))
-        reps = [t.text for t in session.transcript if t.speaker == "rep"][-6:]
+        # Off-domain turns we DECLINED are not visit content. Feeding them back here made the
+        # next turn acknowledge them as logged ("Got it — lunch tomorrow is on the calendar")
+        # one turn after correctly refusing to do it.
+        declined = set(getattr(session, "declined_utterances", []) or [])
+        reps = [t.text for t in session.transcript
+                if t.speaker == "rep" and t.text not in declined][-6:]
         if reps:
             parts.append("rep said: " + " | ".join(reps))
         return " || ".join(parts)
 
-    def _h_capture(self, session, intent, utt, slot_tags, match_result) -> BotAction:
+    def _h_capture(self, session, intent, utt, slot_tags, match_result,
+                   analysis=None) -> BotAction:
+        # The rep just answered the tree's last question: a GATE answer advances the HCP's
+        # stage and re-loads the branch, so the next question is the domain-correct one.
+        self._advance_graph(session, analysis)
         if intent == "question":
             return BotAction(kind="RECAP", text=self._build_recap(session))
         if intent in ("decline_more", "end_call"):
@@ -642,17 +858,20 @@ class DialogueManager:
             return self._next_followup(session) or BotAction(kind="ACKNOWLEDGE", text="Got it.")
         return self._capture_action(session, utt, slot_tags, match_result)  # provide_info
 
-    def _h_wrap(self, session, intent, utt, slot_tags, match_result) -> BotAction:
+    def _h_wrap(self, session, intent, utt, slot_tags, match_result,
+                analysis=None) -> BotAction:
         if intent == "question":
             return BotAction(kind="RECAP", text=self._build_recap(session))
         if intent in ("provide_info", "correction"):
             session.phase = Phase.CAPTURE  # rep added more after we offered to wrap
+            self._advance_graph(session, analysis)
             return self._capture_action(session, utt, slot_tags, match_result)
         if intent == "confusion":
             return BotAction(kind="ASK", clarify=True)
         return self._offer_wrap(session)  # affirm / decline_more / end_call -> terminal close
 
-    def _h_closed(self, session, intent, utt, slot_tags, match_result) -> BotAction:
+    def _h_closed(self, session, intent, utt, slot_tags, match_result,
+                  analysis=None) -> BotAction:
         if intent == "question":
             return BotAction(kind="RECAP", text=self._build_recap(session))
         if intent in ("provide_info", "correction"):
@@ -678,12 +897,19 @@ class DialogueManager:
             # concrete loggable fact — acknowledge/log it; never pivot or surface over it.
             return BotAction(kind="ACKNOWLEDGE", text=f"Got it — noted: {snippet}.")
         concern = "objections" in slot_tags and "commitments_next_steps" not in slot_tags
+        # A product QUERY GRAPH is the agenda while it has open nodes: a detour (grounded
+        # surface, generic concern ack) that consumes the turn pushes the pending gate a turn
+        # late, and the rep's next line then lands on the WRONG node - the tree desyncs from
+        # the conversation. So while the tree is open the tree question wins; the account
+        # barrier is still surfaced once the branch drains (and §4a can still propose it).
+        tree_open = self._tree_open(session)
         # Fresh entity-triggered surface — suppressed on a concern turn (engaging THAT
         # concern beats pivoting to an unrelated account note). Skipped on a SPECULATIVE pass
         # because surface() mutates the shared store (mark_followups_done) — a speculative
         # pass must be side-effect-free; if the real route surfaces, they simply won't match
         # and we re-phrase.
-        if not concern and self._surfacer is not None and not getattr(session, "speculative", False):
+        if (not concern and not tree_open and self._surfacer is not None
+                and not getattr(session, "speculative", False)):
             surfaced = self._surfacer.surface(session, utt)
             if surfaced is not None:
                 session.raised_context_ids.add(surfaced.id)
@@ -698,13 +924,31 @@ class DialogueManager:
         # §4a proposal — relevance-gated already, so it may fire even on a concern turn
         # (only when the fact genuinely matches what the rep raised).
         prop = self._apply_proposal(session, utt)
+        context_fact = ""
         if prop is not None:
-            return prop
+            if tree_open and prop.kind == "SURFACE" and prop.text:
+                # A tree question is pending: don't spend the turn on the barrier — carry it
+                # into that question so one turn does both. Already marked raised by
+                # _apply_proposal, so it will not be surfaced again later.
+                context_fact = prop.text
+            else:
+                return prop
+        # With a product QUERY GRAPH, the tree outranks a generic concern detour: its
+        # barrier-capture nodes ARE the concern engagement, and a detour here would push the
+        # next gate a turn late and desync the stage from the conversation. Without a graph
+        # the original precedence (engage the concern first) is unchanged.
+        if concern and not tree_open:
+            return BotAction(kind="ACK_CONCERN", text=utt)
+        nxt = self._next_followup(session, context_fact)  # continuity + product debrief
+        if nxt is not None:
+            if context_fact and not nxt.context_fact:
+                nxt.context_fact = context_fact   # flat-checklist ASK: attach after the fact
+            return nxt
+        if context_fact:
+            # the tree closed between the proposal and here — raise it on its own after all
+            return BotAction(kind="SURFACE", text=context_fact)
         if concern:
             return BotAction(kind="ACK_CONCERN", text=utt)
-        nxt = self._next_followup(session)  # walk the continuity + product debrief checklist
-        if nxt is not None:
-            return nxt
         on_topic = self._related_uncovered(session, utt)
         if on_topic is not None:
             session.covered_agenda_ids.add(on_topic.id)

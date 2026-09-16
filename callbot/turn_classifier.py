@@ -50,6 +50,13 @@ fills: slots provided, subset of
 notes: short free-form facts not fitting a slot (eligible patient, demo request, scheduled
   procedure); [] if none.
 in_domain: false only for off_domain. sentiment: positive|neutral|negative|mixed|unknown.
+gate_answer: ONLY when the assistant's last line was a closed yes/no-style question (e.g.
+  "any patient-level barriers?", "is the prescription in?", "is the insertion scheduled?",
+  "how is treatment going?"), give the rep's ANSWER to it: "yes" | "no" | "ongoing" |
+  "modified" | "discontinued". Judge by meaning, not wording: "she is keen to go ahead" to
+  "any barriers?" = "no"; "PA is still pending" to "is access complete?" = "no"; "booked for
+  Thursday" to "is it scheduled?" = "yes". Use "" when the last line was not such a question,
+  or the reply does not answer it. This only advances the checklist - never a safety decision.
 """
 
 

@@ -30,8 +30,25 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 236 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 339 tests, offline (mock; tests/conftest.py forces it)
+
+# STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
+# Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --list
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --journeys all --seeds 2 --noise 0.3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --until-converged --max-rounds 3
+
+# Compare provider PROFILES on the real HTTP turn path (wall-clock + speculation hit rate)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.latency_matrix --profiles openai
+
+# Size a model role on EVIDENCE: replay ONE decision per case, exact production prompt.
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.gate_eval --provider openai --models gpt-5.4-nano,gpt-5.4-mini --context noisy
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --models gpt-5.4-nano,gpt-5.4-mini --show
 ```
+A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
+11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
+choose a model for a role, use the per-decision evals above instead; they are cheap and
+their numbers mean something.
 
 **HTTP API (`callbot/apps/api.py`; needs the `api` extra: fastapi+uvicorn).** Exposes the
 SAME validated pipeline over HTTP: `GET /health` · `GET /reps/{rep}/hcps` · `POST /calls` ·
@@ -47,18 +64,42 @@ qa_suite/qa_cli use the real OpenAI models from `.env`; pytest forces `mock` (fu
 ## Models (per-job roles, all provider-agnostic via `.env`)
 | Role | `.env` | Model | Used for |
 |------|--------|-------|----------|
-| LARGE | `LARGE_MODEL_ID` | `gpt-5` | agenda generation (slow path) |
-| SMALL | `SMALL_MODEL_ID` | `gpt-4.1-mini` | user-facing **phrasing** (every turn) |
-| CLASSIFIER | `CLASSIFIER_MODEL_ID` | `gpt-4.1-nano` | per-turn comprehension → **turn intent (drives routing)** + in_domain/AE/objection/fills/notes; reads short replies IN CONTEXT; regex = safety backstop only |
-| EXTRACT | `EXTRACTOR_MODEL_ID` | `gpt-4.1-mini` | **in-call rolling** extraction (runs during the call → must be fast) |
-| WRITEBACK | `WRITEBACK_MODEL_ID` | `gpt-5` | **end-of-call** write-back (post-call, no latency constraint → strongest model); falls back to EXTRACT |
-| INCALL | `INCALL_MODEL_ID` | `gpt-4.1-mini` | §4a in-call reasoning + product-checklist **coverage** pruning |
+| LARGE | `LARGE_MODEL_ID` | `gpt-5.4` | agenda generation (one-time, pre-call — off every latency path) |
+| SMALL | `SMALL_MODEL_ID` | `gpt-5.4-nano` | user-facing **phrasing** (every turn) |
+| CLASSIFIER | `CLASSIFIER_MODEL_ID` | `gpt-5.4-mini` | per-turn comprehension → **turn intent (drives routing)** + `gate_answer` + in_domain/AE/objection/fills/notes; reads short replies IN CONTEXT; regex = safety backstop only |
+| EXTRACT | `EXTRACTOR_MODEL_ID` | `gpt-5.4-mini` | **in-call rolling** extraction (runs during the call → must be fast) |
+| WRITEBACK | `WRITEBACK_MODEL_ID` | `gpt-5.4` | **end-of-call** write-back (post-call, no latency constraint → strongest model); falls back to EXTRACT |
+| INCALL | `INCALL_MODEL_ID` | `gpt-5.4-mini` | §4a in-call reasoning (proposes barriers; may enrich a tree question via `context_fact`) |
+
+**Providers are pluggable client-side** (`llm/openai_client.py` is ONE class for every
+OpenAI-protocol vendor; `Settings.client_options_for` supplies base URL / Azure auth /
+json_mode / vendor extra_body). `*_PROVIDER` accepts `openai | azure | minimax |
+openai_compat | google | anthropic | mock` — switching vendor or model is a `.env` edit,
+never a code change. Azure: `*_MODEL_ID` is the DEPLOYMENT name + `AZURE_OPENAI_ENDPOINT`.
+MiniMax: M2.x always think (inline `<think>…</think>`; the client strips it in both
+`complete` and `stream`), only M3 can disable thinking — measured M3 + `thinking:disabled`
+is ~2-4x faster than M2.x on both on-path shapes, so `.env` currently runs **MiniMax-M3**
+for all roles with `MINIMAX_EXTRA_BODY={"thinking": {"type": "disabled"}}`.
 
 `Settings.provider_for(role)`/`model_for(role)` dispatch; unset CLASSIFIER/EXTRACT/INCALL
-fall back to SMALL/LARGE. nano underperforms at *phrasing* (drops SURFACE bridges, reuses
-skeletons) but is fine for *classification* — keep them on separate roles.
-**Model access:** this project's key has NO access to plain `gpt-4.1` / `gpt-5.1` /
-`gpt-5.4-nano` (403). Accessible: `gpt-5`, `gpt-4.1-mini`, `gpt-4.1-nano`.
+fall back to SMALL/LARGE.
+
+**Role sizing is MEASURED, not assumed** — `apps/gate_eval` (81 gate cases) and
+`apps/phrase_eval` (14 tree nodes, LLM-judged topic fidelity). Latest, gpt-5.4 family:
+
+| | phrasing | gate answers | p50 |
+|---|---|---|---|
+| `gpt-5.4-nano` | **100%** on every check (topic fidelity, one question, no stiffness, no leaks, brevity, weaves the §4a fact) | **9%** — returns an empty `gate_answer` | 540 ms phrase / 886 ms classify |
+| `gpt-5.4-mini` | 100% (93% weaving the fact) | **100%** | 656 ms / 884 ms |
+
+Note the asymmetry: nano *writes* fine but does not reliably populate an optional JSON
+schema field from an instruction carried in the user-context blob. So **nano phrases,
+mini classifies** — and since both classify at ~885 ms, nano buys nothing there.
+The old "nano underperforms at phrasing" note is obsolete: that was when the phraser also
+had to PICK the topic from a pool. With `fixed_topic` it renders one chosen topic and nano
+is equal to mini and ~116 ms faster.
+**Model access (this key):** OK — `gpt-5.4{,-mini,-nano}`, `gpt-5{,-mini,-nano}`,
+`gpt-4.1{,-mini,-nano}`. 403 — `gpt-4o-mini`, `gpt-5.1`.
 
 ## Architecture (phase × intent, two-speed)
 - **Routing core** — `dialogue_manager.py` (`process_turn`): an explicit conversation
@@ -73,6 +114,30 @@ skeletons) but is fine for *classification* — keep them on separate roles.
   IN CONTEXT (a "no" answering "any barriers?" = provide_info, not a wrap — see classifier
   `_SYSTEM`). DON'T add routing regexes (user directive); fix mis-routes via the classifier
   prompt or phase logic.
+- **Product QUERY GRAPH (the domain team's tree)** — `query_graph.py` +
+  `fixtures/jnj/query_graphs/inlexzo_os.json` (from `Flow NBQ.docx`). A brand with a graph
+  gets a **stage-gated** debrief instead of a flat checklist: the HCP×product **stage**
+  (persisted on the graph edge, `store.get/set_product_stage`) picks the branch, and only
+  that branch's few topics are open. Node kinds: **gate** (closed answer → `on[answer]`
+  advances the stage) and **capture/topic** (logs one fact, `next`). The nano/M3 classifier
+  returns `TurnAnalysis.gate_answer` on the SAME call that yields intent — it is handed the
+  gate's legal answers, so it makes a constrained choice rather than inferring yes/no.
+  **While the tree has open nodes it outranks the generic SURFACE and ACK_CONCERN detours**
+  — a detour there pushes the pending gate a turn late and desyncs the tree from the
+  conversation (found by `apps/stress`). Brands without a graph keep `Product.followups`.
+  **Trees are per (brand, ROLE)**: every file in `fixtures/jnj/query_graphs/` declares its
+  own `product_id` + `roles`; `load_query_graphs()` scans the folder and
+  `Product.graph_for_role(role)` selects by the calling rep's role. Adding a tree is dropping
+  in a file. The tree NODE is the position (`qg_node`), never a queue item: an unread answer
+  RE-ASKS it (bounded by `_MAX_NODE_ASKS`), and after the bound it moves on recording NOTHING
+  — a skipped question is recoverable, a fabricated answer in a clinical log is not.
+  **Nothing may spend a turn ahead of an open tree question** — every detour shifts the rep's
+  later answers onto the wrong gate. So: the phraser renders the FIXED topic (`fixed_topic`,
+  never picks from the pool); §4a's proposed fact rides the question as `BotAction.context_fact`
+  instead of taking a SURFACE turn; cross-visit continuity rides it the same way
+  (`session.continuity_context`), one piece of context per question, §4a first. Declined
+  off-domain turns are excluded from the phraser's "discussed" context (else the next turn
+  acknowledged "lunch tomorrow is on the calendar").
 - **IDENTIFY → product-driven debrief** — IDENTIFY confirms the **HCP + account FIRST** (the
   identity question; never name a product/brand there). The **product is NOT asked — it's
   derived SILENTLY from the graph** (`store.products_for_hcp` matches HCP `disease_group` →
@@ -115,7 +180,7 @@ intent) · `surfacer.py` (entity-triggered barriers/insights, product/continuity
 `phraser.py` (instant PassthroughPhraser — also the speculation/stall fallback) ·
 `compliance.py` (AE detection + output guard) · `incall_reasoner.py` (§4a + coverage) ·
 `session.py` (lifecycle + slow lanes + enrichment) · `store.py` · `warming.py` ·
-`agenda*` · `extractor*` · `models.py` (pydantic v2; `Phase`, `INTENTS`, `BotAction`) ·
+`query_graph.py` (stage-gated product tree) · `agenda*` · `extractor*` · `models.py` (pydantic v2; `Phase`, `INTENTS`, `BotAction`) ·
 `config.py` · `data/jnj.py` (brands + per-product query graph) · `apps/` (api — LLM phrasing +
 parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
 
@@ -157,8 +222,18 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (236 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (339 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first
 turn full > 2000 ms). Latest realistic run (§4a + rolling active): 20/20.
+
+**`apps/stress.py`** is the harness for the INLEXZO/OS query graph and is the one to run
+after touching routing, the classifier prompt or the tree. It generates calls instead of
+replaying scripts: a **phrase bank** of natural variants per (node, answer) so the
+classifier must read meaning, a **responsive `RepSim`** that answers the node the bot
+ACTUALLY asked (`qg_asked` from the turn response), and **injected noise** (off-domain,
+questions, confusion, filler) that must not advance the tree. It asserts stage reached,
+answers recorded, no repeats, off-domain declined, AE routed, no id leaks — and reports
+wall-clock + speculation hit rate. `--until-converged` repeats with fresh paraphrases until
+pass rate and p50 stop moving.

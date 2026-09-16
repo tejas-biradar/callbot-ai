@@ -237,6 +237,7 @@ def build_jnj_dataset(seed: int = 42) -> JnjDataset:
 
     # ---- brands ----
     ds.brands = [Product(**b) for b in BRANDS]
+    _attach_query_graphs(ds.brands)
     heme_brands = [b.id for b in ds.brands if b.disease_group == "Heme"]
     bispecific_brands = ["brand_tecvayli", "brand_talvey"]
     tremfya = ["brand_tremfya"]
@@ -409,6 +410,43 @@ def build_jnj_dataset(seed: int = 42) -> JnjDataset:
 
     _add_gu_urology(ds)  # GU/Bladder: INLEXZO at a urology group, aligned to os_001
     return ds
+
+
+# Per-(brand, role) conversation TREES from the domain team (see callbot/query_graph.py).
+# Every *.json in this folder declares its own `product_id` and `roles`, so adding a tree is
+# dropping in a file. A brand with no tree for the calling rep's role keeps its flat
+# `followups`.
+QUERY_GRAPH_DIR = "fixtures/jnj/query_graphs"
+
+
+def load_query_graphs(graph_dir: str = QUERY_GRAPH_DIR) -> dict[str, dict[str, dict]]:
+    """Scan the folder -> {product_id: {role: graph}}. A file that is missing, malformed or
+    does not name a product is skipped, never raised: a bad config file must degrade to the
+    flat checklist, not break every call."""
+    out: dict[str, dict[str, dict]] = {}
+    base = Path(graph_dir)
+    if not base.is_dir():
+        return out
+    for f in sorted(base.glob("*.json")):
+        try:
+            g = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pid = g.get("product_id")
+        if not pid or not g.get("nodes"):
+            continue
+        roles = g.get("roles") or ["*"]
+        for role in roles:
+            out.setdefault(pid, {})[str(role)] = g
+    return out
+
+
+def _attach_query_graphs(brands: list[Product],
+                         graph_dir: str = QUERY_GRAPH_DIR) -> None:
+    """Attach each brand's per-role trees onto Product.query_graphs."""
+    registry = load_query_graphs(graph_dir)
+    for b in brands:
+        b.query_graphs = registry.get(b.id, {})
 
 
 def _add_gu_urology(ds: JnjDataset) -> None:

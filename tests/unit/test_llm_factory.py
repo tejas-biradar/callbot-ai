@@ -202,3 +202,116 @@ class TestBuildLlmClient:
         assert isinstance(items, list)
         assert len(items) > 0
         assert all(isinstance(i, AgendaItem) for i in items)
+
+
+# ---------------------------------------------------------------------------
+# Pluggable OpenAI-protocol providers (azure / minimax / openai_compat)
+# ---------------------------------------------------------------------------
+
+
+class TestPluggableProviders:
+    def test_azure_returns_validating_llm(self):
+        client = build_llm_client(
+            "azure", "gpt-4.1-mini-deploy", "k", 5000, 1,
+            client_options={"azure": {"endpoint": "https://r.openai.azure.com",
+                                      "api_version": "2024-10-21"}},
+        )
+        assert isinstance(client, ValidatingLLM)
+        assert client.model_id == "gpt-4.1-mini-deploy"
+
+    def test_azure_requires_endpoint(self):
+        with pytest.raises(ValueError, match="AZURE_OPENAI_ENDPOINT"):
+            build_llm_client("azure", "deploy", "k", 5000, 1)
+
+    def test_minimax_defaults_base_url_and_no_json_mode(self):
+        client = build_llm_client("minimax", "MiniMax-M2.7-highspeed", "k", 5000, 1)
+        assert isinstance(client, ValidatingLLM)
+        inner = client._inner
+        assert inner._base_url == "https://api.minimax.io/v1"
+        assert inner._json_mode is False
+
+    def test_openai_compat_requires_base_url(self):
+        with pytest.raises(ValueError, match="OPENAI_COMPAT_BASE_URL"):
+            build_llm_client("openai_compat", "m", "k", 5000, 1)
+
+    def test_openai_compat_with_base_url(self):
+        client = build_llm_client("openai_compat", "m", "k", 5000, 1,
+                                  client_options={"base_url": "http://localhost:8001/v1"})
+        assert isinstance(client, ValidatingLLM)
+
+    def test_settings_client_options_and_keys(self):
+        from callbot.config import Settings
+        s = Settings(_env_file=None, minimax_api_key="mk", azure_openai_api_key="ak",
+                     azure_openai_endpoint="https://r.openai.azure.com",
+                     minimax_extra_body={"reasoning_split": True},
+                     small_provider="minimax", small_model_id="MiniMax-M2.7-highspeed")
+        assert s.api_key_for("minimax") == "mk"
+        assert s.api_key_for("azure") == "ak"
+        assert s.client_options_for("minimax") == {
+            "base_url": "https://api.minimax.io/v1", "json_mode": False,
+            "extra_body": {"reasoning_split": True}}
+        assert s.client_options_for("azure")["azure"]["endpoint"] == "https://r.openai.azure.com"
+        assert s.client_options_for("openai") == {}
+        assert s.provider_for("small") == "minimax"
+
+    def test_build_from_settings_passes_options(self):
+        from callbot.config import Settings
+        from callbot.llm.factory import build_llm_from_settings
+        s = Settings(_env_file=None, minimax_api_key="mk", small_provider="minimax",
+                     small_model_id="MiniMax-M3",
+                     minimax_extra_body={"thinking": {"type": "disabled"}})
+        client = build_llm_from_settings(s, "small")
+        inner = client._inner
+        assert inner._extra_body == {"thinking": {"type": "disabled"}}
+        assert inner._api_key == "mk"
+        assert inner._timeout_s == 12.0  # on-path role cap
+
+
+class TestTwoSpeedClientOptions:
+    """The hot path does closed-set classification + surface realization (the query graph
+    picks the questions), so it runs with reasoning OFF for speed. Agenda generation and the
+    end-of-call write-back are on no latency path and take the strongest configuration."""
+
+    def _settings(self, **kw):
+        from callbot.config import Settings
+        # every provider pinned explicitly: tests/conftest.py forces the roles to `mock`
+        base = dict(minimax_api_key="k",
+                    minimax_extra_body={"thinking": {"type": "disabled"}},
+                    minimax_extra_body_slow={"reasoning_split": True},
+                    large_provider="minimax", large_model_id="MiniMax-M3",
+                    small_provider="minimax", small_model_id="MiniMax-M3",
+                    classifier_provider="minimax", extractor_provider="minimax",
+                    incall_provider="minimax", writeback_provider="minimax")
+        base.update(kw)
+        return Settings(_env_file=None, **base)
+
+    def test_hot_roles_get_the_fast_body(self):
+        s = self._settings()
+        for role in ("classifier", "small", "incall", "extract"):
+            opts = s.client_options_for(s.provider_for(role), role)
+            assert opts["extra_body"] == {"thinking": {"type": "disabled"}}, role
+
+    def test_off_path_roles_get_the_slow_body(self):
+        s = self._settings()
+        for role in ("large", "writeback"):
+            opts = s.client_options_for(s.provider_for(role), role)
+            assert opts["extra_body"] == {"reasoning_split": True}, role
+
+    def test_in_call_background_lanes_stay_fast(self):
+        """incall/extract run DURING the call and must finish inside the gap between turns —
+        they are background, but they are not slow-path."""
+        from callbot.config import SLOW_ROLES
+        assert "incall" not in SLOW_ROLES and "extract" not in SLOW_ROLES
+
+    def test_without_a_slow_body_every_role_shares_one(self):
+        s = self._settings(minimax_extra_body_slow={})
+        assert (s.client_options_for("minimax", "writeback")["extra_body"]
+                == s.client_options_for("minimax", "small")["extra_body"])
+
+    def test_factory_wires_the_role_through(self):
+        from callbot.llm.factory import build_llm_from_settings
+        s = self._settings(writeback_provider="minimax", writeback_model_id="MiniMax-M3")
+        assert build_llm_from_settings(s, "writeback")._inner._extra_body == {
+            "reasoning_split": True}
+        assert build_llm_from_settings(s, "small")._inner._extra_body == {
+            "thinking": {"type": "disabled"}}

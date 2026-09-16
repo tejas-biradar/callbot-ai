@@ -55,11 +55,22 @@ class LLMExtractor(Extractor):
             }
         ]
 
-        interaction: Interaction = self._llm.complete(
+        interaction = self._llm.complete(
             system=_SYSTEM_PROMPT,
             messages=messages,
             response_model=Interaction,
         )
+        # A model can return a shape that validates as JSON but not as an Interaction (e.g. a
+        # bare list). The end-of-call commit is the LAST thing a call does - it must degrade to
+        # an empty-but-valid record with the transcript attached, never raise and lose the call.
+        if not isinstance(interaction, Interaction):
+            if isinstance(interaction, list) and interaction and isinstance(interaction[0], dict):
+                try:
+                    interaction = Interaction.model_validate(interaction[0])
+                except Exception:
+                    interaction = Interaction(id="", hcp_id=hcp_id, rep_id=rep_id)
+            else:
+                interaction = Interaction(id="", hcp_id=hcp_id, rep_id=rep_id)
 
         # Override identity fields and raw transcript regardless of what the LLM produced
         return interaction.model_copy(

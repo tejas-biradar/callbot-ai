@@ -88,3 +88,30 @@ def test_dialogue_manager_emits_surface_once():
     # raised once -> a later Darzalex mention does not re-surface the same note
     a2 = dm.process_turn(sess, "Back to Darzalex again.")
     assert not (a2.kind == "SURFACE" and a2.text == a1.text)
+
+
+class TestContinuityPromiseGrammar:
+    """Commitments are stored third-person ("Rep will follow up..."), so splicing them raw
+    into "Last time you noted you'd ..." was ungrammatical - and the deterministic fallback
+    phraser speaks that string VERBATIM when the live model stalls."""
+
+    def test_strips_third_person_prefix(self):
+        from callbot.surfacer import _as_promise
+        assert _as_promise("Rep will follow up on the dossier") == "follow up on the dossier"
+        assert _as_promise("will send the data") == "send the data"
+        assert _as_promise("to arrange OCE training") == "arrange OCE training"
+
+    def test_lowercases_a_stray_leading_capital(self):
+        from callbot.surfacer import _as_promise
+        assert _as_promise("Send the comparison deck") == "send the comparison deck"
+
+    def test_keeps_acronyms_intact(self):
+        from callbot.surfacer import _as_promise
+        assert _as_promise("OCE demo for the team") == "OCE demo for the team"
+        assert _as_promise("340B pricing follow-up") == "340B pricing follow-up"
+
+    def test_empty_and_odd_input_never_raises(self):
+        from callbot.surfacer import _as_promise
+        assert _as_promise("") == ""
+        assert _as_promise("   ") == ""
+        assert _as_promise("Rep will ")            # degenerate, but never empty/raising

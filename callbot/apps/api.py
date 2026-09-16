@@ -101,6 +101,9 @@ class _Sess:
     prop_fut: Optional[Future] = None       # §4a proposal (computed last turn)
     extract_fut: Optional[Future] = None     # rolling extraction
     n_4a: int = 0
+    spec_tries: int = 0                      # speculation attempted (turn endpoint)
+    spec_hits: int = 0                       # speculative phrasing reused (fast path hit)
+    spec_cands: int = 0                      # total speculative phrasings issued (token cost)
     slots_seen: set = field(default_factory=set)  # slots already reported filled (for trace diff)
 
 
@@ -128,7 +131,9 @@ async def lifespan(app: FastAPI):
         app.state.reasoner = LLMInCallReasoner(incall_llm)
     app.state.rolling_on = bool(getattr(st, "rolling_extraction_enabled", False))
     app.state.roll_n = max(1, int(getattr(st, "rolling_extraction_every_n", 3)))
-    app.state.executor = ThreadPoolExecutor(max_workers=4)
+    # 3 parallel speculative phrasings (phase-default + gate outcomes) + the two background
+    # lanes (4a reasoning, rolling extraction) per in-flight call — a pool of 4 serialised them.
+    app.state.executor = ThreadPoolExecutor(max_workers=12)
     app.state.sessions = {}
     try:
         yield
@@ -275,6 +280,10 @@ def start_call(req: StartReq):
 
 _SENT_END = re.compile(r"(.+?[.!?])\s", re.DOTALL)  # flush a sentence once whitespace follows
 
+# Cap on speculative phrasings per turn (1 phase-default + up to N gate outcomes). They run
+# in parallel with the classifier, so they cost tokens, not wall-clock.
+_MAX_SPEC = 3
+
 
 def _prepare_turn(s, cs: "_Sess", sid: str, utt: str):
     """Consume background lanes, advance the dialogue policy, build the phrasing prompt.
@@ -343,7 +352,9 @@ def _prompt_for(a, utt: str, recent: list, transcript: list) -> tuple[str, str]:
                        followup=a.followup, category=a.category,
                        recall=a.recall, recall_text=a.recall_text, final=a.final,
                        intro=a.intro, clarify=a.clarify, topic=a.topic,
-                       topics_open=a.topics_open, discussed=a.discussed)
+                       topics_open=a.topics_open, discussed=a.discussed,
+                       # a query-graph node is not the phraser's choice to second-guess
+                       fixed_topic=bool(a.node_id), context_fact=a.context_fact)
 
 
 def _actions_match(a, b) -> bool:
@@ -353,23 +364,64 @@ def _actions_match(a, b) -> bool:
     if a.kind == "ASK":
         aid = a.agenda_item.id if a.agenda_item else None
         bid = b.agenda_item.id if b.agenda_item else None
-        return (a.topic, a.intro, a.clarify, a.category, aid) == (b.topic, b.intro, b.clarify, b.category, bid)
+        # context_fact changes the rendered sentence, so a speculative phrasing without it is
+        # NOT reusable for an action that carries one.
+        return ((a.topic, a.intro, a.clarify, a.category, aid, a.context_fact)
+                == (b.topic, b.intro, b.clarify, b.category, bid, b.context_fact))
     return ((a.text or "") == (b.text or "") and a.final == b.final and a.recall == b.recall
             and a.followup == b.followup and a.category == b.category)
 
 
-def _speculative_phrase(s, snap, utt: str, recent: list):
-    """Phrase the LLM-FREE phase-default action (intent assumed 'provide_info') — run in a
-    thread IN PARALLEL with the real classifier so the classifier is no longer in front of
-    phrasing. Returns (default_action, reply, ttft, total); side-effect-free on the store."""
+def _spec_candidates(s, snap, utt: str, recent: list) -> list:
+    """Enumerate the replies the bot could need THIS turn, without calling the classifier.
+
+    1. The LLM-FREE phase-default action (intent assumed 'provide_info') — the common case.
+    2. When the bot's last question was a query-graph GATE, the next question behind EACH of
+       its answers (yes/no/ongoing...). A gate's outcomes are knowable before the rep speaks,
+       so pre-phrasing all of them makes a gate turn hit the fast path WHICHEVER way it is
+       answered — previously those turns diverged and paid classifier + phrasing serially.
+
+    Pure and side-effect-free (runs on a deep copy, skips store reads): safe to run in
+    parallel with the real turn. Returns [(action, system_prompt, user_prompt)], deduped.
+    """
+    out: list = []
+    seen: set = set()
+
+    def add(action):
+        if action is None:
+            return
+        key = (action.kind, action.topic, action.node_id, action.text or "",
+               action.category, action.final, action.intro, action.clarify,
+               action.context_fact)
+        if key in seen:
+            return
+        seen.add(key)
+        out.append((action, *_prompt_for(action, utt, recent, snap.transcript)))
+
     try:
         snap.transcript.append(Turn(speaker="rep", text=utt))
-        da = s.dialogue_manager.process_turn(snap, utt, speculative=True)
-        sysp, userp = _prompt_for(da, utt, recent, snap.transcript)
-        reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
-        return da, reply, ttft, total
+        # gate outcomes FIRST: computed from the pre-turn state, before process_turn mutates
+        # the snapshot (it consumes qg_asked when the default route walks the checklist).
+        try:
+            gc = s.dialogue_manager.gate_candidates(snap)
+        except Exception:
+            gc = []
+        add(s.dialogue_manager.process_turn(snap, utt, speculative=True))
+        for cand in gc[:_MAX_SPEC]:
+            add(cand)
     except Exception:
+        return out
+    return out
+
+
+def _speculative_phrase(s, snap, utt: str, recent: list):
+    """Back-compat single-candidate speculation (used by the SSE path)."""
+    cands = _spec_candidates(s, snap, utt, recent)
+    if not cands:
         return None, "", 0.0, 0.0
+    da, sysp, userp = cands[0]
+    reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
+    return da, reply, ttft, total
 
 
 def _finalize_turn(s, cs: "_Sess", sid: str, action, utt: str, reply: str,
@@ -466,6 +518,7 @@ def _get_session(sid: str) -> "_Sess":
 @app.post("/calls/{sid}/turn")
 def turn(sid: str, req: TurnReq):
     """Non-streaming: returns the full reply in one JSON (handy for scripts/tests)."""
+    t_wall = time.perf_counter()  # server wall-clock: request in -> reply out
     s = app.state.sys
     cs = _get_session(sid)
     utt = (req.utterance or "").strip()
@@ -476,23 +529,36 @@ def turn(sid: str, req: TurnReq):
         # action in a parallel thread WHILE the real classifier runs. If the real route
         # matches the default (the common case), reuse the speculative phrasing — so the
         # reply is ready at ~max(classifier, phrasing) instead of classifier + phrasing.
-        spec_fut = None
+        spec_futs: list = []
         try:
             snap = cs.session.model_copy(deep=True)
-            spec_fut = app.state.executor.submit(_speculative_phrase, s, snap, utt, list(cs.recent))
+            for cand_a, cand_sys, cand_user in _spec_candidates(s, snap, utt, list(cs.recent)):
+                spec_futs.append((cand_a, app.state.executor.submit(
+                    _phrase, s.small_llm, s.compliance, cand_sys, cand_user)))
         except Exception:
-            spec_fut = None
+            spec_futs = []
 
         a, sysp, userp, used_4a, rolled = _prepare_turn(s, cs, sid, utt)
 
         reply = ttft = total = None
-        if spec_fut is not None:
-            try:
-                da, dreply, dttft, dtotal = spec_fut.result(timeout=20)
-                if dreply.strip() and _actions_match(a, da):  # speculation was right -> reuse it
+        spec_reused = False
+        if spec_futs:
+            cs.spec_tries += 1
+            cs.spec_cands += len(spec_futs)
+            for da, fut in spec_futs:
+                if not _actions_match(a, da):
+                    continue  # a candidate we no longer need; its future is simply dropped
+                try:
+                    dreply, dttft, dtotal = fut.result(timeout=20)
+                except Exception:
+                    break
+                if dreply.strip():
                     reply, ttft, total = dreply, dttft, dtotal
-            except Exception:
-                reply = None
+                    spec_reused = True
+                    cs.spec_hits += 1
+                    if da.node_id and da.node_id != (a.node_id or ""):
+                        pass  # same rendered question, different node — still a valid reuse
+                break
         if reply is None:  # divergent route (or spec failed) -> phrase the real action now
             reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
         if not reply.strip():  # live phrasing stalled/failed -> instant deterministic fallback
@@ -505,12 +571,24 @@ def turn(sid: str, req: TurnReq):
                                       followup=a.followup, category=a.category,
                                       recall=a.recall, recall_text=a.recall_text, final=a.final,
                                       intro=a.intro, clarify=a.clarify, topic=a.topic,
-                              topics_open=a.topics_open, discussed=a.discussed)
+                                      topics_open=a.topics_open, discussed=a.discussed,
+                                      fixed_topic=bool(a.node_id),
+                                      context_fact=a.context_fact)
             reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
         out = _finalize_turn(s, cs, sid, a, utt, reply, ttft, total)
     out.update({"reply": reply, "via_4a": used_4a, "rolling_applied": rolled,
                 "followup": a.followup, "category": a.category,
-                "recall": a.recall, "recall_text": a.recall_text})
+                "recall": a.recall, "recall_text": a.recall_text,
+                # latency instrumentation: was the pre-phrased reply reused, and the
+                # server-side wall-clock for the whole turn (what a caller actually waits)
+                "kind": a.kind, "spec_reused": spec_reused,
+                # a §4a fact woven INTO this question rather than taking a turn of its own
+                "context_fact": a.context_fact,
+                "spec_candidates": len(spec_futs),
+                "qg_node": a.node_id or "", "qg_stage": cs.session.qg_stage,
+                "qg_asked": cs.session.qg_asked, "qg_path": list(cs.session.qg_path),
+                "ttft_ms": round(ttft or 0.0), "full_ms": round(total or 0.0),
+                "wall_ms": round((time.perf_counter() - t_wall) * 1000.0)})
     _record_forensics(sid, utt, a, out)
     return out
 
@@ -599,6 +677,11 @@ def get_call(sid: str):
         "slots_filled": [k for k, v in sess.slot_state.filled.items() if v],
         "agenda_covered": len(sess.covered_agenda_ids),
         "incall_4a_acted_on": cs.n_4a,
+        # position in the product query graph (stage-gated debrief tree)
+        "qg_stage": sess.qg_stage, "qg_node": sess.qg_node, "qg_path": list(sess.qg_path),
+        "speculation": {"tries": cs.spec_tries, "hits": cs.spec_hits,
+                        "candidates": cs.spec_cands,
+                        "hit_rate": round(cs.spec_hits / cs.spec_tries, 3) if cs.spec_tries else None},
         "latency_ms": {"first_token_p50": _p50(cs.ttfts), "full_p50": _p50(cs.totals),
                        "turns": len(cs.ttfts)},
     }
@@ -700,6 +783,8 @@ def end_call(sid: str):
         },
         "ae_events_routed_total": len(events) if events is not None else None,
         "incall_4a_acted_on": cs.n_4a,
+        "speculation": {"tries": cs.spec_tries, "hits": cs.spec_hits,
+                        "hit_rate": round(cs.spec_hits / cs.spec_tries, 3) if cs.spec_tries else None},
         "latency_ms": {"first_token_p50": _p50(cs.ttfts), "full_p50": _p50(cs.totals),
                        "turns": len(cs.ttfts)},
         # forensic post-mortem + where the JSONL flight-recorder was written

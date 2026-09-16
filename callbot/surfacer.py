@@ -24,6 +24,29 @@ _ACCESS_RE = re.compile(
 _WORD = re.compile(r"[a-z0-9]+")
 
 
+_PROMISE_PREFIXES = ("rep will ", "rep to ", "will ", "to ")
+
+
+def _as_promise(text: str) -> str:
+    """Turn a stored commitment ("Rep will follow up on the dossier") into something that
+    reads after "you'd" ("follow up on the dossier").
+
+    Commitments are stored third-person, so splicing them raw produced "Last time you noted
+    you'd Rep will follow up on the dossier" - ungrammatical in the phrasing prompt, and
+    spoken VERBATIM by the deterministic fallback phraser when the live model stalls."""
+    t = (text or "").strip()
+    low = t.lower()
+    for p in _PROMISE_PREFIXES:
+        if low.startswith(p):
+            t = t[len(p):].lstrip() or t
+            break
+    # mid-sentence now, so drop a stray leading capital (but keep acronyms: OCE, P&T, 340B)
+    first = t.split(" ", 1)[0]
+    if first and first[:2] != first[:2].upper():
+        t = t[0].lower() + t[1:]
+    return t
+
+
 @register("graph", ContextSurfacer)
 class GraphContextSurfacer(ContextSurfacer):
     def __init__(self, warmer) -> None:  # warmer: GraphWarmer (duck-typed)
@@ -63,8 +86,28 @@ class GraphContextSurfacer(ContextSurfacer):
             prods = store.products_for_hcp(session.hcp_id)
         except Exception:
             return []
-        return [{"name": p.name, "followups": list(getattr(p, "followups", []) or [])}
-                for p in prods]
+        role = store.rep_role() if hasattr(store, "rep_role") else ""
+        out: list[dict] = []
+        for p in prods:
+            graph = p.graph_for_role(role) if hasattr(p, "graph_for_role") else {}
+            out.append({
+                "name": p.name,
+                "followups": list(getattr(p, "followups", []) or []),
+                # the stage-gated tree for THIS rep's role (empty -> walk the flat checklist)
+                "query_graph": dict(graph or {}),
+                "role": role,
+                # where THIS HCP is in that tree, from the previous visit ('' = first contact)
+                "stage": store.get_product_stage(session.hcp_id, p.name),
+            })
+        return out
+
+    def set_product_stage(self, session: CallSession, product: str, stage: str) -> None:
+        """Persist the HCP x product stage reached (cross-visit continuity)."""
+        try:
+            store, _r, _ = self._warmer.get(session.rep_id)
+            store.set_product_stage(session.hcp_id, product, stage)
+        except Exception:
+            pass
 
     def continuity_followups(self, session: CallSession, limit: int = 3) -> list[str]:
         """Cross-visit CONTINUITY: open commitments and objections from PRIOR calls with this
@@ -77,9 +120,25 @@ class GraphContextSurfacer(ContextSurfacer):
             return []
         out: list[str] = []
         for c in (ctx.open_commitments or []):
-            out.append(f"Last time you noted you'd {c.text} — any update on that?")
+            out.append(f"Last time you noted you'd {_as_promise(c.text)} — any update on that?")
         for o in (ctx.open_objections or []):
             out.append(f"Last visit, {ctx.hcp.name} raised: {o.text} — has that moved at all?")
+        return out[:limit]
+
+    def continuity_facts(self, session: CallSession, limit: int = 2) -> list[str]:
+        """The same cross-visit continuity as `continuity_followups`, but as STATEMENTS to lead
+        into a question with, not questions in their own right. Used for tree-driven products,
+        where a continuity item asked as its own turn misaligns the walk."""
+        try:
+            store, _r, _ = self._warmer.get(session.rep_id)
+            ctx = store.get_hcp_context(session.hcp_id)
+        except Exception:
+            return []
+        out: list[str] = []
+        for c in (ctx.open_commitments or []):
+            out.append(f"Last visit you planned to {_as_promise(c.text)}")
+        for o in (ctx.open_objections or []):
+            out.append(f"Last visit {ctx.hcp.name} raised {o.text}")
         return out[:limit]
 
     def recap_facts(self, session: CallSession) -> dict:

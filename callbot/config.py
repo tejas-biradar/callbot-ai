@@ -6,7 +6,15 @@ Defaults to the `mock` provider so the system runs fully offline with no keys.
 
 from __future__ import annotations
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# Roles that are NOT on any latency path: agenda generation runs once before the call,
+# write-back runs after it. They can afford the strongest configuration available. The in-call
+# background lanes (incall/extract) are deliberately NOT here — they run DURING the call and
+# have to finish inside the gap between turns.
+SLOW_ROLES: frozenset[str] = frozenset({"large", "writeback"})
 
 
 class Settings(BaseSettings):
@@ -45,6 +53,30 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_api_key: str = ""
     anthropic_api_key: str = ""
+
+    # ---- pluggable OpenAI-protocol providers (client side: llm/openai_client.py) ----
+    # Any vendor that speaks the OpenAI chat-completions protocol plugs in with a key +
+    # base URL and NO code change; select it per role via *_PROVIDER (openai | azure |
+    # minimax | openai_compat). One client class serves them all (see client_options_for).
+    # MiniMax: M2.x models always think (returned inline as <think>...</think> unless
+    # reasoning_split is on; the client strips it either way); only M3 can disable thinking.
+    minimax_api_key: str = ""
+    minimax_base_url: str = "https://api.minimax.io/v1"
+    minimax_json_mode: bool = False  # send response_format=json_object (enable once verified)
+    minimax_extra_body: dict = Field(default_factory=dict)  # e.g. {"reasoning_split": true}
+    # Applied INSTEAD of the above for the off-path roles (agenda generation, end-of-call
+    # write-back). Those have no latency budget, so this is where thinking belongs.
+    minimax_extra_body_slow: dict = Field(default_factory=dict)
+    # Azure OpenAI: *_MODEL_ID is the DEPLOYMENT name; auth = key + resource endpoint.
+    azure_openai_api_key: str = ""
+    azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com
+    azure_openai_api_version: str = "2024-10-21"
+    # Any other OpenAI-compatible endpoint (vLLM, Groq, Together, OpenRouter, ...).
+    openai_compat_api_key: str = ""
+    openai_compat_base_url: str = ""
+    openai_compat_json_mode: bool = False
+    openai_compat_extra_body: dict = Field(default_factory=dict)
+    openai_compat_extra_body_slow: dict = Field(default_factory=dict)
 
     # ---- LLM call behaviour ----
     llm_timeout_ms: int = 30000
@@ -150,10 +182,40 @@ class Settings(BaseSettings):
     def api_key_for(self, provider: str) -> str:
         return {
             "openai": self.openai_api_key,
+            "azure": self.azure_openai_api_key,
+            "minimax": self.minimax_api_key,
+            "openai_compat": self.openai_compat_api_key,
             "google": self.google_api_key,
             "anthropic": self.anthropic_api_key,
             "mock": "",
         }.get(provider, "")
+
+    def client_options_for(self, provider: str, role: str = "") -> dict:
+        """Client-side options for the OpenAI-protocol providers (base URL / Azure auth /
+        JSON-mode support / vendor-specific request fields). Empty for everything else, so
+        the factory can pass it through unconditionally.
+
+        `role` selects the vendor request fields: the OFF-PATH roles (see SLOW_ROLES) take
+        `*_EXTRA_BODY_SLOW` when set, so reasoning can be enabled for the end-of-call
+        write-back while the hot path keeps it disabled for speed."""
+        p = provider.lower()
+        slow = role in SLOW_ROLES
+        if p == "minimax":
+            extra = (self.minimax_extra_body_slow if slow and self.minimax_extra_body_slow
+                     else self.minimax_extra_body)
+            return {"base_url": self.minimax_base_url, "json_mode": self.minimax_json_mode,
+                    "extra_body": dict(extra)}
+        if p == "azure":
+            return {"azure": {"endpoint": self.azure_openai_endpoint,
+                              "api_version": self.azure_openai_api_version}}
+        if p == "openai_compat":
+            extra = (self.openai_compat_extra_body_slow
+                     if slow and self.openai_compat_extra_body_slow
+                     else self.openai_compat_extra_body)
+            return {"base_url": self.openai_compat_base_url,
+                    "json_mode": self.openai_compat_json_mode,
+                    "extra_body": dict(extra)}
+        return {}
 
 
 def load_settings() -> Settings:

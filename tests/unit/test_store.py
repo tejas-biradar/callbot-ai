@@ -355,3 +355,54 @@ class TestSnapshot:
             assert "interactions" in data
         finally:
             os.unlink(snap_path)
+
+
+class TestNearDuplicateFacts:
+    """Dedup was exact-text only, so the rolling extractor re-phrasing one promise each pass
+    piled up variants — each resurfacing as its own continuity follow-up next visit."""
+
+    def _store(self):
+        from callbot.store import NetworkxGraphStore
+        return NetworkxGraphStore()
+
+    def _open(self, store, text, cid):
+        from callbot.models import Commitment
+        store.open_commitment(Commitment(id=cid, hcp_id="h1", text=text))
+
+    def _texts(self, store):
+        return sorted(c.text for c in store._commitments.values() if c.hcp_id == "h1")
+
+    def test_rephrasing_of_an_open_promise_is_rejected(self):
+        s = self._store()
+        self._open(s, "follow up on the post-BCG patient", "c1")
+        self._open(s, "follow up on that post-BCG patient case", "c2")
+        self._open(s, "Follow up on the post-BCG patient.", "c3")
+        assert len(self._texts(s)) == 1
+
+    def test_genuinely_different_promises_are_kept(self):
+        s = self._store()
+        self._open(s, "send the comparison dossier", "c1")
+        self._open(s, "book the OCE anatomical model demo", "c2")
+        assert len(self._texts(s)) == 2
+
+    def test_same_promise_for_a_different_hcp_is_kept(self):
+        from callbot.models import Commitment
+        s = self._store()
+        s.open_commitment(Commitment(id="c1", hcp_id="h1", text="send the dossier"))
+        s.open_commitment(Commitment(id="c2", hcp_id="h2", text="send the dossier"))
+        assert len(s._commitments) == 2
+
+    def test_a_closed_promise_does_not_block_reopening(self):
+        from callbot.models import Commitment
+        s = self._store()
+        s.open_commitment(Commitment(id="c1", hcp_id="h1", text="send the dossier"))
+        s.close_commitment("c1")                    # the promise was kept
+        s.open_commitment(Commitment(id="c2", hcp_id="h1", text="send the dossier again"))
+        assert "c2" in s._commitments
+
+    def test_objections_are_deduplicated_the_same_way(self):
+        from callbot.models import Objection
+        s = self._store()
+        s.add_objection(Objection(id="o1", hcp_id="h1", text="worried about the procedure"))
+        s.add_objection(Objection(id="o2", hcp_id="h1", text="worried about the whole procedure"))
+        assert len(s._objections) == 1
