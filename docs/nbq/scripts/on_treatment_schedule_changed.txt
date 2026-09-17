@@ -1,0 +1,14 @@
+# How reps talk: a patient already on treatment, with the management changed - all in one
+# line at first contact. Jump to monitoring, record "modified", capture what changed.
+@expect stage=monitoring
+@expect never-asks=g_hcp_prescribing
+@expect g_treatment_ongoing=modified
+@expect c_management_modification=answered
+@expect no-adverse-event
+yes
+Fulton.
+She started someone on INLEXZO last month and they've had to shift the instillation schedule around his travel.
+Modified, yes - the schedule moved.
+They pushed the next instillation out by two weeks.
+Nothing else.
+@end

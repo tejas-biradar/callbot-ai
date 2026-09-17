@@ -1,0 +1,16 @@
+# How reps talk (from domain team feedback): the opener names the ACCOUNT, not the doctor.
+# The bot must check who before walking the tree ("was that Dr. Fulton?"), then carry on.
+@expect asks=g_hcp_prescribing
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect stage=exec_workflow
+@expect no-adverse-event
+Yeah, ready.
+Just left the Uro Group.
+Yes, Dr. Fulton.
+He's got a patient he wants to start on it.
+Yes, he's decided.
+Nothing on the patient side.
+That's it for now.
+@end

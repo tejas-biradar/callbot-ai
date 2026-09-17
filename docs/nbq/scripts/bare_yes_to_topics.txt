@@ -1,0 +1,21 @@
+# How reps talk: the discovery branch answered with bare affirmations and half-sentences.
+# Each must count as the answer and move the walk on - never "is his awareness fully settled?".
+@expect g_patient_identified=no
+@expect t_awareness=answered
+@expect t_eligible_profile=answered
+@expect t_current_preference=answered
+@expect t_consider_trigger=answered
+@expect t_future_patient=answered
+@expect t_future_barriers=answered
+@expect stage=no_patient
+yes
+Fulton
+Nobody for it right now.
+Yeah, he knows it.
+He does, yes.
+Mostly cystectomy referral.
+A BCG-unresponsive patient who refuses surgery.
+Maybe one in a couple of months.
+Nothing really.
+Done.
+@end

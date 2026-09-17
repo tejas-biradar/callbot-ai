@@ -1,0 +1,22 @@
+# How reps talk: the barrier and what's being done about it, in one sentence. The next
+# action sits behind "is it resolved?" - which the rep did not answer - so today the bot
+# will ask for it again. Documented limit: an answer behind an unanswered question is not
+# banked, because banking it would presuppose that question's answer.
+@xfail next action behind the unanswered "resolved?" gate is not banked
+@expect g_hcp_prescribing=yes
+@expect g_patient_barrier=no
+@expect g_workflow_barrier=yes
+@expect c_workflow_barrier=answered
+@expect g_workflow_resolved=no
+@expect never-asks=c_workflow_next_action
+@expect c_workflow_next_action=answered
+@expect stage=exec_workflow_barrier_open
+yes
+Dr. Fulton.
+There's a patient and he's going ahead.
+Patient's fine.
+Their nurse isn't trained on the insertion yet, so they've booked an OCE session for next week.
+Not until the training's done.
+The OCE session next week, like I said.
+That's it.
+@end

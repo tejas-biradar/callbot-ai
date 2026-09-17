@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 472 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 479 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -60,6 +60,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --suite free
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.writeback_eval --repeats 3
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.ahead_eval --repeats 3   # answers given ahead: misses vs INVENTIONS, held-out batches
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.correction_eval --repeats 3   # corrections vs look-alike answers, scored on what lands in the RECORD
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.opener_eval --repeats 4       # ready-check declines, terse / account-only openers, asides
 ```
 A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
 11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
@@ -209,6 +210,15 @@ is equal to mini and ~116 ms faster.
   the gate's evidence and the whole topic chain is offered ahead (`ahead_with_topics`); the
   immediate next OPEN question may take part of an open reply that says more than one thing.
   The domain team's three calls are regression scripts: `docs/nbq/scripts/domain_*.txt`.
+  **Why my own rounds missed all eight** (the user asked): the test language was mine —
+  scripts written from the tree outward, HCP named in every opener, stages set with `@stage`
+  instead of the rep saying where things stand, known limits documented in prose. So: the
+  scripts now include a set written the way reps talk (39 scripts), a documented limit is an
+  `@xfail` scenario in the suite (visible every round; `asks=NODE` asserts a question was
+  asked rather than inferred), and the stress sim has a "how reps talk" layer (account-only
+  openers + answering the HCP check, a `postpone` journey, `on_treatment_*` journeys that
+  state the situation at first contact via `@signal` steps, bare affirmations to topics,
+  varied joiners). Build scenarios from the domain team's own words first.
   **Safety detection reads the REP's words only** (write-back `detect_adverse_event` and the
   extractor rule) — the bot's own "(like side effects, cost...)" raised false safety reports.
   `read` in the turn response is what the classifier read (diagnosis only).
@@ -301,7 +311,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (472 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (479 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

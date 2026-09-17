@@ -1,0 +1,17 @@
+# How reps talk: the rep names a different doctor by mistake. This call is for Dr. Fulton, so
+# the bot must check, and once the rep corrects themselves, carry on with the debrief.
+@expect g_patient_identified=no
+@expect t_awareness=answered
+@expect stage=no_patient
+@expect no-adverse-event
+Ready.
+Saw Dr. Chen at the Uro Group.
+Sorry, yes, Fulton - Chen was the visit before.
+No one for it right now.
+He knows the product well.
+Goes by the NCCN criteria.
+Cystectomy referral, mostly.
+A BCG-unresponsive patient who won't have surgery.
+Nothing coming up that I know of.
+Nothing else.
+@end

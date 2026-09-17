@@ -1,0 +1,15 @@
+# How reps talk: patients ALREADY on treatment, said at first contact. The tree's
+# `patients_on_treatment` signal must take the call straight to monitoring - never
+# "has he decided to prescribe?".
+@expect stage=monitoring
+@expect never-asks=g_hcp_prescribing
+@expect never-asks=c_np_primary_barrier
+@expect g_treatment_ongoing=ongoing
+@expect g_anything_notable=no
+@expect no-adverse-event
+Yes.
+Dr. Fulton at the Uro Group.
+He's got two patients on it already, both doing fine.
+Continuing as planned, nothing to flag.
+That's it.
+@end

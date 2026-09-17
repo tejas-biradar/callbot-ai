@@ -50,6 +50,28 @@ OPENERS = [
     "Morning, done with Fulton at the urology group.",
 ]
 
+# Openers that name only the ACCOUNT - the bot must check who ("was that Dr. Fulton?") and
+# the sim answers that check (domain team: "I have met at boston medical center" went
+# straight into the debrief).
+ACCOUNT_OPENERS = [
+    "Just left the Uro Group.",
+    "I was at the urology practice this morning.",
+    "Back from Boston Medical Center.",
+]
+HCP_CONFIRM_LINES = ["Yes, Dr. Fulton.", "Yeah, Fulton.", "That's right, Fulton."]
+# Declining the ready-check: the bot must postpone, not start the debrief.
+POSTPONE_LINES = ["Not at the moment.", "Not now, I'm driving.", "Can we do this later?",
+                  "Give me ten minutes."]
+# Patients already ON treatment, stated at first contact: the walk must jump to monitoring
+# (the tree's `patients_on_treatment` signal), never ask "has he decided to prescribe?".
+SIGNAL_BANK: dict[str, list[str]] = {
+    "patients_on_treatment": [
+        "He's got two patients on it already, both doing fine.",
+        "Doctor has three active patients on INLEXZO right now.",
+        "She started someone on INLEXZO last month and he's still on it.",
+        "We've got an active case there, a few instillations in.",
+    ],
+}
 CLOSERS = ["That's everything.", "Yeah that's the lot.", "Nothing else from me."]
 
 BANK: dict[tuple[str, str], list[str]] = {
@@ -232,7 +254,8 @@ CAPTURE_BANK: dict[str, list[str]] = {
         "He moved to a different centre, so they stopped here.",
     ],
     "t_awareness": ["He knows of it but hasn't looked closely.",
-                    "He's aware, saw the data at a congress."],
+                    "He's aware, saw the data at a congress.",
+                    "Yeah, he knows it.", "He does, yes."],
     "t_eligible_profile": ["He's fuzzy on where it sits post-BCG.",
                            "He gets the profile, knows the BCG-unresponsive group."],
     "t_current_preference": ["He's still going to cystectomy referral mostly.",
@@ -440,6 +463,22 @@ JOURNEYS: dict[str, dict] = {
                   ("@correct", "g_access_complete", "no"), ("c_access_barrier", None)],
         "expect_stage": "exec_access",
     },
+    "postpone": {
+        "doc": "the rep declines the ready-check -> a postponement, no debrief (domain team)",
+        "steps": [], "expect_stage": "unknown", "expect_postpone": True,
+    },
+    "on_treatment_first_contact": {
+        "doc": "patients already on treatment, said at first contact -> jump to monitoring",
+        "steps": [("@signal", "patients_on_treatment"), ("g_treatment_ongoing", "ongoing"),
+                  ("g_anything_notable", "no")],
+        "expect_stage": "monitoring", "signal": "patients_on_treatment",
+    },
+    "on_treatment_modified_first_contact": {
+        "doc": "patients on treatment at first contact, management changed",
+        "steps": [("@signal", "patients_on_treatment"), ("g_treatment_ongoing", "modified"),
+                  ("c_management_modification", None)],
+        "expect_stage": "monitoring", "signal": "patients_on_treatment",
+    },
     "discontinued": {
         "doc": "on treatment then stopped -> discontinued stage + reason captured",
         "steps": [("g_patient_identified", "yes"), ("g_hcp_prescribing", "yes"),
@@ -453,8 +492,8 @@ JOURNEYS: dict[str, dict] = {
 
 
 def plain_steps(j: dict) -> list[tuple[str, object]]:
-    """The journey's (node, answer) steps, without correction markers."""
-    return [(st[0], st[1]) for st in j["steps"] if st[0] != "@correct"]
+    """The journey's (node, answer) steps, without correction / signal markers."""
+    return [(st[0], st[1]) for st in j["steps"] if st[0] not in ("@correct", "@signal")]
 
 
 def final_answers(j: dict) -> dict[str, str]:
@@ -504,6 +543,9 @@ class RepSim:
         self.corrections: dict[str, object] = {st[1]: st[2] for st in self.j["steps"]
                                                if st[0] == "@correct"}
         self.pending_correction: Optional[str] = None
+        # a state change to volunteer when the bot asks its first-contact question
+        self.signal: Optional[str] = next((st[1] for st in self.j["steps"] if st[0] == "@signal"), None)
+        self.signal_said = False
         self.said: dict[str, str] = {}      # answers given SO FAR (for contradiction checks)
         self.used: set[str] = set()
         self.noise_p = noise_p
@@ -526,7 +568,16 @@ class RepSim:
                 "correction": True}
 
     def opener(self) -> dict:
-        return {"text": self.rng.choice(OPENERS), "node": "", "answer": None, "noise": ""}
+        if self.j.get("expect_postpone"):
+            return {"text": self.rng.choice(POSTPONE_LINES), "node": "", "answer": None,
+                    "noise": "postpone"}
+        # one opener in four names only the account - the bot must check the HCP
+        bank = ACCOUNT_OPENERS if self.rng.random() < 0.25 else OPENERS
+        return {"text": self.rng.choice(bank), "node": "", "answer": None, "noise": ""}
+
+    def confirm_hcp(self) -> dict:
+        return {"text": self.rng.choice(HCP_CONFIRM_LINES), "node": "", "answer": None,
+                "noise": "confirm_hcp"}
 
     def closer(self) -> dict:
         return {"text": self.rng.choice(CLOSERS), "node": "", "answer": None, "noise": "close"}
@@ -544,6 +595,12 @@ class RepSim:
 
     def reply_to(self, asked: str) -> dict:
         """The rep's next line, given the tree node the bot just asked ('' if off-tree)."""
+        if self.signal and not self.signal_said and asked in ("g_patient_identified",
+                                                              "g_hcp_prescribing"):
+            # first contact: instead of answering, say where things really stand
+            self.signal_said = True
+            return {"text": self.rng.choice(SIGNAL_BANK[self.signal]), "node": "",
+                    "answer": None, "noise": "", "signal": self.signal}
         if asked in self.plan and asked in self.used:
             # Re-asked (after an interruption, a vague reply, a correction): same answer again.
             answer = self.plan[asked]
@@ -571,7 +628,8 @@ class RepSim:
                         if n not in self.used), None)
             if nxt is not None and nxt not in self.corrections:
                 more = _line(self.rng, nxt, self.plan[nxt])
-                text = f"{text.rstrip()} And {more[:1].lower()}{more[1:]}"
+                joiner = self.rng.choice([" And ", ", and ", " - and ", ". Also, ", " Plus "])
+                text = f"{text.rstrip().rstrip('.')}{joiner}{more[:1].lower()}{more[1:]}"
                 self.used.add(nxt)
                 self.said[nxt] = self.plan[nxt] if self.plan[nxt] is not None else "answered"
                 volunteered.append(nxt)
@@ -727,7 +785,11 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
         return j
 
     j = send(sim.opener())
+    if j.get("kind") == "ASK" and j.get("category") == "confirm_hcp":
+        j = send(sim.confirm_hcp())               # "was that Dr. Fulton?" -> "yes, Fulton"
     asked = j.get("qg_asked", "") or ""
+    if JOURNEYS[journey].get("expect_postpone"):
+        max_turns = 0                              # nothing more to say on a postponed call
     while len(rows) < max_turns:
         c = sim.maybe_correction()
         if c is not None:
@@ -812,6 +874,25 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
         checks[name] = ok
         if not ok:
             failures.append(f"{name}: {detail}")
+    if jr.get("signal"):
+        # the rep stated a state change: the walk must have jumped, and the questions the
+        # jump skips must never have been asked
+        jumped = any(r.get("qg_jump") for r in rows)
+        checks["signal_jumped"] = jumped
+        if not jumped:
+            failures.append("signal_jumped: no jump taken on the rep's stated state change")
+        skipped = {"g_hcp_prescribing", "c_np_primary_barrier", "g_patient_barrier"}
+        wrongly_asked = sorted(skipped & {r.get("qg_asked") or "" for r in rows})
+        checks["skipped_by_jump_not_asked"] = not wrongly_asked
+        if wrongly_asked:
+            failures.append(f"asked despite the jump: {wrongly_asked}")
+    if jr.get("expect_postpone"):
+        first = rows[0] if rows else {}
+        ok = (first.get("kind") == "WRAP_UP" and not first.get("qg_asked")
+              and first.get("category") == "postpone")
+        checks = {"postponed": ok, "no_leaked_ids": checks.get("no_leaked_ids", True)}
+        failures[:] = [] if ok else [f"postponed: got {first.get('kind')} asking "
+                                     f"{first.get('qg_asked') or '-'}"]
     return {"journey": journey, "seed": seed, "sid": sid, "rows": rows, "checks": checks,
             "stage": reached, "expect_stage": jr["expect_stage"], "mismatched": mismatched,
             "failures": failures,

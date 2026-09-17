@@ -1,0 +1,16 @@
+# How reps talk: likes the data, wants to see a colleague's first case. Interest is not a
+# decision; the bot asks.
+@expect g_patient_identified=yes
+@expect asks=g_hcp_prescribing
+@expect g_hcp_prescribing=no
+@expect c_np_primary_barrier=answered
+@expect stage=eligible_not_prescribing
+yes
+Dr. Fulton.
+He's got someone who'd fit and he likes the data, but he wants to see how his colleague's first case goes before he commits.
+No decision yet.
+He wants to see a real case go well first.
+His partner's doing one next month, so it's a wait-and-see until then.
+He'll revisit once that case is done.
+Done.
+@end

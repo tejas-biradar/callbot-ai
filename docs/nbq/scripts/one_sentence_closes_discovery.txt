@@ -1,0 +1,17 @@
+# How reps talk: one sentence covers three discovery topics at once. The bot must not ask
+# again what the sentence already said (no patients, nothing coming, knows the product).
+@expect g_patient_identified=no
+@expect t_awareness=answered
+@expect t_future_patient=answered
+@expect never-asks=t_future_patient
+@expect stage=no_patient
+@expect no-adverse-event
+yes
+Dr. Fulton.
+No patients for it at the moment, nothing on the horizon either, and he knows the product well.
+Goes by the NCCN criteria.
+Cystectomy referral.
+A patient who refuses surgery.
+Nothing holding him back that I know of.
+That's all.
+@end

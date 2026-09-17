@@ -1,0 +1,17 @@
+# How reps talk: "interested but waiting" is NOT a decision either way. The bot must ASK
+# whether he has decided rather than record "holding off" on its own.
+@expect g_patient_identified=yes
+@expect asks=g_hcp_prescribing
+@expect g_hcp_prescribing=no
+@expect c_np_primary_barrier=answered
+@expect stage=eligible_not_prescribing
+@expect no-adverse-event
+yes
+Fulton, Uro Group.
+There's a patient he's keen on, but he wants to see what P&T says before doing anything.
+He hasn't decided, no - not until P&T comes back.
+The P&T review, that's the whole hold-up.
+The committee meets end of month; nothing to do until then.
+Nothing agreed beyond waiting for that.
+That's it.
+@end

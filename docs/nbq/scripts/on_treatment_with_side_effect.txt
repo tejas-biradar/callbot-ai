@@ -1,0 +1,16 @@
+# How reps talk: an active case with a side effect, said at first contact. The adverse event
+# is flagged AND the call goes to monitoring (not the prescribing funnel).
+@expect stage=monitoring
+@expect adverse-event
+@expect never-asks=g_hcp_prescribing
+@expect g_treatment_ongoing=ongoing
+@expect g_anything_notable=yes
+@expect c_notable_issue=answered
+Ready when you are.
+Dr. Fulton, Uro Group.
+We've got an active case there; he had some bladder irritation after the second instillation but he's carried on.
+Ongoing, yes.
+Just that irritation I mentioned.
+The bladder irritation - it settled after a few days.
+That's everything.
+@end

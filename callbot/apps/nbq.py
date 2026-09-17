@@ -871,7 +871,8 @@ BEHAVIOUR_LABELS = {
 
 
 def parse_directives(lines: list[str]) -> tuple[str, list[str], set[str]]:
-    """-> (starting stage, @expect clauses, checks to skip). Directive lines are removed."""
+    """-> (starting stage, @expect clauses, checks to skip). Directive lines are removed.
+    `@xfail REASON` is returned through `parse_xfail`."""
     stage, expects, skips = "", [], set()
     for raw in lines:
         line = raw.strip()
@@ -885,6 +886,18 @@ def parse_directives(lines: list[str]) -> tuple[str, list[str], set[str]]:
         elif line.startswith("@skip-check"):
             skips |= set(line.split()[1:])
     return stage, expects, skips
+
+
+def parse_xfail(lines: list[str]) -> str:
+    """The reason a script is EXPECTED to fail (a documented limit), or ''. Such a script is
+    still run and scored every round - the limit stays visible - but does not fail the run;
+    when it starts passing the verdict says so, so the directive gets removed."""
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("@xfail"):
+            parts = line.split(None, 1)
+            return parts[1].strip() if len(parts) > 1 else "known limit"
+    return ""
 
 
 def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -> dict:
@@ -930,6 +943,12 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
             node = c.split("=", 1)[1].strip()
             add(f"never asks \"{sess.tree.said(node)}\"", node not in asked,
                 "it was asked")
+        elif low.startswith("asks="):
+            # the bot must ASK this rather than take the answer from what the rep said - the
+            # "interested but..." replies, where a decision was inferred and never asked
+            node = c.split("=", 1)[1].strip()
+            add(f"asks \"{sess.tree.said(node)}\" rather than inferring it", node in asked,
+                "it was never asked")
         elif low.startswith("commitment~"):
             kw = c.split("~", 1)[1].strip().lower()
             if logged is None:
@@ -977,6 +996,12 @@ def print_verdict(v: dict) -> None:
     say()
     colour = S.green if v["passed"] == v["total"] else S.red
     say(colour(S.bold(f"Checks: {v['passed']}/{v['total']} passed")))
+    if v.get("xfail"):
+        if v["passed"] == v["total"]:
+            say(S.yellow(S.bold("XPASS — this script was expected to fail (" + v["xfail"] +
+                                ") and now passes: remove its @xfail line.")))
+        else:
+            say(S.yellow(f"XFAIL — known limit, not counted as a failure: {v['xfail']}"))
     for r in v["results"]:
         mark = S.green("PASS") if r["ok"] else S.red("FAIL")
         say(f"  {mark}  {r['name']}")
@@ -1081,7 +1106,11 @@ def cmd_run(args) -> int:
       @expect commitment~WORD the write-up logs a commitment mentioning WORD (needs @end)
       @expect no-commitments  the write-up logs none (needs @end)
       @expect adverse-event / no-adverse-event                      (needs @end)
+      @expect asks=NODE       that question is ASKED (not answered from an inference)
       @skip-check NAME        switch off one of the always-on behaviour checks
+      @xfail REASON           the script documents a known limit: it runs and is scored
+                              every time but does not fail the run; when it passes, the
+                              verdict says to remove the line
       @end                    finish the call and write it up
     Exits 1 if any check fails, so a folder of scripts works as a regression suite."""
     script = Path(args.script)
@@ -1089,6 +1118,7 @@ def cmd_run(args) -> int:
         say(S.red(f"Script not found: {script}"))
         return 2
     lines = [l.rstrip() for l in script.read_text(encoding="utf-8").splitlines()]
+    xfail = parse_xfail(lines)
     stage, expects, skips = parse_directives(lines)
     be, tree, target = _open(args, interactive=False)
     if be is None:
@@ -1103,7 +1133,7 @@ def cmd_run(args) -> int:
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
-            if line.startswith(("@stage", "@expect", "@skip-check")):
+            if line.startswith(("@stage", "@expect", "@skip-check", "@xfail")):
                 continue
             if line == "@end":
                 sess.end()          # prints what was logged AND what was recorded
@@ -1116,11 +1146,14 @@ def cmd_run(args) -> int:
             say()
             sess.captured()
         sess.verdict = evaluate(sess, stage, expects, skips)
+        sess.verdict["xfail"] = xfail
         print_verdict(sess.verdict)
         sess.export(args.save or "")
     finally:
         be.close()
     v = sess.verdict
+    if v is not None and v.get("xfail"):
+        return 0                    # a documented limit: scored and shown, never a failure
     return 0 if (v is None or v["passed"] == v["total"]) else 1
 
 

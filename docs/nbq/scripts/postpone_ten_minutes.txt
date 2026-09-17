@@ -1,0 +1,6 @@
+# How reps talk: "give me ten minutes" is a decline of the ready-check too.
+@expect never-asks=g_patient_identified
+@expect no-commitments
+@expect no-adverse-event
+Give me ten minutes.
+@end

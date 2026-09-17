@@ -1,0 +1,6 @@
+# How reps talk: declining the ready-check as a question. No debrief, nothing logged.
+@expect never-asks=g_patient_identified
+@expect no-commitments
+@expect no-adverse-event
+Can we do this later?
+@end

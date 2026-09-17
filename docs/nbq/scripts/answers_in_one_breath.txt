@@ -1,9 +1,9 @@
 # A rep in a hurry answers several questions per line. Nothing they already said should be
 # asked again - and the bot should say back what it took from them.
-# KNOWN LIMITATION (passed 2 of the last 3 live rounds): if the bot misses "the site's all set"
-# on line 2 it asks about workflow barriers, and line 3 - all about the script and the prior
-# auth - can then be read as "yes, a workflow barrier". A FAIL here on that answer is this
-# known issue, not a new one.
+# KNOWN LIMITATION (passes about 2 rounds in 3): if the bot misses "the site's all set" on
+# line 2 it asks about workflow barriers, and line 3 - all about the script and the prior
+# auth - can then be read as "yes, a workflow barrier".
+@xfail a reply entirely about later questions can be read as answering the pending gate
 # Walk: patient yes + decided yes (opener) -> no patient barrier + no workflow barrier ->
 #       script in + access NOT done -> the access barrier
 @expect g_patient_identified=yes

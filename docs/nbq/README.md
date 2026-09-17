@@ -122,6 +122,7 @@ and exits with an error when any fails, so a folder of scripts works as a regres
 | `@expect g_access_complete=no` | that question is recorded with that answer (`answered` for an open question) |
 | `@expect stage=exec_access` | the call reaches that stage |
 | `@expect never-asks=c_np_primary_barrier` | that question is never asked |
+| `@expect asks=g_hcp_prescribing` | that question IS asked (the bot must not take the answer from a hint like "he's interested") |
 | `@expect commitment~dossier` | the write-up logs a commitment mentioning the word (needs `@end`) |
 | `@expect no-commitments` | the write-up logs none (needs `@end`) |
 | `@expect adverse-event` / `no-adverse-event` | the safety flag is / is not raised (needs `@end`) |
@@ -139,12 +140,19 @@ Every scripted call also gets these checks, without any `@expect`:
 To switch one off for a script, e.g. one where the rep corrects themselves:
 `@skip-check no_contradicted_branch`.
 
-Twenty-five examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
+A script that documents a **known limit** carries `@xfail <reason>`: it still runs and is
+scored every time, so the limit stays visible, but it does not count as a failure — and
+when it starts passing the verdict tells you to remove the line.
+
+Thirty-nine examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
 patient anxious, not prescribing, no patient, second visit, monitoring with a side effect,
 discontinued), and the ways real reps talk (interruptions, back-to-back interruptions, a
 messy rushed rep, one-word answers, a correction, asking the bot a question mid-call, and
-several answers in one breath), plus four `domain_*` scripts rebuilt from the domain
-team's own first live calls. Copy one and change the lines. It is the fastest way to
+several answers in one breath), four `domain_*` scripts rebuilt from the domain team's own
+first live calls, and a set written the way reps actually talk (an opener that names only
+the account or the wrong doctor, declining the ready-check, patients already on treatment
+said at first contact, bare "yes" to a topic, one sentence closing several topics,
+"interested but..." replies, the whole visit in one breath). Copy one and change the lines. It is the fastest way to
 re-check a branch after the tree changes.
 
 ---
