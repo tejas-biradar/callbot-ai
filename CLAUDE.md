@@ -162,9 +162,11 @@ is equal to mini and ~116 ms faster.
   apply `revised_answer` when the correction states it — and SAY the revision back like a
   volunteered answer, so a misread one is heard. The rule is measured on what ends up in the
   record (`apps/correction_eval`, 19 cases: real corrections, look-alike answers, controls):
-  0/95 wrong. The alternative "never a correction when a pending answer is present" (briefly
-  committed) left 6/95 retracted answers in the record — real corrections carry a stray pending
-  answer ~20% of the time. A "revision" to the answer ALREADY recorded is a normal turn
+  1/95 wrong once the revision hint also NAMES THE CURRENT question's subject ("no, still
+  waiting" to "has it happened?" then reads as an answer, not a revision of "it's booked");
+  2-4/95 before that. The alternative "never a correction when a pending answer is present"
+  (briefly committed) leaves 6-13/95 retracted answers in the record — real corrections carry
+  a stray pending answer ~20% of the time. A "revision" to the answer ALREADY recorded is a normal turn
   (`_drop_no_op_revision`); a `gate_answer` is cleared when no yes/no question is pending (it
   blocked a real correction); a correction with nothing to undo re-carries the pending question.
   **Answers given AHEAD** ("there's a patient AND he's going ahead"): the classifier sees the

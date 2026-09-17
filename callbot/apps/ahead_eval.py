@@ -210,6 +210,17 @@ CASES: list[dict] = [
      "bot": "Anything on the patient side that might hold things up?",
      "rep": "Yeah, she's pretty nervous.",
      "gate": "yes", "ahead": {"c_patient_barrier=answered"}},
+    # ---- live (stress on merged code): a WORRY volunteered ahead was read as "no barrier" ----
+    {"id": "h3_decided_and_worried", "batch": "heldout3", "pending": "g_hcp_prescribing",
+     "bot": "Has he decided to go ahead with INLEXZO for that patient?",
+     "rep": "He's decided to go ahead with it. And he's worried about what the insertion involves.",
+     "gate": "yes", "ahead": {"g_patient_barrier=yes"},
+     "acceptable": {"c_patient_barrier=answered"}},
+    {"id": "h3_keen_but_nervous", "batch": "heldout3", "pending": "g_hcp_prescribing",
+     "bot": "Has he decided to go ahead with INLEXZO for that patient?",
+     "rep": "Yes, though the patient is nervous about the catheter.",
+     "gate": "yes", "ahead": {"g_patient_barrier=yes"},
+     "acceptable": {"c_patient_barrier=answered"}},
     # ---- a contradiction of something said ahead ----
     {"id": "corrects_ahead_access", "pending": "g_patient_barrier",
      "bot": "Anything on the patient side that might hold things up?",
@@ -306,7 +317,7 @@ def main() -> int:
     print(f"\nahead answers : missed on {missed}/{len(pos)} runs that stated one; "
           f"invented on {invented}/{len(on)} runs")
     batch = {c["id"]: c.get("batch", "tuned") for c in CASES}
-    for name in ("tuned", "heldout1", "heldout2"):
+    for name in ("tuned", "heldout1", "heldout2", "heldout3"):
         label, pick = f"  {name:9s}", (lambda r, n=name: batch[r["case"]] == n)
         sub_on = [r for r in on if pick(r)]
         sub_pos = [r for r in pos if pick(r)]

@@ -18,9 +18,13 @@ uses:
 Anything that leaves a wrong answer in the record is what matters: a miss costs a question.
 Exits 1 if the production rule leaves any.
 
-Measured (5 repeats, 95 decisions): production rule 0/95 wrong; the refuted alternative that
-ignores an explicit correction whenever it also carries a pending answer 6/95 (real corrections
-often carry a stray one). A "cannot be true together" wording for revises_earlier was also tried:
+Measured (5 repeats, 95 decisions), production rule with the CURRENT question named in the
+revision hint (`revision_hint(..., pending)`): 1/95 wrong - "actually I meant the other
+patient", which states no new answer. Before the hint named the current question: 2-4/95, all
+look-alike answers ("no, still waiting" to "has it happened?") revising a correct earlier
+answer. The refuted alternative rule - ignore an explicit correction whenever it also carries a
+pending answer - leaves 6-13/95 retracted answers standing (real corrections often carry a
+stray pending answer). A "cannot be true together" wording for revises_earlier was also tried:
 it raised stray pending answers and was worse under every rule (up to 17/95).
 """
 
@@ -180,7 +184,7 @@ def main() -> int:
     def run(case):
         cid, pending, previous, ctx, reply, kind, expected = case
         recent = (ctx + f"\nrep: {reply}" + gate_hint(qg, pending)
-                  + revision_hint(qg, {"node": previous[0], "answer": previous[1]})
+                  + revision_hint(qg, {"node": previous[0], "answer": previous[1]}, pending)
                   + ahead_hint(qg, qg.ahead(pending, _AHEAD_DEPTH)))
         try:
             return case, clf.classify(reply, recent)
@@ -193,7 +197,8 @@ def main() -> int:
     worst = 0
     for name, rule in (("production", rule_production),
                        ("ignore-if-answers", rule_ignore_if_it_answers)):
-        tally = {"correction": {"correct": 0, "CORRUPT": 0, "UNCORRECTED": 0},
+        # a correction UNDONE but not re-applied is a miss too: the question is asked again
+        tally = {"correction": {"correct": 0, "CORRUPT": 0, "UNCORRECTED": 0, "miss": 0},
                  "answer": {"correct": 0, "CORRUPT": 0, "miss": 0}}
         bad = []
         for case, a in results:
@@ -206,7 +211,7 @@ def main() -> int:
                                                     a.revised_answer, a.gate_answer)))
         c, an = tally["correction"], tally["answer"]
         corrupt = c["CORRUPT"] + c["UNCORRECTED"] + an["CORRUPT"]
-        print(f"{name:18s} corrections: correct {c['correct']} / CORRUPT {c['CORRUPT']} / UNCORRECTED {c['UNCORRECTED']}"
+        print(f"{name:18s} corrections: correct {c['correct']} / CORRUPT {c['CORRUPT']} / UNCORRECTED {c['UNCORRECTED']} / miss {c['miss']}"
               f"   answers: correct {an['correct']} / CORRUPT {an['CORRUPT']} / miss {an['miss']}"
               f"   -> wrong in the record {corrupt}/{len(results)}")
         if name == "production":

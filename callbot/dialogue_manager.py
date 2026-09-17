@@ -80,18 +80,27 @@ def _answers_open_question(analysis) -> bool:
     return (getattr(analysis, "intent", "") or "provide_info") == "provide_info"
 
 
-def revision_hint(qg, previous: dict | None) -> str:
+def revision_hint(qg, previous: dict | None, pending: str = "") -> str:
     """Name the most recently ANSWERED gate and its answer set, so that when the rep corrects it
-    the classifier can return the new answer (`revised_answer`) on the same call."""
+    the classifier can return the new answer (`revised_answer`) on the same call.
+
+    Also names the CURRENT question's subject: a reply about that subject answers it and is not
+    a revision of the earlier one. Measured (`apps/correction_eval`): "no, still waiting" to
+    "has the insertion happened?" was read as revising "it's booked" - both are true at once."""
     if qg is None or not previous or not qg.is_gate(previous.get("node", "")):
         return ""
     node = previous["node"]
     answers = [a for a, _to, _st in qg.outcomes(node)]
     meanings = qg.answer_meanings(node)
     opts = " | ".join(f"{a} ({meanings[a]})" if a in meanings else a for a in answers)
+    current = (f" The reply is an ANSWER to the current question (about {qg.topic(pending)}) "
+               f"unless it is plainly about {qg.topic(node)} and takes that earlier answer "
+               "back; a reply about the current question's subject never revises the earlier "
+               "one, even if it starts with 'no' or 'actually'."
+               if pending and qg.topic(pending) else "")
     return ("\n\n[The rep's most recent recorded answer was to the question about "
             f"{qg.topic(node)}: \"{previous.get('answer')}\". If this reply REVISES that "
-            f"answer, set revises_earlier=true and revised_answer to one of: {opts}.]")
+            f"answer, set revises_earlier=true and revised_answer to one of: {opts}.{current}]")
 
 
 def gate_hint(qg, node: str) -> str:
@@ -792,7 +801,7 @@ class DialogueManager:
         if qg is not None and session.qg_asked and qg.is_gate(session.qg_asked):
             recent += gate_hint(qg, session.qg_asked)
         if qg is not None and session.qg_history:
-            recent += revision_hint(qg, session.qg_history[-1])
+            recent += revision_hint(qg, session.qg_history[-1], session.qg_asked)
         ahead_qg, offered = self._ahead_offer(session, qg)
         recent += ahead_hint(ahead_qg, offered, session.qg_known)
         analysis = self._classifier.classify(utt, recent)
