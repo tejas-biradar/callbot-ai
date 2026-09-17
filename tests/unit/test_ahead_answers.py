@@ -424,3 +424,45 @@ def test_when_the_quoted_words_come_first_the_rest_must_start_with_the_conjuncti
                         _a("yes", utt, ["g_patient_barrier=no | He's got one patient",
                                         "g_hcp_prescribing=yes | wants to start on it"]), utt)
     assert kept == {}
+
+
+def test_a_comma_after_the_conjunction_is_still_the_conjunction():
+    from callbot.dialogue_manager import _new_clause
+    assert _new_clause("He's decided to go ahead with it. Also, patient side is fine, no issues there.",
+                       "patient side is fine, no issues there")
+    assert _new_clause("Nope, practice side is squared away. Also, script is done, went in yesterday.",
+                       "script is done, went in yesterday")
+
+
+def test_a_quote_that_begins_with_the_conjunction_is_its_own_statement():
+    from callbot.dialogue_manager import _new_clause
+    assert _new_clause("He's decided to go ahead with it Plus no, that side's clear.",
+                       "Plus no, that side's clear")
+    # a conjunction at the very start of the reply joins nothing
+    assert not _new_clause("And he's going ahead with it", "And he's going ahead")
+
+
+def test_an_answer_joined_with_also_is_taken(qg):
+    from callbot.dialogue_manager import usable_ahead
+    from callbot.models import TurnAnalysis
+    utt = "He's decided to go ahead with it. Also, patient side is fine, no issues there."
+    kept = usable_ahead(qg, qg.ahead("g_hcp_prescribing", 3), "g_hcp_prescribing",
+                        TurnAnalysis(intent="provide_info", gate_answer="yes",
+                                     gate_quote="He's decided to go ahead with it",
+                                     ahead_answers=["g_patient_barrier=no | patient side is fine, no issues there"]),
+                        utt)
+    assert kept == {"g_patient_barrier": "no"}
+
+
+def test_a_topic_may_say_what_counts_as_answered(qg):
+    from callbot.dialogue_manager import ahead_hint
+    assert "none" in qg.answered_gloss("t_future_patient").lower()
+    assert qg.answered_gloss("c_np_primary_barrier") == ""
+    h = ahead_hint(qg, ["t_future_patient", "c_np_primary_barrier"])
+    fut = next(line for line in h.splitlines() if "t_future_patient" in line)
+    bar = next(line for line in h.splitlines() if "c_np_primary_barrier" in line)
+    # an ADDITION to the strict rule, never a replacement (a softer gloss loosened neighbours)
+    assert ("for this one question only" in fut and "nothing on the horizon" in fut
+            and "yes/no in other words is not it" in fut)
+    assert "yes/no in other words is not it" in bar and "for this one question only" not in bar
+

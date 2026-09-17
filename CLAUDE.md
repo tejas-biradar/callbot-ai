@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 483 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 488 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -192,7 +192,7 @@ is equal to mini and ~116 ms faster.
   quoted evidence has words of its own (`_own_words`): "there's a patient, AND he's going
   ahead" yes; "a patient he's thinking about", "Yes, he's got someone in mind" and "He's
   decided, he's going ahead" no — each of those was recorded as a second answer live (rounds
-  10-11). A comma alone was tried and reverted. An open question's answer still claims the
+  10-11). A comma alone was tried and reverted; a comma AFTER the conjunction (". Also, patient side is fine") or a quote that begins with it ("Plus no, that side is clear") still counts - the reps joiners the stress sim uses. An open question's answer still claims the
   whole reply. Known limit: a reply entirely about
   later questions can still be read as answering the pending gate; and ANY on-topic reply
   counts as answering an open question (elaborating the barrier "answers" how it is addressed).
@@ -214,8 +214,13 @@ is equal to mini and ~116 ms faster.
   `volunteerable` lists the answers that may come from a hint (the prescribing decision:
   `["yes"]` — "and he's going ahead" is taken, a "no" is always asked, because every
   inferred answer seen live was a "no" read into "interested but..."); `ask_always` blocks
-  all of them. `signal_hints` carries classifier-only wording for a signal, kept out of the
-  spoken form. nbq's stage check reads the stage the bot reports each turn (a jump records
+  all of them. An OPEN question may say what counts as having answered it (`answered`, the
+  domain team's words): without it the classifier is told a yes/no in other words is not an
+  answer — right for "what's the barrier?", wrong for "any upcoming patients?" ("no new
+  patient opportunities" closes it; round 18, ahead_eval 1/3 → 5/5). It is an ADDITION to
+  the strict rule, one inclusion in the tree's words — as a replacement gloss it made the
+  model mark neighbouring questions answered (A/B: h2_one_guy 5/5 → 0/5). `signal_hints` carries
+  classifier-only wording for a signal, kept out of the spoken form. nbq's stage check reads the stage the bot reports each turn (a jump records
   no answer). Don't add heuristics to the ahead/clause rules — every one traded a case for
   another; change the tree config or the classifier prompt, and measure.
   **Why my own rounds missed all eight** (the user asked): the test language was mine —
@@ -319,7 +324,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (483 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (488 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

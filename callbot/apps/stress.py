@@ -498,11 +498,14 @@ def plain_steps(j: dict) -> list[tuple[str, object]]:
 
 def final_answers(j: dict) -> dict[str, str]:
     """What the rep has FINALLY said for every node: corrections override; open questions
-    map to 'answered'."""
+    map to 'answered'. A `@signal` step is a state change the walk JUMPS on, not an answer to
+    record - `signal_jumped` judges it."""
     out: dict[str, str] = {}
     for st in j["steps"]:
         if st[0] == "@correct":
             out[st[1]] = st[2]
+        elif st[0] == "@signal":
+            continue
         else:
             out[st[0]] = st[1] if st[1] is not None else "answered"
     return out
@@ -673,10 +676,16 @@ def _graph():
     return _QG_CACHE["g"]
 
 
-def _stages_along(path: list, start_stage: str) -> set:
-    """Every stage the HCP occupied during the call (start + each gate advance)."""
+def _stages_along(path: list, start_stage: str, rows: list | None = None) -> set:
+    """Every stage the HCP occupied during the call: the start, each gate advance, and every
+    stage the bot REPORTED on a turn - a signal-driven jump changes the stage without
+    recording an answer, so the path alone cannot see it (four on_treatment_* calls that
+    jumped to monitoring were judged never to have reached it)."""
     qg = _graph()
     seen = {start_stage or "unknown"}
+    for r in rows or []:
+        if r.get("qg_stage"):
+            seen.add(r["qg_stage"])
     if qg is None:
         return seen
     for entry in path:
@@ -831,7 +840,7 @@ def run_call(client, journey: str, seed: int, noise_p: float, gap: float,
     # "node:answered" marks an open question the rep answered — not a gate, nothing to compare
     mismatched = [f"{n}={a}!={plan[n]}" for n, a in steps
                   if n in plan and a != "answered" and a != plan[n]]
-    stages_seen = _stages_along(st.get("qg_path", []), jr.get("preset_stage") or "unknown")
+    stages_seen = _stages_along(st.get("qg_path", []), jr.get("preset_stage") or "unknown", rows)
     failures: list[str] = []
     reached = st.get("qg_stage", "")
     dup = Counter(x for x in replies if x.strip())

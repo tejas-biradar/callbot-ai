@@ -62,6 +62,10 @@ CASES: list[tuple[str, str, str]] = [
     ("c_workflow_barrier", "The nursing staff haven't been trained on it yet.", ""),
     ("c_patient_barrier", "The patient's pretty nervous about the whole procedure.", ""),
     ("t_awareness", "Nobody on his list right now honestly.", ""),
+    # monitoring captures: in stress the phraser twice replaced these with a generic debrief
+    # question ("any sample requests or product access steps sorted out?")
+    ("c_management_modification", "They adjusted the schedule a bit because of his travel.", ""),
+    ("c_notable_issue", "Something came up with the second patient, he mentioned it in passing.", ""),
 ]
 
 JUDGE_SYSTEM = """\

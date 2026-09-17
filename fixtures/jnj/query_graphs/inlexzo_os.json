@@ -23,6 +23,7 @@
     "ask_always": "true on a question the bot must ALWAYS ask - never record any answer from a hint the rep gave in passing. A domain decision: which questions are important enough to confirm.",
     "volunteerable": "the answers that MAY be taken from something the rep said in passing; the others are always asked. On the prescribing decision only 'yes' ('and he's going ahead'): every inferred answer seen live was a 'no' read into hesitation ('interested but...').",
     "say": "Per-gate map {answer: how the bot SAYS that answer back} when the rep gave it before being asked ('the script's in'). Short and spoken, in the domain team's words; the bot prefixes it ('Got it — the script's in.') to the next question. Without it the model words the say-back itself, more slowly.",
+    "answered": "On an OPEN question: what ALSO counts as having answered it, in the domain team's words - added to the standard rule (an open question is answered only when the reply says WHAT it is; a yes/no in other words is not), never replacing it. For a topic whose natural answer can be 'none': 'no new patient opportunities' closes 'any upcoming patients?'. Keep it to the one inclusion - a broader wording made the classifier mark neighbouring questions answered too (measured).",
     "answers": "Per-gate map {answer: what that answer MEANS}. Handed to the classifier with the closed set so it chooses by meaning: on a barrier gate the labels are inverted relative to natural affirmation ('squared away' answers 'any barriers?' with NO), which is where misreads came from. Phrasing never uses these - they are comprehension aids only."
   },
   "speculation": {
@@ -339,6 +340,7 @@
       "stage": "no_patient",
       "expects": "free_text",
       "topic": "any upcoming patients who might become eligible",
+      "answered": "a plain 'none' is the answer - no new patient opportunities, nothing on the horizon",
       "source_text": "Future patient identification",
       "next": "t_future_barriers",
       "transitions": [
@@ -686,8 +688,8 @@
         }
       },
       "answers": {
-        "no": "nothing notable - routine monitoring",
-        "yes": "something notable came up worth logging"
+        "no": "nothing notable, nothing to flag - routine monitoring",
+        "yes": "an issue, side effect or change came up on treatment"
       }
     },
     "c_notable_issue": {

@@ -155,6 +155,11 @@ def ahead_hint(qg, offered: list[str], known: dict | None = None) -> str:
         else:
             ans = ('open question - "answered" only when the reply says WHAT it is (the '
                    'barrier, the reason, the action); a yes/no in other words is not it')
+            if qg.answered_gloss(nid):
+                # the tree names what ALSO counts, in its own words - an addition, never a
+                # replacement: a softer gloss on one line made the model mark the
+                # neighbouring questions answered too (A/B: h2_one_guy 5/5 -> 0/5 exact)
+                ans += f" (for this one question only: {qg.answered_gloss(nid)})"
         said = f" [rep already said: {known[nid]}]" if nid in known else ""
         lines.append(f"  - {nid}: {qg.topic(nid)} - {ans}{said}")
     if not lines:
@@ -228,7 +233,7 @@ _FILLER = {"and", "but", "so", "also", "then", "the", "an", "it", "its", "is", "
 
 
 _CONJUNCTION_WORDS = {"and", "but", "plus", "also", "then", "though", "although", "while"}
-_CONJUNCTION = re.compile(r"\b(and|but|plus|also|then|though|although|while)\s+$")
+_CONJUNCTION = re.compile(r"\b(and|but|plus|also|then|though|although|while)[\s,]*$")
 
 
 def _new_clause(utterance: str, quote: str) -> bool:
@@ -262,6 +267,10 @@ def _new_clause(utterance: str, quote: str) -> bool:
         if not ok:
             continue
         before = low[:t.start()]
+        if words[0] in _CONJUNCTION_WORDS and before.strip():
+            # the model quoted the conjunction WITH the clause: "... Plus no, that side's
+            # clear" (stress on 3384df2, the sim's reps'-language joiners)
+            return True
         if not before.strip():
             # The quoted words come FIRST, so the rest of the reply must be the second
             # statement - and start with the conjunction: "Access is sorted, AND there's a
@@ -282,7 +291,8 @@ def _new_clause(utterance: str, quote: str) -> bool:
         # recorded as "the script's in" / "no patient barrier" (live, round 11, 2/2 runs). The
         # price is a reply like "Still on it, nothing to flag", where the second fact is now
         # asked for. Filler between the conjunction and the quoted words does not hide it:
-        # "... And yeah he wants to move forward" (post-merge stress: take rate 78% -> 49%).
+        # "... And yeah he wants to move forward" (post-merge stress: take rate 78% -> 49%),
+        # nor does a comma after it (". Also, patient side is fine").
         while True:
             m2 = re.search(r"([a-z0-9]+)\W*$", before)
             if m2 and m2.group(1) in _FILLER and m2.group(1) not in _CONJUNCTION_WORDS:

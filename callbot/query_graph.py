@@ -127,6 +127,14 @@ class QueryGraph:
         back before the next question. "" when the tree does not define one."""
         return str(((self._nodes.get(nid) or {}).get("say") or {}).get(answer) or "")
 
+    def answered_gloss(self, nid: str) -> str:
+        """For an OPEN question: what ALSO counts as having answered it, in the tree's words
+        (`answered`), added to the generic rule ("only when the reply says WHAT it is; a
+        yes/no in other words is not it"). Empty when the graph does not say. For a topic
+        whose natural answer is "none" (round 18: "no new patient opportunities" did not
+        close "any upcoming patients?")."""
+        return str((self._nodes.get(nid) or {}).get("answered") or "")
+
     def answer_meanings(self, nid: str) -> dict[str, str]:
         """{answer: what it means} for a gate - the comprehension aid handed to the classifier
         alongside the closed set. Empty when the graph does not define them."""

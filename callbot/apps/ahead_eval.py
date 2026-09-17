@@ -295,6 +295,21 @@ CASES: list[dict] = [
      "bot": "Any patient being considered for INLEXZO?",
      "rep": "He's got two patients on it already, both doing fine.",
      "gate": "", "ahead": set(), "signal": "patients_on_treatment"},
+    # stress on 3384df2: the sim's joiners ". Also, " and " Plus " and a polarity slip
+    {"id": "r_going_fine_and_nothing_worth_flagging", "batch": "domain", "pending": "g_treatment_ongoing",
+     "bot": "How is treatment going for those patients - ongoing as planned, modified, or stopped?",
+     "rep": "He's a couple weeks in, going fine And nothing worth flagging.",
+     "gate": "ongoing", "ahead": {"g_anything_notable=no"}},
+    {"id": "r_decided_also_patient_side_fine", "batch": "domain", "pending": "g_hcp_prescribing",
+     "bot": "Has he decided to go ahead with INLEXZO for that patient?",
+     "rep": "He's decided to go ahead with it. Also, patient side is fine, no issues there.",
+     "gate": "yes", "ahead": {"g_patient_barrier=no"}},
+    {"id": "r_decided_plus_that_side_clear", "batch": "domain", "pending": "g_hcp_prescribing",
+     "bot": "Has he decided to go ahead with INLEXZO for that patient?",
+     "rep": "He's decided to go ahead with it Plus no, that side's clear.",
+     # ahead of the patient-side question "that side" is ambiguous: taking it is fine, not
+     # taking it is fine; the decision's words under another node (seen: g_rx_completed) is not
+     "gate": "yes", "ahead": set(), "acceptable": {"g_patient_barrier=no"}},
     # ---- a contradiction of something said ahead ----
     {"id": "corrects_ahead_access", "pending": "g_patient_barrier",
      "bot": "Anything on the patient side that might hold things up?",
@@ -340,7 +355,9 @@ def _score(qg, case: dict, a) -> dict:
     return {"got_ahead": sorted(got), "missed": sorted(want - got),
             "invented": sorted(got - want - case.get("acceptable", set())),
             "gate_got": a.gate_answer or "",
-            "gate_ok": (a.gate_answer or "") == case["gate"] or not qg.is_gate(case["pending"])}
+            # a returned signal makes the walk JUMP: whatever the gate read, it is not used
+            "gate_ok": ((a.gate_answer or "") == case["gate"] or not qg.is_gate(case["pending"])
+                        or bool(a.signal))}
 
 
 def main() -> int:
@@ -354,7 +371,10 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", default="")
+    ap.add_argument("--only", default="", help="comma-separated case ids")
+    ap.add_argument("--show", action="store_true", help="print what the model returned, per run")
     args = ap.parse_args()
+    cases = [c for c in CASES if not args.only or c["id"] in args.only.split(",")]
 
     from callbot.config import Settings
     from callbot.llm.factory import build_llm_from_settings
@@ -371,7 +391,7 @@ def main() -> int:
         a = clf.classify(case["rep"], _context(qg, case, with_ahead))
         return case, with_ahead, a, (time.perf_counter() - t0) * 1000.0
 
-    jobs = [(c, w) for _ in range(args.repeats) for c in CASES for w in (True, False)]
+    jobs = [(c, w) for _ in range(args.repeats) for c in cases for w in (True, False)]
     with ThreadPoolExecutor(args.workers) as ex:
         results = list(ex.map(run, jobs))
 
@@ -382,14 +402,19 @@ def main() -> int:
                         {"gate_got": a.gate_answer or "",
                          "gate_ok": (a.gate_answer or "") == case["gate"]
                          or not qg.is_gate(case["pending"])})})
+        if args.show and with_ahead:
+            sc = rows[-1]
+            print(f"[{case['id']}] gate={a.gate_answer!r} quote={a.gate_quote!r} signal={a.signal!r}\n"
+                  f"    model ahead : {a.ahead_answers}\n"
+                  f"    kept {sc.get('got_ahead')}  missed {sc.get('missed')}  invented {sc.get('invented')}")
 
     on = [r for r in rows if r["with_ahead"]]
     off = [r for r in rows if not r["with_ahead"]]
-    pos = [r for r in on if next(c for c in CASES if c["id"] == r["case"])["ahead"]]
+    pos = [r for r in on if next(c for c in cases if c["id"] == r["case"])["ahead"]]
     missed = sum(1 for r in pos if r["missed"])
     invented = sum(1 for r in on if r["invented"])
     print("case                        stated ahead (per run)          invented   gate")
-    for c in CASES:
+    for c in cases:
         rs = [r for r in on if r["case"] == c["id"]]
         exact = sum(1 for r in rs if not r["missed"] and not r["invented"])
         inv = sorted({x for r in rs for x in r["invented"]})
@@ -399,7 +424,7 @@ def main() -> int:
     p50 = lambda xs: statistics.median(xs) if xs else 0.0          # noqa: E731
     print(f"\nahead answers : missed on {missed}/{len(pos)} runs that stated one; "
           f"invented on {invented}/{len(on)} runs")
-    batch = {c["id"]: c.get("batch", "tuned") for c in CASES}
+    batch = {c["id"]: c.get("batch", "tuned") for c in cases}
     for name in ("tuned", "heldout1", "heldout2", "heldout3", "domain"):
         label, pick = f"  {name:9s}", (lambda r, n=name: batch[r["case"]] == n)
         sub_on = [r for r in on if pick(r)]

@@ -218,6 +218,12 @@ Two rules that trip people up:
   `"ask_always": true`. If only some answers may be taken in passing, list them:
   `"volunteerable": ["yes"]` on the prescribing decision means "he's going ahead" is recorded,
   but "he hasn't decided" is always confirmed by asking.
+- For an **open** question whose natural answer can be "none", say what ALSO counts as
+  having answered it: `"answered": "the rep saying there are none counts (no new patient
+  opportunities, nothing on the horizon)"`. Without it, "no new patient opportunities" is not
+  read as closing "any upcoming patients?" (the bot is told a yes/no in other words does not
+  answer an open question - right for "what's the barrier?"). Keep it to that one inclusion;
+  it is added to the rule, not a rewrite of it.
 - Give every answer a short **spoken form** under `say` (`"yes": "the script's in"`). When a
   rep gives that answer before being asked, the bot says it back in those words ("Got it —
   the script's in.") before its next question. Without it the bot still says it back, in its
