@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 452 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 472 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -195,6 +195,20 @@ is equal to mini and ~116 ms faster.
   whole reply. Known limit: a reply entirely about
   later questions can still be read as answering the pending gate; and ANY on-topic reply
   counts as answering an open question (elaborating the barrier "answers" how it is addressed).
+  **Signals / transitions (the tree's own jump mechanism, implemented after the domain team's
+  first live feedback, 2026-09-17)**: a node's `transitions` name the state changes a rep may
+  volunteer there (`signals`, written as the bot says them back); the classifier is offered only
+  those (`signal_hint`) and returns `signal`; `_apply_jump` moves the walk to the target, the
+  stage follows, banked ahead answers are dropped and the jump is said back. It applies on an
+  AE / decline / recap turn too (`_attach_tree_question`). `patients_on_treatment` takes first
+  contact straight to monitoring — before it, "3 active patients on INLEXZO" was walked through
+  "has he decided to prescribe?". **IDENTIFY checks the HCP by name** once (`_mentions_person`,
+  fuzzy on first or last name; `confirm_hcp` phrasing) when the reply only names an account,
+  and a decline at the ready-check ("not at the moment") is a `postpone` sign-off, not a
+  debrief. An `affirm` answers an open question ("yes he is aware"). Discovery TOPICS may share
+  the gate's evidence and the whole topic chain is offered ahead (`ahead_with_topics`); the
+  immediate next OPEN question may take part of an open reply that says more than one thing.
+  The domain team's three calls are regression scripts: `docs/nbq/scripts/domain_*.txt`.
   **Safety detection reads the REP's words only** (write-back `detect_adverse_event` and the
   extractor rule) — the bot's own "(like side effects, cost...)" raised false safety reports.
   `read` in the turn response is what the classifier read (diagnosis only).
@@ -287,7 +301,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (452 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (472 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

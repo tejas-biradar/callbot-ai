@@ -101,6 +101,14 @@ class GraphContextSurfacer(ContextSurfacer):
             })
         return out
 
+    def hcp_name(self, session: CallSession) -> str:
+        """The HCP this call is logging for (a pure store read)."""
+        try:
+            store, _r, _ = self._warmer.get(session.rep_id)
+            return str(store.get_hcp_context(session.hcp_id).hcp.name or "")
+        except Exception:
+            return ""
+
     def set_product_stage(self, session: CallSession, product: str, stage: str) -> None:
         """Persist the HCP x product stage reached (cross-visit continuity)."""
         try:

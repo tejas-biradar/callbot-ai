@@ -523,6 +523,7 @@ class Session:
         self.sid = ""
         self.path: list[str] = []          # "node:answer" entries recorded so far
         self.known: dict[str, str] = {}    # answers given ahead, not reached yet
+        self.last_jump: dict = {}
         self.stage = ""
         self.asked = ""
         self.events: list[dict] = []       # greeting | turn | error | note | end
@@ -629,6 +630,11 @@ class Session:
                 notes.append(S.dim(f"noted for later: \"{self.tree.said(nid)}\" -> "
                                    f"{self.tree.answer_label(nid, ans)}"))
         self.known = dict(t.get("qg_known") or {})
+        jump = t.get("qg_jump") or {}
+        if jump and jump != self.last_jump:
+            self.last_jump = dict(jump)
+            notes.append(S.cyan(f"jumped: the rep said '{jump.get('signal')}' -> now at "
+                                f"\"{self.tree.said(jump.get('to', ''))}\""))
         stage = t.get("qg_stage") or ""
         if stage and stage != self.stage:
             if self.stage:

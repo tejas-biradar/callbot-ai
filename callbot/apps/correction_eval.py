@@ -185,7 +185,7 @@ def main() -> int:
         cid, pending, previous, ctx, reply, kind, expected = case
         recent = (ctx + f"\nrep: {reply}" + gate_hint(qg, pending)
                   + revision_hint(qg, {"node": previous[0], "answer": previous[1]}, pending)
-                  + ahead_hint(qg, qg.ahead(pending, _AHEAD_DEPTH)))
+                  + ahead_hint(qg, qg.ahead_with_topics(pending, _AHEAD_DEPTH)))
         try:
             return case, clf.classify(reply, recent)
         except Exception:

@@ -636,6 +636,10 @@ def turn(sid: str, req: TurnReq):
                 "qg_known": dict(cs.session.qg_known),
                 # what the classifier read this turn - diagnosis only
                 "read": dict(cs.session.last_read),
+                # a signal-driven jump taken on this turn (audit / nbq display)
+                "qg_jump": (dict(cs.session.qg_jumps[-1])
+                            if cs.session.qg_jumps and cs.session.qg_jumps[-1].get("turn") is None
+                            and a.node_id else {}),
                 "spec_candidates": len(spec_futs),
                 "qg_node": a.node_id or "", "qg_stage": cs.session.qg_stage,
                 "qg_asked": cs.session.qg_asked, "qg_path": list(cs.session.qg_path),

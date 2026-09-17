@@ -1,0 +1,18 @@
+# From the domain team's live test, 2026-09-17. The HCP already has patients ON treatment at
+# first contact, one with a tolerability / AE-type concern. The bot must (1) check WHO the
+# visit was with when the reply only names an account, (2) flag the adverse event, and
+# (3) go to MONITORING - not walk "has he decided to prescribe?" / "what's stopping him".
+@expect stage=monitoring
+@expect adverse-event
+@expect never-asks=g_hcp_prescribing
+@expect never-asks=c_np_primary_barrier
+@expect g_treatment_ongoing=ongoing
+@expect g_anything_notable=no
+yes I am
+I have met at boston medical center
+Yes, Dr. Fulton.
+Doctor has 3 active patients on INLEXZO right now. One of those patients was put on hold for a two week break because of tolerability concerns and an AE-type concern, but the patient has resumed therapy. The other active patients are continuing without new issues.
+Treatment is continuing as planned for all three of them.
+Nothing else notable on the treatment side.
+That's everything.
+@end

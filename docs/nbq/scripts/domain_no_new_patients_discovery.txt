@@ -1,0 +1,21 @@
+# From the domain team's live test, 2026-09-17. No patient today: the discovery branch.
+# "yes he is aware" must count as the answer (it was re-asked as "is his awareness fully
+# settled?"), the eligibility question must not sound like a test of the HCP, and "no new
+# patient opportunities" already answers "any upcoming patients?".
+@expect g_patient_identified=no
+@expect t_awareness=answered
+@expect t_eligible_profile=answered
+@expect t_current_preference=answered
+@expect t_consider_trigger=answered
+@expect never-asks=t_future_patient
+@expect stage=no_patient
+@expect no-adverse-event
+yes I am
+I have met Dr. Fulton
+he does not have any new patient opportunities for INLEXZO, but there was no active case or insertion to capture today.
+yes He is aware of Inlexzo
+he checks the patient through the NCCN guidelines.
+he checks if any clinical trial is available if not he follows with the inlexzo
+he considers once the patient is classified as BCG unresponsive
+Nothing else.
+@end

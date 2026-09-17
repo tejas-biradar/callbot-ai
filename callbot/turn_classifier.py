@@ -45,7 +45,8 @@ intent — first that fits:
     A correction is not an answer to your latest question even if it contains "no".
     Asking WHETHER they already said something ("did I mention the prior auth already?") is
     a question, not a correction - nothing is being taken back.
-  end_call: wants to end now ("wrap up", "we're done", "bye").
+  end_call: wants to end now ("wrap up", "we're done", "bye") - INCLUDING declining the
+    opening ready-check ("not at the moment", "not now", "can't right now", "later").
   decline_more: nothing more to add — ONLY when answering an open "anything else?".
   affirm: content-free yes/go-ahead/confirmation, no new info.
   off_domain: anything that is not about the visit — remarks about the rep's own day
@@ -89,6 +90,9 @@ gate_answer: ONLY when the assistant's last line was a closed yes/no-style quest
   or the reply does not answer it — a reply about a LATER question is not an answer to this
   one: "access is sorted" to "anything on the patient side?" = "" (put it in ahead_answers).
   This only advances the checklist - never a safety decision.
+signal: ONLY when the context lists state changes the rep may state ("If the rep PLAINLY
+  states one of these"): the one they plainly stated, e.g. that the HCP already has patients
+  on treatment. "" otherwise, and "" for anything merely implied.
 gate_quote: when gate_answer is set, ONLY the words of the reply that answer the question you
   asked — not words that answer something else: "Yep, and she had it done Monday" to "is it
   booked?" -> "Yep". "" otherwise.

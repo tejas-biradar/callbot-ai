@@ -1,0 +1,21 @@
+# From the domain team's live test, 2026-09-17. One possible patient; the HCP is interested but
+# formulary approval is pending. "Interested" is NOT a decision either way, so the bot must
+# ASK whether he has decided rather than record "holding off" on its own. When the drill-down
+# already says who is handling it and what they are waiting for, the next-action question is
+# not asked again.
+@expect g_patient_identified=yes
+@expect g_hcp_prescribing=no
+@expect c_np_primary_barrier=answered
+@expect c_np_drilldown=answered
+@expect c_np_next_action=answered
+@expect never-asks=c_np_next_action
+@expect stage=eligible_not_prescribing
+@expect no-adverse-event
+yes
+Dr. Fulton at the Uro Group.
+Doctor has one possible INLEXZO patient. The patient is BCG-unresponsive, but the main issue right now is formulary approval review. The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer.
+He's interested but hasn't decided yet - the formulary approval has to come through first.
+It's the formulary approval review.
+The practice manager and billing team are handling it. I don't have the exact date it went on hold, but it has been pending since the initial PA submission for the first commercial cases. They are waiting on the payer response before scheduling.
+That's everything.
+@end

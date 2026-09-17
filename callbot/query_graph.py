@@ -240,6 +240,42 @@ class QueryGraph:
             out |= self.excluded_by(gate, a)
         return out
 
+    def signals(self) -> dict[str, str]:
+        """{signal: what it means} - the closed set of state changes a rep may volunteer."""
+        return dict(self._d.get("signals") or {})
+
+    def transitions(self, nid: str) -> list[tuple[str, str]]:
+        """[(signal, target node)] the walk may jump along from `nid` when the rep states that
+        signal mid-branch ("he's already got patients on it" at first contact)."""
+        out: list[tuple[str, str]] = []
+        for t in ((self._nodes.get(nid) or {}).get("transitions") or []):
+            when, to = (t or {}).get("when"), (t or {}).get("to")
+            if when in self.signals() and to in self._nodes:
+                out.append((str(when), str(to)))
+        return out
+
+    def signal_target(self, nid: str, signal: str) -> Optional[str]:
+        for when, to in self.transitions(nid):
+            if when == signal:
+                return to
+        return None
+
+    def ahead_with_topics(self, start: str, depth: int = 3) -> list[str]:
+        """`ahead`, plus the REST of any discovery-topic chain it reaches. Topics have no
+        branch to corrupt and reps cover several in one breath ("no new patient
+        opportunities" also answers "any upcoming patients?", four steps down the chain)."""
+        out = self.ahead(start, depth)
+        seen = set(out) | {start}
+        for nid in list(out):
+            if self.kind(nid) != "topic":
+                continue
+            nxt = self._step(nid)
+            while nxt and nxt not in seen and self.kind(nxt) == "topic":
+                out.append(nxt)
+                seen.add(nxt)
+                nxt = self._step(nxt)
+        return out
+
     def on_cycle(self, nid: str) -> bool:
         """Can `nid` be reached again after answering it? (A tree with a loop may legitimately
         re-ask such a node; an acyclic one never should.)"""

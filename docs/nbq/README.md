@@ -139,11 +139,12 @@ Every scripted call also gets these checks, without any `@expect`:
 To switch one off for a script, e.g. one where the rep corrects themselves:
 `@skip-check no_contradicted_branch`.
 
-Twenty-one examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
+Twenty-five examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
 patient anxious, not prescribing, no patient, second visit, monitoring with a side effect,
 discontinued), and the ways real reps talk (interruptions, back-to-back interruptions, a
 messy rushed rep, one-word answers, a correction, asking the bot a question mid-call, and
-several answers in one breath). Copy one and change the lines. It is the fastest way to
+several answers in one breath), plus four `domain_*` scripts rebuilt from the domain
+team's own first live calls. Copy one and change the lines. It is the fastest way to
 re-check a branch after the tree changes.
 
 ---
@@ -200,6 +201,11 @@ Two rules that trip people up:
   a question. The bot phrases the question itself; `source_text` keeps your original wording.
 - Give every answer a plain-English **meaning** under `answers`. That is what stops a
   cheerful reply being recorded as the wrong answer.
+- A node's `transitions` list the state changes a rep may volunteer at that point (`"when"`
+  is a name from the top-level `signals`, `"to"` is the question to jump to). Write each
+  signal in `signals` the way the bot should say it back ("the HCP already has patients on
+  INLEXZO treatment"). This is how a first contact with patients already on treatment goes
+  straight to monitoring instead of "has he decided to prescribe?".
 - Give every answer a short **spoken form** under `say` (`"yes": "the script's in"`). When a
   rep gives that answer before being asked, the bot says it back in those words ("Got it —
   the script's in.") before its next question. Without it the bot still says it back, in its

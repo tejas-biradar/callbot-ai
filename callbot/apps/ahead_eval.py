@@ -241,6 +241,24 @@ CASES: list[dict] = [
      "bot": "Anything on the patient side that might hold things up?",
      "rep": "Nah, she's good to go on her end. And nope, practice side is squared away.",
      "gate": "no", "ahead": {"g_workflow_barrier=no"}},
+    # ---- domain team feedback, 2026-09-17 (three live calls) ----
+    {"id": "d_three_active_patients", "batch": "domain", "pending": "g_patient_identified",
+     "bot": "Is there a patient being considered for INLEXZO?",
+     "rep": "Doctor has 3 active patients on INLEXZO right now. One of those patients was put on hold for a two week break because of tolerability concerns and an AE-type concern, but the patient has resumed therapy. The other active patients are continuing without new issues.",
+     "gate": "yes", "ahead": set(), "signal": "patients_on_treatment"},
+    {"id": "d_interested_formulary_hold", "batch": "domain", "pending": "g_patient_identified",
+     "bot": "Any patient currently being considered for INLEXZO?",
+     "rep": "Doctor has one possible INLEXZO patient. The patient is BCG-unresponsive, but the main issue right now is formulary approval review. The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer.",
+     "gate": "yes", "ahead": set(),
+     "acceptable": {"c_np_primary_barrier=answered", "g_patient_barrier=no", "g_workflow_barrier=no"}},
+    {"id": "d_no_new_patients", "batch": "domain", "pending": "g_patient_identified",
+     "bot": "Got it - any patient currently being considered for INLEXZO?",
+     "rep": "He does not have any new patient opportunities for INLEXZO, but there was no active case or insertion to capture today.",
+     "gate": "no", "ahead": {"t_future_patient=answered"}, "acceptable": {"t_future_barriers=answered"}},
+    {"id": "d_drilldown_names_next_action", "batch": "domain", "pending": "c_np_drilldown",
+     "bot": "Can you clarify the formulary approval review specifics - who is involved and since when is it on hold?",
+     "rep": "The practice manager and billing team are handling it. I do not have the exact date it went on hold, but it has been pending since the initial PA submission for the first commercial cases. They are waiting on the payer response before scheduling.",
+     "gate": "", "ahead": {"c_np_next_action=answered"}},
     # ---- a contradiction of something said ahead ----
     {"id": "corrects_ahead_access", "pending": "g_patient_barrier",
      "bot": "Anything on the patient side that might hold things up?",
@@ -253,25 +271,32 @@ CASES: list[dict] = [
 def _offer(qg, case: dict) -> list[str]:
     from callbot.dialogue_manager import _AHEAD_DEPTH
     if case["pending"]:
-        return qg.ahead(case["pending"], _AHEAD_DEPTH)
+        return qg.ahead_with_topics(case["pending"], _AHEAD_DEPTH)
     entry = qg.entry("unknown")
-    return [entry] + qg.ahead(entry, _AHEAD_DEPTH)
+    return [entry] + qg.ahead_with_topics(entry, _AHEAD_DEPTH)
 
 
 def _context(qg, case: dict, with_ahead: bool) -> str:
-    from callbot.dialogue_manager import ahead_hint, gate_hint
+    from callbot.dialogue_manager import ahead_hint, gate_hint, signal_hint
     ctx = f"bot: {case['bot']}\nrep: {case['rep']}"
     if case["pending"] and qg.is_gate(case["pending"]):
         ctx += gate_hint(qg, case["pending"])
     if with_ahead:
         ctx += ahead_hint(qg, _offer(qg, case), case.get("known"))
+        ctx += signal_hint(qg, case["pending"] or qg.entry("unknown"))
     return ctx
 
 
 def _score(qg, case: dict, a) -> dict:
     from callbot.dialogue_manager import usable_ahead
     # exactly what the manager banks: offered, legal, still reachable after this reply
-    kept = usable_ahead(qg, _offer(qg, case), case["pending"], a, case["rep"])
+    if (a.signal or "") != case.get("signal", ""):
+        # a signal jump makes the ahead answers moot; a MISSED signal walks the wrong branch
+        return {"got_ahead": [], "missed": [f"signal={case.get('signal') or '(none)'}"],
+                "invented": ([f"signal={a.signal}"] if a.signal else []),
+                "gate_got": a.gate_answer or "",
+                "gate_ok": (a.gate_answer or "") == case["gate"] or not qg.is_gate(case["pending"])}
+    kept = {} if a.signal else usable_ahead(qg, _offer(qg, case), case["pending"], a, case["rep"])
     got = {f"{n}={v}" for n, v in kept.items()}
     want = case["ahead"]
     return {"got_ahead": sorted(got), "missed": sorted(want - got),
@@ -337,7 +362,7 @@ def main() -> int:
     print(f"\nahead answers : missed on {missed}/{len(pos)} runs that stated one; "
           f"invented on {invented}/{len(on)} runs")
     batch = {c["id"]: c.get("batch", "tuned") for c in CASES}
-    for name in ("tuned", "heldout1", "heldout2", "heldout3"):
+    for name in ("tuned", "heldout1", "heldout2", "heldout3", "domain"):
         label, pick = f"  {name:9s}", (lambda r, n=name: batch[r["case"]] == n)
         sub_on = [r for r in on if pick(r)]
         sub_pos = [r for r in pos if pick(r)]

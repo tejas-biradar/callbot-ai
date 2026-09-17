@@ -67,17 +67,24 @@ def _drop_no_op_revision(session, analysis) -> None:
             analysis.intent = "provide_info"
 
 
-def _answers_open_question(analysis) -> bool:
-    """Is this turn an ANSWER to an open (capture/topic) question?
+def _mentions_person(name: str, utterance: str) -> bool:
+    """Does the reply name this person? Surname or first name, fuzzy enough for "Dr. Matthew"
+    or "Fulton's" (rapidfuzz partial ratio)."""
+    from rapidfuzz import fuzz
+    low = (utterance or "").lower()
+    parts = [p.strip(".,'") for p in (name or "").replace("Dr.", " ").split()]
+    parts = [p for p in parts if len(p) >= 3 and p.lower() not in ("dr", "doctor", "prof")]
+    return any(fuzz.partial_ratio(p.lower(), low) >= 85 for p in parts)
 
-    Yes when the rep gave in-domain visit content. No for the interruptions the tree must not
-    move on — asking the bot something, confusion, a correction, off-domain chatter, wanting
-    to stop — and no when there is no analysis at all (no classifier wired)."""
+
+def _answers_open_question(analysis) -> bool:
+    """Does this turn ANSWER a pending open (capture/topic) question? Visit content does; so
+    does an affirmation with content - "yes, he is aware of it" answered "INLEXZO awareness"
+    and was re-asked as `affirm` (domain team feedback, 2026-09-17)."""
     if analysis is None:
         return False
-    if not getattr(analysis, "in_domain", True):
-        return False
-    return (getattr(analysis, "intent", "") or "provide_info") == "provide_info"
+    intent = getattr(analysis, "intent", "") or "provide_info"
+    return bool(getattr(analysis, "in_domain", True)) and intent in ("provide_info", "affirm")
 
 
 def revision_hint(qg, previous: dict | None, pending: str = "") -> str:
@@ -233,7 +240,7 @@ def _new_clause(utterance: str, quote: str) -> bool:
     ...) or the start of the reply counts. A quote that cannot be located is treated as not
     starting one."""
     qwords = _EVIDENCE_WORD.findall((quote or "").lower())
-    words = qwords[:2]
+    words = qwords[:4]
     if not words:
         return False
     low = (utterance or "").lower()
@@ -241,7 +248,18 @@ def _new_clause(utterance: str, quote: str) -> bool:
     for i, t in enumerate(toks):
         if t.group() != words[0]:
             continue
-        if len(words) > 1 and not any(u.group() == words[1] for u in toks[i + 1:i + 3]):
+        # the whole lead of the quote, in order, with at most one token skipped between
+        # words - two words matched "the patient HAS RESUMED" for a quote that began "the
+        # patient WAS PUT on hold", and the conjunction before the wrong spot let an
+        # invented answer through (domain team feedback, 2026-09-17)
+        j, ok = i, True
+        for w in words[1:]:
+            nxt = next((k for k in range(j + 1, min(j + 3, len(toks))) if toks[k].group() == w), None)
+            if nxt is None:
+                ok = False
+                break
+            j = nxt
+        if not ok:
             continue
         before = low[:t.start()]
         if not before.strip():
@@ -300,6 +318,21 @@ def _elaborates(qg, gate: str, answer: str, node: str) -> bool:
     return bool(step) and step[0] == node
 
 
+def signal_hint(qg, node: str) -> str:
+    """The state changes the rep may volunteer at this point, from the tree's `transitions`
+    on the pending node - so the classifier can return `signal` and the walk can JUMP."""
+    if qg is None or not node:
+        return ""
+    trans = qg.transitions(node)
+    if not trans:
+        return ""
+    meanings = qg.signals()
+    opts = " | ".join(f"{sig} ({meanings.get(sig, '')})" for sig, _to in trans)
+    return ("\n\n[If the rep PLAINLY states one of these, set signal to it: " + opts +
+            ". Only what the rep actually says; \"\" otherwise. When a signal is set, "
+            "leave ahead_answers empty.]")
+
+
 def usable_ahead(qg, offered: list[str], pending: str, analysis,
                  utterance: str = "") -> dict[str, str]:
     """The ahead answers worth keeping. Each must be:
@@ -350,7 +383,7 @@ def usable_ahead(qg, offered: list[str], pending: str, analysis,
             # a later answer in it costs one extra question, never an invented answer.
             claims.append((pending, "answered", utterance))
         if start != pending:
-            allowed &= {start} | set(qg.ahead(start, _AHEAD_DEPTH))
+            allowed &= {start} | set(qg.ahead_with_topics(start, _AHEAD_DEPTH))
     stated: dict[str, tuple[str, str]] = {}
     for item in items:
         head, _, quote = str(item).partition("|")
@@ -374,11 +407,25 @@ def usable_ahead(qg, offered: list[str], pending: str, analysis,
         if nid not in stated or nid in excluded:  # out what lies behind its other outcomes
             continue
         ans, quote = stated[nid]
-        # the own-words exception is for two GATES sharing one reply ("there's a patient, and
-        # he's going ahead") - never for an open question, whose answer claims the whole reply
+        # Sharing evidence with an answer already given:
+        #   - a discovery TOPIC may ("no new patient opportunities" also answers "any upcoming
+        #     patients?"; a topic has no branch to corrupt) - feedback 6;
+        #   - the NEXT open question may take part of an open question's reply when the reply
+        #     says more than one thing ("the practice manager is handling it ... waiting on the
+        #     payer" also answers "next action?") - feedback 8;
+        #   - two GATES only across an explicit conjunction, with the gate's own evidence words;
+        #   - never a gate from an open question's reply (round 3: "mostly scared it'll be
+        #     uncomfortable" was reused as "barrier resolved: no").
+        def shareable(cn, ca, ev):
+            if qg.kind(nid) == "topic":
+                return True
+            if (cn == pending and not qg.is_gate(pending) and not qg.is_gate(nid)
+                    and qg.step(pending) == nid):     # the immediate next open question only
+                return _own_words(utterance, quote)
+            return (cn == pending and qg.is_gate(pending) and qg.is_gate(nid)
+                    and _own_words(ev, quote) and _new_clause(utterance, quote))
         if any(_same_evidence(quote, ev) and not _elaborates(qg, cn, ca, nid)
-               and not (cn == pending and qg.is_gate(pending) and qg.is_gate(nid)
-                        and _own_words(ev, quote) and _new_clause(utterance, quote))
+               and not shareable(cn, ca, ev)
                for cn, ca, ev in claims):
             continue
         # A second GATE answer in the reply that answered the pending gate must be a statement
@@ -891,7 +938,11 @@ class DialogueManager:
             recent += revision_hint(qg, session.qg_history[-1], session.qg_asked)
         ahead_qg, offered = self._ahead_offer(session, qg)
         recent += ahead_hint(ahead_qg, offered, session.qg_known)
+        signal_node = (session.qg_asked or session.qg_node) if qg is not None else (
+            offered[0] if offered else "")
+        recent += signal_hint(ahead_qg, signal_node)
         analysis = self._classifier.classify(utt, recent)
+        self._take_signal(session, ahead_qg, signal_node, analysis)
         if not (qg is not None and session.qg_asked and qg.is_gate(session.qg_asked)):
             # No yes/no question is pending, so a gate answer answers nothing - and left in, it
             # blocked a real correction: after the branch had ended, "yeah he's comfortable now,
@@ -937,7 +988,7 @@ class DialogueManager:
         starting") - so offer the HCP's entry question and what follows it."""
         if qg is not None:
             pending = session.qg_asked or session.qg_node
-            return (qg, qg.ahead(pending, _AHEAD_DEPTH)) if pending else (qg, [])
+            return (qg, qg.ahead_with_topics(pending, _AHEAD_DEPTH)) if pending else (qg, [])
         if session.phase != Phase.IDENTIFY or session.followups_loaded:
             return None, []
         prods = self._products_for_hcp(session)
@@ -947,13 +998,32 @@ class DialogueManager:
         entry = g.entry(prods[0].get("stage") or "unknown") if g else None
         if not entry:
             return None, []
-        return g, [entry] + g.ahead(entry, _AHEAD_DEPTH)
+        return g, [entry] + g.ahead_with_topics(entry, _AHEAD_DEPTH)
+
+    def _take_signal(self, session, qg, node: str, analysis) -> None:
+        """A state change the rep stated ("he's already got patients on it"), if the tree has
+        a transition for it from the pending node: remembered as the pending jump, applied at
+        the next ask (`_ask_tree_node`). Answers banked for the old branch are dropped."""
+        sig = (getattr(analysis, "signal", "") or "").strip()
+        if not sig or qg is None or not node:
+            return
+        if not analysis.in_domain or (analysis.intent or "provide_info") not in (
+                "provide_info", "affirm"):
+            return
+        target = qg.signal_target(node, sig)
+        if not target:
+            return
+        session.qg_signal = {"signal": sig, "from": node, "to": target}
+        session.qg_known = {}
+        analysis.ahead_answers = []
 
     def _bank_ahead(self, session, qg, offered: list[str], analysis, utt: str = "") -> None:
         """Keep valid ahead answers on the session; they are applied when the walk gets there.
 
         Only answers to OFFERED questions with a legal answer are kept - the model cannot
         invent a node or an outcome. The latest statement wins."""
+        if session.qg_signal:
+            return                              # the walk is jumping; those answers are moot
         intent = getattr(analysis, "intent", "") or "provide_info"
         if not analysis.in_domain or intent not in ("provide_info", "affirm", "correction"):
             return
@@ -1014,9 +1084,24 @@ class DialogueManager:
         if intent == "confusion":
             return BotAction(kind="ASK", clarify=True)
         if intent in ("decline_more", "end_call"):
+            if not session.hcp_confirmed:
+                # "Not at the moment" to the ready-check: nothing is logged yet, so there is
+                # nothing to wrap - postpone and close (domain team feedback, 2026-09-17).
+                session.phase = Phase.CLOSED
+                session.wrap_offered = True
+                return BotAction(kind="WRAP_UP", final=True, category="postpone")
             return self._offer_wrap(session)
-        if intent == "affirm" and not session.hcp_confirmed:
+        if intent == "affirm" and not session.hcp_confirmed and not session.hcp_confirm_asked:
             return BotAction(kind="ASK", intro=True)  # go-ahead -> ask who + account FIRST
+        if (not session.hcp_confirmed and not session.hcp_confirm_asked
+                and intent != "affirm"):
+            # The reply should name the HCP this call is for. "I met at Boston Medical Center"
+            # named an account only, and the debrief went on without ever checking who - so
+            # ask once ("was that Dr. Fulton?"); an affirmation, or naming them, confirms.
+            name = self._hcp_name(session)
+            if name and not _mentions_person(name, utt):
+                session.hcp_confirm_asked = True
+                return BotAction(kind="ASK", intro=True, category="confirm_hcp", text=name)
 
         # The rep named the HCP/account -> confirm them; derive the product SILENTLY from the
         # graph (no "is this INLEXZO?" — we already know it) and load the debrief.
@@ -1040,6 +1125,14 @@ class DialogueManager:
         return BotAction(kind="ACKNOWLEDGE", text=f"Got it — noted: {snippet}.")
 
     # ---- product-driven debrief queue (continuity + predefined product topics) ----
+
+    def _hcp_name(self, session) -> str:
+        if self._surfacer is not None and hasattr(self._surfacer, "hcp_name"):
+            try:
+                return self._surfacer.hcp_name(session) or ""
+            except Exception:
+                return ""
+        return ""
 
     def _products_for_hcp(self, session) -> list:
         # A pure in-memory READ, so it is allowed on a speculative pass too. Skipping it meant
@@ -1193,6 +1286,7 @@ class DialogueManager:
         silently skipping it. After _MAX_NODE_ASKS attempts we move on along the likely path
         WITHOUT recording an answer — a skipped question is recoverable, a fabricated answer
         in a clinical record is not."""
+        jump_line = self._apply_jump(session, qg)
         self._drain_known(session, qg)              # never ask what the rep already said
         node = session.qg_node
         for _ in range(_MAX_WALK_FORWARD):
@@ -1219,7 +1313,7 @@ class DialogueManager:
         # the next cross-visit continuity item. Continuity is consumed only when actually used.
         if not context_fact and session.continuity_context:
             context_fact = session.continuity_context.pop(0)
-        line = sayback_line(qg, session.qg_volunteered_now, len(session.transcript))
+        line = jump_line or sayback_line(qg, session.qg_volunteered_now, len(session.transcript))
         confirmed = "" if line else "; ".join(said_back(qg, v["node"], v["answer"])
                                               for v in session.qg_volunteered_now)
         return BotAction(kind="ASK", topic=qg.topic(node), node_id=node,
@@ -1228,6 +1322,34 @@ class DialogueManager:
                          # never a menu to choose from — see `fixed_topic` in apps/qa_cli.
                          topics_open=qg.branch_topics(node),
                          discussed=self._discussed_so_far(session))
+
+    def _apply_jump(self, session, qg: QueryGraph) -> str:
+        """Take the pending signal-driven jump, if any: the rep stated a state change the tree
+        has a transition for ("he's already got patients on it"), so the walk moves to the
+        transition's target and the stage follows. Returns the say-back line ("Got it - the HCP
+        already has patients on INLEXZO treatment.") so a misread jump is audible."""
+        jump = session.qg_signal
+        if not jump:
+            return ""
+        session.qg_signal = {}
+        target = jump.get("to", "")
+        if not target or qg.node(target) is None or qg.is_terminal(target):
+            return ""
+        session.qg_jumps.append(dict(jump))
+        session.qg_node = target
+        session.qg_asked = ""
+        stage = qg.stage_of(target)
+        if stage and stage != session.qg_stage:
+            session.qg_stage = stage
+            if (not getattr(session, "speculative", False) and session.identified_products
+                    and self._surfacer is not None
+                    and hasattr(self._surfacer, "set_product_stage")):
+                self._surfacer.set_product_stage(session, session.identified_products[0], stage)
+        meaning = qg.signals().get(jump.get("signal", ""), "")
+        if not meaning:
+            return ""
+        return (f"{_SAYBACK_OPENERS[len(session.transcript) % len(_SAYBACK_OPENERS)]} "
+                f"{meaning.rstrip('.')}.")
 
     def _attach_tree_question(self, session, action: BotAction) -> bool:
         """Carry the tree question in a reply that is not itself a tree question — a decline,
@@ -1239,6 +1361,9 @@ class DialogueManager:
         qg = self._graph(session)
         if qg is None:
             return False
+        line = self._apply_jump(session, qg)        # an AE turn may carry the jump too
+        if line:
+            action.confirmed_line = line
         node = session.qg_asked or session.qg_node
         if not node or qg.is_terminal(node):
             return False

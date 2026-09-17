@@ -124,7 +124,7 @@ def run_model(model: str, cases: list[dict], repeats: int, provider: str,
             # exactly what production builds: the recent window + the pending gate's hint +
             # the questions coming up (read for answers given ahead)
             recent = (_context(c, mode) + gate_hint(qg, c["node"])
-                      + ahead_hint(qg, qg.ahead(c["node"], _AHEAD_DEPTH)))
+                      + ahead_hint(qg, qg.ahead_with_topics(c["node"], _AHEAD_DEPTH)))
             t0 = time.perf_counter()
             try:
                 a: TurnAnalysis = clf.classify(c["rep"], recent)

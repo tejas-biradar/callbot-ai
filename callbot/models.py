@@ -287,6 +287,12 @@ class CallSession(BaseModel):
     # Answers the rep gave BEFORE the tree asked ({node: answer}). Applied, without asking,
     # when the walk reaches the node - a colleague does not re-ask what they were just told.
     qg_known: dict[str, str] = Field(default_factory=dict)
+    # Signal-driven jumps taken this call: [{signal, from, to}] (audit). The pending one,
+    # set by the classifier read and applied at the next ask, is `qg_signal`.
+    qg_jumps: list[dict] = Field(default_factory=list)
+    qg_signal: dict = Field(default_factory=dict)
+    # IDENTIFY asked "was that Dr. X?" once - never loop on it.
+    hcp_confirm_asked: bool = False
     # Transient, this turn only: what the classifier READ (intent, gate_answer, ...), for
     # diagnosis in exports. Never used for routing.
     last_read: dict = Field(default_factory=dict)
@@ -421,6 +427,10 @@ class TurnAnalysis(BaseModel):
     # The rep's own words that answer the pending gate (evidence: the same words cannot also
     # be the answer to a later question).
     gate_quote: str = ""
+    # A state change the rep plainly stated, from the closed set the tree defines for the
+    # pending question's `transitions` ("patients_on_treatment"). The walk JUMPS to the
+    # transition's target. "" when none.
+    signal: str = ""
     # dialogue intent (closed set above) — what the rep is DOING this turn. Drives routing.
     intent: str = "provide_info"
     # discrete free-form facts stated this turn (patient, demo request, scheduled procedure)

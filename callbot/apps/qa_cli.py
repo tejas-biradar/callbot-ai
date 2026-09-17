@@ -62,6 +62,13 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
     if avoid:
         avoid_note = " Don't reuse wording from these recent replies: " + "; ".join(avoid) + "."
     if kind == "WRAP_UP":
+        if final and category == "postpone":
+            return (
+                safety + "The rep said they can't do the debrief right now. In ONE short, warm "
+                "sentence say that's no problem and you'll be here whenever they're ready. "
+                "Ask nothing, log nothing, and do NOT say anything was saved.",
+                f'Rep just said: "{utt}"\nYour reply:',
+            )
         if final:
             return (
                 safety + "The visit is already fully logged and the rep has nothing more to "
@@ -265,6 +272,14 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
                 f"the product '{question}'. In ONE short, natural sentence, CONFIRM with the "
                 "rep that this visit was about that product (e.g. 'Looks like this was about "
                 "INLEXZO — that right?'). Just confirm; ask nothing else.",
+                f'Rep just said: "{utt}"\nYour reply:',
+            )
+        if intro and category == "confirm_hcp":
+            return (
+                safety + "The rep answered the 'who did you see' question without naming the "
+                f"HCP this call is logging for: {question or 'the HCP'}. In ONE short, natural "
+                "sentence, check that this visit was with them (e.g. 'Just to confirm - that "
+                "was Dr. Fulton?'). Ask only that; name no product.",
                 f'Rep just said: "{utt}"\nYour reply:',
             )
         if intro and category == "product":

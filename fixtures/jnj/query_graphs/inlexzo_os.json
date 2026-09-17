@@ -18,7 +18,7 @@
     "expects": "What the classifier must read from the rep's reply on this node: 'closed_answer' (one of the gate's 'on' keys; a bare yes/no/ongoing read IN CONTEXT) or 'free_text' (a fact to capture). Gate turns therefore need only a closed-set read, not the full intent analysis.",
     "topic_vs_line": "'topic' is the debrief INTENT handed to the phraser as BotAction.topic. 'source_text' is the domain team's wording, kept for traceability. Neither is spoken verbatim - the phraser renders it as a natural debrief prompt. Topics are kept short on purpose: they are prompt tokens on the latency path.",
     "stage_persistence": "Stages live on the HCP x product edge in the graph. Written by the end-of-call writeback (WRITEBACK role, off-path), read at IDENTIFY to select 'entry'. A stage is NOT monotonic (monitoring -> discontinued -> new patient).",
-    "transitions": "Signal-driven jumps for when the rep volunteers a state change mid-branch ('he's decided to go ahead'). Signals are the closed set in 'signals'.",
+    "transitions": "Signal-driven jumps for when the rep volunteers a state change mid-branch. Signals are the closed set in 'signals', written as the bot SAYS them back ('Got it - the HCP already has patients on INLEXZO treatment'). The classifier is offered only the signals the pending node has transitions for; the walk jumps to the target and the stage follows it. 'patients_on_treatment' takes a first contact straight to monitoring - without it, an HCP with active patients was walked through 'has he decided to prescribe?' (domain team feedback, 2026-09-17).",
     "compliance": "Never capture patient names or identifiers - case counts and dates are fine. A capture that lands in a category with safety_route=true ALSO routes through the AE tripwire; the category never replaces the safety queue.",
     "say": "Per-gate map {answer: how the bot SAYS that answer back} when the rep gave it before being asked ('the script's in'). Short and spoken, in the domain team's words; the bot prefixes it ('Got it — the script's in.') to the next question. Without it the model words the say-back itself, more slowly.",
     "answers": "Per-gate map {answer: what that answer MEANS}. Handed to the classifier with the closed set so it chooses by meaning: on a barrier gate the labels are inverted relative to natural affirmation ('squared away' answers 'any barriers?' with NO), which is where misreads came from. Phrasing never uses these - they are comprehension aids only."
@@ -44,6 +44,7 @@
     "wall_clock_p50 / p90 per node kind: gate vs capture vs topic"
   ],
   "signals": {
+    "patients_on_treatment": "the HCP already has patients on INLEXZO treatment",
     "eligible_patient_identified": "The HCP now has a specific eligible (NMIBC, BCG-unresponsive) patient in mind.",
     "hcp_decided_to_prescribe": "The HCP has decided to prescribe / use INLEXZO for an eligible patient."
   },
@@ -254,6 +255,7 @@
       "say": {"yes": "there's a patient in mind", "no": "no patient for it right now"},
       "source_text": "Root split: 'No patient currently identified' vs 'Eligible patient exists'.",
       "likely": "yes",
+      "transitions": [{"when": "patients_on_treatment", "to": "g_treatment_ongoing"}],
       "on": {
         "yes": {
           "to": "g_hcp_prescribing",
@@ -275,9 +277,10 @@
       "derived": true,
       "expects": "closed_answer",
       "topic": "whether the HCP has decided to go ahead with INLEXZO for that patient",
-      "say": {"yes": "the decision is to go ahead", "no": "holding off on prescribing for now"},
+      "say": {"yes": "the decision is to go ahead", "no": "no decision to prescribe yet"},
       "source_text": "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.",
       "likely": "no",
+      "transitions": [{"when": "patients_on_treatment", "to": "g_treatment_ongoing"}],
       "on": {
         "yes": {
           "to": "g_patient_barrier",
@@ -289,8 +292,8 @@
         }
       },
       "answers": {
-        "yes": "the HCP has decided to go ahead / prescribe for that patient",
-        "no": "the HCP has not decided / is holding off"
+        "yes": "the rep SAYS the HCP has decided to go ahead / will prescribe for that patient (interest alone is not a decision)",
+        "no": "the rep SAYS the HCP has not decided, is holding off or declined. Being interested, considering, thinking about it, or waiting on formulary/approval/scheduling is NOT this - then the decision is simply not stated"
       }
     },
     "t_awareness": {
@@ -305,7 +308,7 @@
       "kind": "topic",
       "stage": "no_patient",
       "expects": "free_text",
-      "topic": "how well the HCP knows the eligible profile (BCG-unresponsive NMIBC)",
+      "topic": "which criteria the HCP uses to decide a patient is eligible for INLEXZO",
       "source_text": "Eligible patient profile understanding",
       "next": "t_current_preference"
     },

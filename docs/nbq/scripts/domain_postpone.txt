@@ -1,0 +1,7 @@
+# From the domain team's live test, 2026-09-17. The rep declines the ready-check. The bot
+# must NOT carry on into the tree; it says no problem and the call closes with nothing logged.
+@expect never-asks=g_patient_identified
+@expect no-commitments
+@expect no-adverse-event
+Not at the moment
+@end
