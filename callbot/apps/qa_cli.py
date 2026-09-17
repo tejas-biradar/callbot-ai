@@ -208,7 +208,9 @@ def _bot_prompt(kind: str, utt: str, question: str = "", avoid: list[str] | None
             return (
                 safety + "Your last line confused the rep. In ONE short, friendly sentence, "
                 "back up and say you're just logging this visit and they can tell you "
-                "whatever's next. Do NOT list options or categories.",
+                "whatever's next. Do NOT list options or categories, give no examples, and "
+                "put nothing in parentheses - '(products, samples, access...)' is a menu, "
+                "and a menu restarts the debrief.",
                 f'Rep just said: "{utt}"\nYour reply:',
             )
         if topic and fixed_topic:
