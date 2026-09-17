@@ -343,3 +343,19 @@ def test_the_whole_opener_is_who_they_saw_not_an_answer(qg):
     utt = "Back from Fulton's - he's got a patient and he's decided to go ahead with it."
     kept = usable_ahead(qg, offered, "", _a(ahead=[f"{entry}=yes | he's got a patient"]), utt)
     assert kept == {entry: "yes"}
+
+
+def test_a_whole_reply_quoted_for_the_gate_does_not_swallow_a_distinct_ahead_answer(qg):
+    """Round 8 live: gate_quote was the whole reply, so "he's going ahead" looked like the
+    gate's own evidence and was dropped - and "has he decided?" was asked again."""
+    utt = "There's a patient, and he's going ahead."
+    kept = usable_ahead(qg, qg.ahead("g_patient_identified", 3), "g_patient_identified",
+                        _a("yes", utt, ["g_hcp_prescribing=yes | he's going ahead"]), utt)
+    assert kept == {"g_hcp_prescribing": "yes"}
+
+
+def test_but_a_gate_quote_with_nothing_of_its_own_still_refuses_the_reuse(qg):
+    kept = usable_ahead(qg, qg.ahead("g_rx_completed", 3), "g_rx_completed",
+                        _a("yes", "Yes, it's in", ["g_access_complete=yes | it's in"]),
+                        "Yes, it's in.")
+    assert kept == {}

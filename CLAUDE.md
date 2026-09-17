@@ -185,8 +185,11 @@ is equal to mini and ~116 ms faster.
   the script's in.") prefixed to the SAME pre-phrased question a plain turn reuses, so
   say-back turns stay on the fast path. Without `say` the model words it (`confirmed`, a fresh
   phrasing call; `nbq validate` warns). Prompt rules alone
-  invented answers on 1/3 of held-out runs; with the evidence check ~1/140 (`ahead_eval`), at
-  the price of misses (~25%: the rep is asked once more). Known limit: a reply entirely about
+  invented answers on 1/3 of held-out runs; with the evidence check ~1-3/144 (`ahead_eval`),
+  at the price of misses (~15%: the rep is asked once more). Two gates may share one reply
+  when the gate's quoted evidence has words of its own beyond the ahead quote (`_own_words`:
+  "there's a patient, AND he's going ahead"); an open question's answer still claims the
+  whole reply. Known limit: a reply entirely about
   later questions can still be read as answering the pending gate; and ANY on-topic reply
   counts as answering an open question (elaborating the barrier "answers" how it is addressed).
   **Safety detection reads the REP's words only** (write-back `detect_adverse_event` and the

@@ -209,6 +209,27 @@ def _same_evidence(a: str, b: str) -> bool:
     return bool(wa and wb) and len(wa & wb) >= 0.5 * min(len(wa), len(wb))
 
 
+# Words that carry no answer of their own, for `_own_words`: connectives, bare polarity,
+# pronouns and auxiliaries. "Yes, he's got someone in mind" minus "someone in mind" must leave
+# nothing - "he" and "got" are not evidence of a second answer.
+_FILLER = {"and", "but", "so", "also", "then", "the", "an", "it", "its", "is", "was", "to",
+           "of", "on", "in", "for", "with", "too", "plus", "um", "uh", "oh", "well", "just",
+           "yes", "yeah", "yep", "yup", "no", "nope", "nah", "not", "ok", "okay", "sure",
+           "he", "she", "they", "we", "you", "his", "her", "their", "him", "them", "that",
+           "this", "there", "here", "got", "get", "has", "have", "had", "are", "were", "be",
+           "been", "do", "does", "did", "really", "actually", "now", "still", "already"}
+
+
+def _own_words(evidence: str, quote: str) -> bool:
+    """Does `evidence` (a claim's quoted words) say something BEYOND `quote`? The model often
+    quotes the WHOLE reply for the pending gate - "There's a patient, and he's going ahead" -
+    and then the ahead answer "he's going ahead" looked like the same evidence and was
+    dropped (the bot asked "has he decided?" again; live, round 8). "There's a patient" is the
+    gate's own evidence, so both stand. "Yes, it's in" against "it's in" leaves only "yes":
+    nothing of its own, so the ahead answer is still refused."""
+    return bool(_words(evidence) - _words(quote) - _FILLER)
+
+
 def _elaborates(qg, gate: str, answer: str, node: str) -> bool:
     """May the same words answer this gate AND the open question its answer leads to?
 
@@ -298,7 +319,11 @@ def usable_ahead(qg, offered: list[str], pending: str, analysis,
         if nid not in stated or nid in excluded:  # out what lies behind its other outcomes
             continue
         ans, quote = stated[nid]
+        # the own-words exception is for two GATES sharing one reply ("there's a patient, and
+        # he's going ahead") - never for an open question, whose answer claims the whole reply
         if any(_same_evidence(quote, ev) and not _elaborates(qg, cn, ca, nid)
+               and not (cn == pending and qg.is_gate(pending) and qg.is_gate(nid)
+                        and _own_words(ev, quote))
                for cn, ca, ev in claims):
             continue
         out[nid] = ans
