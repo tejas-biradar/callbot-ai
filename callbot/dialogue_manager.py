@@ -220,9 +220,7 @@ _FILLER = {"and", "but", "so", "also", "then", "the", "an", "it", "its", "is", "
            "been", "do", "does", "did", "really", "actually", "now", "still", "already"}
 
 
-_POLARITY = {"yes", "yeah", "yep", "yup", "no", "nope", "nah", "ok", "okay", "sure"}
 _CONJUNCTION = re.compile(r"\b(and|but|plus|also|then|though|although|while)\s+$")
-_PUNCT_BREAK = re.compile(r"[,;.!?\u2014\u2013-]\s*$")
 
 
 def _new_clause(utterance: str, quote: str) -> bool:
@@ -230,10 +228,9 @@ def _new_clause(utterance: str, quote: str) -> bool:
 
     "There's a patient, AND he's going ahead" states two things; "a patient he's thinking
     about" states one, and its second half is not a second answer (live, round 10: recorded
-    as "holding off on prescribing"). A conjunction always starts one. Punctuation alone
-    does only after something more than a bare yes/no: "Still on it, nothing to flag" yes;
-    "Yes, he's got someone in mind" no - that "yes" is the pending answer, not a statement
-    the rest is added to. A quote that cannot be located is treated as not starting one."""
+    as "holding off on prescribing"). Only an explicit conjunction ("and", "but", "though",
+    ...) or the start of the reply counts. A quote that cannot be located is treated as not
+    starting one."""
     words = _EVIDENCE_WORD.findall((quote or "").lower())[:2]
     if not words:
         return False
@@ -245,15 +242,12 @@ def _new_clause(utterance: str, quote: str) -> bool:
         if len(words) > 1 and not any(u.group() == words[1] for u in toks[i + 1:i + 3]):
             continue
         before = low[:t.start()]
-        if not before.strip():
-            return True
-        if _CONJUNCTION.search(before):
-            return True
-        if _PUNCT_BREAK.search(before):
-            # "Still on it, nothing to flag" is two statements; "Yes, he's got someone in mind"
-            # is one answer with a bare yes in front of it
-            return bool(set(_EVIDENCE_WORD.findall(before)) - _POLARITY)
-        return False
+        # Only an explicit conjunction (or the start of the reply) counts. A comma alone was
+        # tried and reverted: "He's decided, he's going ahead" restates ONE answer in two
+        # clauses, and the second was recorded as "the script's in" / "no patient barrier"
+        # (live, round 11, 2/2 runs). The price is a reply like "Still on it, nothing to
+        # flag", where the second fact is now asked for.
+        return not before.strip() or bool(_CONJUNCTION.search(before))
     return False
 
 

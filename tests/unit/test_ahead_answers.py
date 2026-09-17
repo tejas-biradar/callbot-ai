@@ -110,7 +110,7 @@ def test_a_branch_the_reply_itself_ruled_out_is_dropped(qg):
 
 
 def test_an_accepted_ahead_answer_rules_out_what_lies_behind_its_other_answer(qg):
-    utt = "Yes, the room was double-booked, they've fixed that, next step is the rota."
+    utt = "Yes, the room was double-booked, and they've fixed that, and next step is the rota."
     kept = usable_ahead(qg, qg.ahead("g_workflow_barrier", 3), "g_workflow_barrier",
                         _a("yes", "the room was double-booked",
                            ["c_workflow_barrier=answered | the room was double-booked",
@@ -380,8 +380,12 @@ def test_a_bare_polarity_plus_comma_is_not_a_second_statement(qg):
     assert not _new_clause("Yes, he's got someone in mind.", "he's got someone in mind")
     assert not _new_clause("Yeah, one guy, BCG-unresponsive.", "one guy, BCG-unresponsive")
     assert _new_clause("No, and the order went in on Friday.", "the order went in on Friday")
-    assert _new_clause("Script's in, the PA came through yesterday.", "the PA came through")
-    assert _new_clause("Still on it, nothing to flag.", "nothing to flag")
+    # a comma alone is not enough: "He's decided, he's going ahead" restates one answer, and
+    # its second clause was recorded as "the script's in" (live, round 11) - so the price is
+    # a genuine second fact after a bare comma, which is asked for instead
+    assert not _new_clause("Script's in, the PA came through yesterday.", "the PA came through")
+    assert not _new_clause("Still on it, nothing to flag.", "nothing to flag")
+    assert not _new_clause("He's decided, he's going ahead.", "he's going ahead")
     # however the model splits its quotes, an inferred second gate answer is refused
     utt = "Yes, he's got someone in mind."
     kept = usable_ahead(qg, qg.ahead("g_patient_identified", 3), "g_patient_identified",
