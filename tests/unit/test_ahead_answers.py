@@ -395,3 +395,13 @@ def test_a_bare_polarity_plus_comma_is_not_a_second_statement(qg):
     kept = usable_ahead(qg, qg.ahead("g_workflow_barrier", 3), "g_workflow_barrier",
                         _a("no", "No", ["g_rx_completed=yes | the order went in on Friday"]), utt)
     assert kept == {"g_rx_completed": "yes"}
+
+
+def test_filler_between_the_conjunction_and_the_quote_does_not_hide_it():
+    from callbot.dialogue_manager import _new_clause
+    utt = "He's got a guy he's thinking about for this. And yeah he wants to move forward for that patient."
+    assert _new_clause(utt, "wants to move forward for that patient")
+    assert _new_clause("Nah, she's good to go on her end. And nope, practice side is squared away.",
+                       "practice side is squared away")
+    assert not _new_clause("He's decided, he's going ahead.", "going ahead")
+    assert not _new_clause("Yes, he's got someone in mind.", "someone in mind")

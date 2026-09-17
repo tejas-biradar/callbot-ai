@@ -220,6 +220,7 @@ _FILLER = {"and", "but", "so", "also", "then", "the", "an", "it", "its", "is", "
            "been", "do", "does", "did", "really", "actually", "now", "still", "already"}
 
 
+_CONJUNCTION_WORDS = {"and", "but", "plus", "also", "then", "though", "although", "while"}
 _CONJUNCTION = re.compile(r"\b(and|but|plus|also|then|though|although|while)\s+$")
 
 
@@ -242,12 +243,21 @@ def _new_clause(utterance: str, quote: str) -> bool:
         if len(words) > 1 and not any(u.group() == words[1] for u in toks[i + 1:i + 3]):
             continue
         before = low[:t.start()]
-        # Only an explicit conjunction (or the start of the reply) counts. A comma alone was
-        # tried and reverted: "He's decided, he's going ahead" restates ONE answer in two
-        # clauses, and the second was recorded as "the script's in" / "no patient barrier"
-        # (live, round 11, 2/2 runs). The price is a reply like "Still on it, nothing to
-        # flag", where the second fact is now asked for.
-        return not before.strip() or bool(_CONJUNCTION.search(before))
+        if not before.strip():
+            return True
+        # Only an explicit conjunction counts. A comma alone was tried and reverted: "He's
+        # decided, he's going ahead" restates ONE answer in two clauses, and the second was
+        # recorded as "the script's in" / "no patient barrier" (live, round 11, 2/2 runs). The
+        # price is a reply like "Still on it, nothing to flag", where the second fact is now
+        # asked for. Filler between the conjunction and the quoted words does not hide it:
+        # "... And yeah he wants to move forward" (post-merge stress: take rate 78% -> 49%).
+        while True:
+            m2 = re.search(r"([a-z0-9]+)\W*$", before)
+            if m2 and m2.group(1) in _FILLER and m2.group(1) not in _CONJUNCTION_WORDS:
+                before = before[:m2.start(1)]
+                continue
+            break
+        return bool(_CONJUNCTION.search(before))
     return False
 
 

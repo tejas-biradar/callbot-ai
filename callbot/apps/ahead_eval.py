@@ -232,6 +232,15 @@ CASES: list[dict] = [
      "bot": "Any patient you're considering for INLEXZO?",
      "rep": "He's got one patient he wants to start on it.", "gate": "yes", "ahead": set(),
      "acceptable": {"g_hcp_prescribing=yes"}},
+    # ---- stress-bank shape: two sentences joined by "And" plus filler ----
+    {"id": "h3_and_yeah_move_forward", "batch": "heldout3", "pending": "g_patient_identified",
+     "bot": "Any patient you're considering for INLEXZO?",
+     "rep": "He's got a guy he's thinking about for this. And yeah he wants to move forward for that patient.",
+     "gate": "yes", "ahead": {"g_hcp_prescribing=yes"}},
+    {"id": "h3_and_nope_squared_away", "batch": "heldout3", "pending": "g_patient_barrier",
+     "bot": "Anything on the patient side that might hold things up?",
+     "rep": "Nah, she's good to go on her end. And nope, practice side is squared away.",
+     "gate": "no", "ahead": {"g_workflow_barrier=no"}},
     # ---- a contradiction of something said ahead ----
     {"id": "corrects_ahead_access", "pending": "g_patient_barrier",
      "bot": "Anything on the patient side that might hold things up?",
