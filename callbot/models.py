@@ -373,6 +373,10 @@ class BotAction(BaseModel):
     # Answers recorded WITHOUT asking because the rep already gave them. Said back before the
     # question, so an answer the bot misheard is audible and the rep can correct it.
     confirmed: str = ""
+    # The same say-back as a READY spoken line ("Got it — the script's in.") when the tree
+    # defines the words. Prefixed to the phrased question by the API, so the question itself
+    # can be the pre-phrased one (speculation) instead of a fresh phrasing call.
+    confirmed_line: str = ""
 
 
 # Closed set of per-turn dialogue intents — the comprehension layer's read of what the rep
@@ -397,7 +401,6 @@ class TurnAnalysis(BaseModel):
     adverse_event: bool = False  # a PATIENT experienced a side effect/event (not HCP opinion)
     objection: bool = False  # HCP objection OR an access/formulary/payer barrier
     fills: list[str] = Field(default_factory=list)  # slots this utterance fills
-    sentiment: str = ""  # positive | neutral | negative | mixed | unknown
     # Closed-answer read of a GATE question: when the assistant's last line was a yes/no-style
     # gate ("any patient-level barriers?", "is the insertion scheduled?", "treatment ongoing?"),
     # this is the rep's answer. "" when the last line was not a gate or the reply doesn't answer

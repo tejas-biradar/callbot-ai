@@ -33,20 +33,19 @@ from callbot.registry import register
 def _is_correction(analysis) -> bool:
     """Is the rep revising an EARLIER answer (rather than answering the pending question)?
 
-    Conservative on purpose: a reply that ANSWERS the pending question is never a correction,
-    whatever else it is flagged as - that combination was a genuine answer misflagged, both as
-    `revises_earlier` and as `intent=correction`, and acting on it undoes a correct earlier
-    answer. Misreading a correction leaves one answer uncorrected; a false correction corrupts a
-    correct one."""
+    `intent=correction` is trusted; `revises_earlier` alone counts only when the reply does not
+    also answer the pending question. Measured with `apps/correction_eval` (19 cases x 5, scored
+    on what ends up in the record): this rule 0/95 wrong. Also refusing `intent=correction`
+    whenever the reply carries a pending answer left 6/95 wrong - real corrections ("sorry,
+    scratch that, he's still holding off") often carry a stray answer too, and were IGNORED,
+    leaving the answer the rep took back in the record. An applied revision is said back
+    (`_h_capture`), so a rare false one is heard and can be corrected."""
     if analysis is None:
         return False
-    if getattr(analysis, "gate_answer", "") or "":
-        # It answers the question on the table. Measured: real corrections never do, and
-        # "Actually no, the PA is still with the payer" to "is access sorted?" came back as
-        # intent=correction WITH gate_answer=no - undoing the (correct) previous answer.
-        return False
-    return ((getattr(analysis, "intent", "") or "") == "correction"
-            or bool(getattr(analysis, "revises_earlier", False)))
+    if (getattr(analysis, "intent", "") or "") == "correction":
+        return True
+    return bool(getattr(analysis, "revises_earlier", False)) and not (
+        getattr(analysis, "gate_answer", "") or "")
 
 
 def _drop_no_op_revision(session, analysis) -> None:
@@ -156,6 +155,20 @@ def ahead_hint(qg, offered: list[str], known: dict | None = None) -> str:
             "decided. Each thing the rep says answers ONE question: words that answer the "
             "question just asked are not also the answer to a later one. Never deduce one "
             "answer from another. [] if none.]")
+
+
+_SAYBACK_OPENERS = ("Got it —", "Okay —", "Noted —", "Right —")
+
+
+def sayback_line(qg, volunteered: list[dict], turn_index: int) -> str:
+    """One ready spoken line for the answers recorded without asking - only when the tree
+    gives spoken words for EVERY one of them (else "" and the model words it)."""
+    parts = [qg.say(v["node"], v["answer"]) for v in volunteered] if qg is not None else []
+    if not parts or not all(parts):
+        return ""
+    body = parts[0] if len(parts) == 1 else (", and ".join(parts) if len(parts) == 2
+                                              else "; ".join(parts))
+    return f"{_SAYBACK_OPENERS[turn_index % len(_SAYBACK_OPENERS)]} {body}."
 
 
 def said_back(qg, node: str, answer: str) -> str:
@@ -590,7 +603,7 @@ class DialogueManager:
         return " || ".join(parts) if parts else "(nothing captured yet)"
 
     def process_turn(self, session: CallSession, rep_utterance: str,
-                     speculative: bool = False) -> BotAction:
+                     speculative: bool = False, assume_intent: str = "") -> BotAction:
         """Process one rep utterance, update session state, return the next BotAction.
 
         `speculative=True` runs the LLM-FREE fast path (no classifier call): it assumes the
@@ -647,7 +660,8 @@ class DialogueManager:
 
         # ---- 5b. Comprehension: the LLM read of THIS turn (intent + AE + in_domain). One
         #          classifier call — the ONE already on the path; it yields the routing intent.
-        analysis = self._classify(session, rep_utterance, slot_tags, speculative=speculative)
+        analysis = self._classify(session, rep_utterance, slot_tags, speculative=speculative,
+                                  assume_intent=assume_intent)
         intent = analysis.intent or "provide_info"
         ae = analysis.adverse_event
 
@@ -738,7 +752,7 @@ class DialogueManager:
         return BotAction(kind="ASK")
 
     def _classify(self, session: CallSession, utt: str, slot_tags: dict,
-                  speculative: bool = False) -> TurnAnalysis:
+                  speculative: bool = False, assume_intent: str = "") -> TurnAnalysis:
         """The comprehension call (or a safe default when no classifier is wired / speculative).
         Folds fills/objection into the capture slot-tags; applies the fail-open AE + off-domain
         SAFETY backstops (the only regex left in the loop, and only as a safety net)."""
@@ -754,6 +768,11 @@ class DialogueManager:
             # control turns (a closing "yes/no", a go-ahead) match the real route and reuse the
             # fast speculative phrasing. Offline (no classifier) keeps the historical default.
             intent = self._speculative_intent(session) if speculative else "provide_info"
+            if speculative and assume_intent:
+                # A second speculative guess ("the rep is closing", "the rep is lost"), phrased
+                # in parallel so a control turn can reuse a ready reply too. Same routing code
+                # as the real turn - it only decides WHICH reply to pre-phrase.
+                intent = assume_intent
             in_domain = True
             # Off-domain backstop only on a SPECULATIVE pass (to mirror the real route's
             # DECLINE so they match). With NO classifier wired (offline DM unit tests) we keep
@@ -927,8 +946,10 @@ class DialogueManager:
     # ---- product-driven debrief queue (continuity + predefined product topics) ----
 
     def _products_for_hcp(self, session) -> list:
-        if getattr(session, "speculative", False):  # store read -> skip on a speculative pass
-            return []
+        # A pure in-memory READ, so it is allowed on a speculative pass too. Skipping it meant
+        # the opener's pre-phrased reply could never be the first tree question - every call's
+        # first turn paid classifier + a second phrasing (36/36 calls, p50 1.9 s). Writes (the
+        # persisted stage) stay guarded by `speculative` where they happen.
         if self._surfacer is not None and hasattr(self._surfacer, "products_for_hcp"):
             try:
                 return self._surfacer.products_for_hcp(session)
@@ -1102,10 +1123,11 @@ class DialogueManager:
         # the next cross-visit continuity item. Continuity is consumed only when actually used.
         if not context_fact and session.continuity_context:
             context_fact = session.continuity_context.pop(0)
-        confirmed = "; ".join(said_back(qg, v["node"], v["answer"])
-                              for v in session.qg_volunteered_now)
+        line = sayback_line(qg, session.qg_volunteered_now, len(session.transcript))
+        confirmed = "" if line else "; ".join(said_back(qg, v["node"], v["answer"])
+                                              for v in session.qg_volunteered_now)
         return BotAction(kind="ASK", topic=qg.topic(node), node_id=node,
-                         context_fact=context_fact, confirmed=confirmed,
+                         context_fact=context_fact, confirmed=confirmed, confirmed_line=line,
                          # upcoming questions: context for the phraser (don't stack/pre-empt),
                          # never a menu to choose from — see `fixed_topic` in apps/qa_cli.
                          topics_open=qg.branch_topics(node),
@@ -1266,6 +1288,9 @@ class DialogueManager:
                     session.qg_asked = undone
                     self._advance_graph(session, TurnAnalysis(intent="provide_info",
                                                               gate_answer=revised))
+                    # Recorded without the rep answering the question just asked - so say it
+                    # back like a volunteered answer: a misread correction is heard at once.
+                    session.qg_volunteered_now.insert(0, {"node": undone, "answer": revised})
                     nxt = self._next_followup(session)
                     if nxt is not None:
                         return nxt

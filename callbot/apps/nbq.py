@@ -315,6 +315,12 @@ def validate_tree(path: Path) -> tuple[list[str], list[str]]:
             if len(on) > cap:
                 warnings.append(f"{name(nid)} has {len(on)} answers; only the first {cap} "
                                 f"are prepared in advance, so the others will be slower.")
+            missing_say = [a for a in on if not ((n.get("say") or {}).get(a))]
+            if missing_say:
+                warnings.append(f"{name(nid)}: no 'say' (spoken form) for answer(s) "
+                                f"{', '.join(missing_say)} — when the rep gives that answer "
+                                "before being asked, the model words the say-back itself, "
+                                "more slowly.")
             if n.get("likely") not in on:
                 problems.append(f"{name(nid)}: 'likely' is '{n.get('likely')}' but the answers "
                                 f"are {sorted(on)}.")

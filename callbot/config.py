@@ -15,6 +15,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # background lanes (incall/extract) are deliberately NOT here — they run DURING the call and
 # have to finish inside the gap between turns.
 SLOW_ROLES: frozenset[str] = frozenset({"large", "writeback"})
+# The roles ON the turn path: the synchronous classifier and user-facing phrasing.
+HOT_ROLES: frozenset[str] = frozenset({"classifier", "small"})
 
 
 class Settings(BaseSettings):
@@ -51,6 +53,10 @@ class Settings(BaseSettings):
 
     # ---- provider API keys (env only; never committed) ----
     openai_api_key: str = ""
+    # OpenAI priority processing for the HOT roles only (classifier + phrasing): same model,
+    # same outputs, lower and steadier latency at a higher per-token price. "" = standard.
+    # Measured on this key: gpt-5.4-mini is served at "priority"; gpt-5.4-nano is not.
+    openai_service_tier_hot: str = ""
     google_api_key: str = ""
     anthropic_api_key: str = ""
 
@@ -211,6 +217,9 @@ class Settings(BaseSettings):
                      else self.minimax_extra_body)
             return {"base_url": self.minimax_base_url, "json_mode": self.minimax_json_mode,
                     "extra_body": dict(extra)}
+        if p == "openai":
+            tier = self.openai_service_tier_hot if role in HOT_ROLES else ""
+            return {"extra_body": {"service_tier": tier}} if tier else {}
         if p == "azure":
             return {"azure": {"endpoint": self.azure_openai_endpoint,
                               "api_version": self.azure_openai_api_version}}

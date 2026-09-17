@@ -202,8 +202,42 @@ def test_the_next_question_says_the_volunteered_answer_back():
     _identify(dm, sess, surf)
     action = dm.process_turn(sess, "There's a patient, and he's going ahead.")
     assert action.node_id == "g_patient_barrier"
-    meaning = QueryGraph.load(TREE).answer_meanings("g_hcp_prescribing")["yes"]
-    assert action.confirmed == meaning
+    # the tree gives the spoken form -> a ready line, and NO model say-back (so the question
+    # itself can be the pre-phrased one)
+    assert action.confirmed_line.endswith(QueryGraph.load(TREE).say("g_hcp_prescribing", "yes") + ".")
+    assert action.confirmed == ""
+
+
+def test_without_a_spoken_form_the_model_words_the_say_back():
+    """A tree without `say` (the mini test tree): no ready line, the model says it back."""
+    from callbot.dialogue_manager import sayback_line, said_back
+    from tests.unit.test_dialogue_graph import GRAPH
+    mini = QueryGraph(GRAPH)
+    assert sayback_line(mini, [{"node": "g_second", "answer": "yes"}], 0) == ""
+    assert said_back(mini, "g_second", "yes")
+
+
+def test_the_ready_line_varies_its_opener_and_joins_two_answers(qg):
+    from callbot.dialogue_manager import sayback_line
+    one = sayback_line(qg, [{"node": "g_rx_completed", "answer": "yes"}], 0)
+    two = sayback_line(qg, [{"node": "g_patient_identified", "answer": "yes"},
+                            {"node": "g_hcp_prescribing", "answer": "yes"}], 1)
+    assert one == "Got it — the script's in."
+    assert two.startswith("Okay — ") and ", and " in two and two.endswith(".")
+    # one answer without a spoken form -> no ready line at all (never half-said)
+    assert sayback_line(qg, [{"node": "g_rx_completed", "answer": "yes"},
+                             {"node": "c_rx_blocker", "answer": "answered"}], 0) == ""
+
+
+def test_a_ready_say_back_is_prefixed_and_the_questions_own_opener_dropped():
+    from callbot.apps.api import _actions_match, _with_sayback
+    from callbot.models import BotAction
+    assert _with_sayback("Got it — the script's in.", "Got it—is access sorted?") ==         "Got it — the script's in. Is access sorted?"
+    assert _with_sayback("Okay — the site's all set.", "is the prescription in yet?") ==         "Okay — the site's all set. Is the prescription in yet?"
+    assert _with_sayback("", "Any workflow barriers?") == "Any workflow barriers?"
+    plain = BotAction(kind="ASK", topic="whether access is sorted", node_id="g_access_complete")
+    said = plain.model_copy(update={"confirmed_line": "Got it — the script's in."})
+    assert _actions_match(said, plain)            # same pre-phrased question is reusable
 
 
 def test_the_phrasing_prompt_says_it_back_and_does_not_ask_it():

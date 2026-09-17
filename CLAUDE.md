@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 444 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 452 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -59,6 +59,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --models gpt
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --suite free --models gpt-5.4-nano --repeats 2
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.writeback_eval --repeats 3
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.ahead_eval --repeats 3   # answers given ahead: misses vs INVENTIONS, held-out batches
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.correction_eval --repeats 3   # corrections vs look-alike answers, scored on what lands in the RECORD
 ```
 A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
 11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
@@ -156,13 +157,16 @@ is equal to mini and ~116 ms faster.
   **Interruptions keep the question** (`_attach_tree_question`: DECLINE / RECAP / clarify /
   AE_ACK re-carry the pending node without spending an ask) and a yes/no gate that exhausts
   its asks STOPS the walk — never follow the `likely` branch on no answer.
-  **Corrections** (`_is_correction`: `intent=correction` or `revises_earlier`, and NEVER when
-  the reply also carries a `gate_answer` — answering the pending question was measured to be a
-  genuine answer every time, while a false correction undoes a correct one) undo the last
-  recorded answer (`qg_history`) and apply `revised_answer` when the correction states it. A
-  "revision" to the answer ALREADY recorded is a normal turn (`_drop_no_op_revision`); a
-  `gate_answer` is cleared when no yes/no question is pending (it blocked a real correction);
-  a correction with nothing to undo re-carries the pending question.
+  **Corrections** (`_is_correction`: an explicit `intent=correction` is trusted; `revises_earlier`
+  alone counts only WITHOUT a `gate_answer`) undo the last recorded answer (`qg_history`) and
+  apply `revised_answer` when the correction states it — and SAY the revision back like a
+  volunteered answer, so a misread one is heard. The rule is measured on what ends up in the
+  record (`apps/correction_eval`, 19 cases: real corrections, look-alike answers, controls):
+  0/95 wrong. The alternative "never a correction when a pending answer is present" (briefly
+  committed) left 6/95 retracted answers in the record — real corrections carry a stray pending
+  answer ~20% of the time. A "revision" to the answer ALREADY recorded is a normal turn
+  (`_drop_no_op_revision`); a `gate_answer` is cleared when no yes/no question is pending (it
+  blocked a real correction); a correction with nothing to undo re-carries the pending question.
   **Answers given AHEAD** ("there's a patient AND he's going ahead"): the classifier sees the
   questions `_AHEAD_DEPTH`=3 answers deep on every branch (`ahead_hint`) and returns
   `ahead_answers` as `id=answer | quote`. `usable_ahead` keeps one only if the quote is in the
@@ -173,8 +177,12 @@ is equal to mini and ~116 ms faster.
   saw, not an answer. When the PENDING gate went unanswered, nothing that exists only behind
   one of its answers is banked (`QueryGraph.depends_on`). Kept answers are banked (`qg_known`),
   recorded when the walk reaches them
-  (`_drain_known` → `_record_answer`, the single recording path) and SAID BACK
-  (`BotAction.confirmed`) so a misreading is audible and correctable. Prompt rules alone
+  (`_drain_known` → `_record_answer`, the single recording path) and SAID BACK so a misreading
+  is audible and correctable. The tree gives the SPOKEN form per gate answer (`say`: "the
+  script's in"); with it the say-back is a ready line (`BotAction.confirmed_line`, "Got it —
+  the script's in.") prefixed to the SAME pre-phrased question a plain turn reuses, so
+  say-back turns stay on the fast path. Without `say` the model words it (`confirmed`, a fresh
+  phrasing call; `nbq validate` warns). Prompt rules alone
   invented answers on 1/3 of held-out runs; with the evidence check ~1/140 (`ahead_eval`), at
   the price of misses (~25%: the rep is asked once more). Known limit: a reply entirely about
   later questions can still be read as answering the pending gate; and ANY on-topic reply
@@ -194,13 +202,18 @@ is equal to mini and ~116 ms faster.
   **Coverage is a HYBRID LLM judgment, never hard-coded skip rules**: on-path the phraser sees
   the open pool + what's discussed and picks the next genuinely-open topic (skip covered,
   re-ask per-patient); off-path §4a prunes covered topics from the queue.
-- **Latency — classifier OFF the blocking path (speculation)**: every turn, the API phrases an
-  LLM-FREE phase-default action (`process_turn(..., speculative=True)`; phase-aware intent,
-  store-free, side-effect-free) IN PARALLEL with the real nano classifier; if the real route
-  matches (the common CAPTURE case), the speculative phrasing is reused → wall-clock ~0.9s
-  (was ~1.7s). Divergence safely re-phrases (never wrong, never slower than baseline); falls
-  back to the sync path on any error. Phrasing always degrades to the instant PassthroughPhraser
-  if the live model stalls.
+- **Latency — classifier OFF the blocking path (speculation)**: every turn, the API phrases
+  candidate replies IN PARALLEL with the real classifier and reuses one when the real route
+  matches (`_actions_match`): the LLM-FREE phase-default action (`process_turn(...,
+  speculative=True)`), every outcome of a pending gate (`gate_candidates`), and two CONTROL
+  guesses phrased with `assume_intent` — the wrap-up offer and a clarification (10% + 7% of
+  stress turns). At IDENTIFY the extra guess is the tree's first question: the speculative
+  pass may READ the store (`_products_for_hcp`), it only never writes. Measured on stress
+  (36 calls, noise + answers ahead): hit rate 47% → 74%, opener turns 0/36 → 36/36 reused,
+  wall p50 1,669 → 1,175 ms, ~4 candidates/turn (tokens, not wall-clock). Divergence safely
+  re-phrases; falls back to the sync path on any error; phrasing degrades to the instant
+  PassthroughPhraser if the live model stalls. `OPENAI_SERVICE_TIER_HOT=priority` puts only
+  the two hot roles on OpenAI priority processing (same model/outputs).
 - **Three slow/background lanes (all OFF the latency path)** — in `session.py`:
   1. **§4a in-call reasoning** (`reasoner`, INCALL): continuous propose/dispose between
      turns, consumed opportunistically — surfaces relevant barriers AND judges product-checklist
@@ -266,7 +279,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (444 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (452 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

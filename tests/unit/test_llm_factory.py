@@ -315,3 +315,13 @@ class TestTwoSpeedClientOptions:
             "reasoning_split": True}
         assert build_llm_from_settings(s, "small")._inner._extra_body == {
             "thinking": {"type": "disabled"}}
+
+
+def test_priority_tier_applies_to_the_turn_path_only():
+    from callbot.config import Settings
+    st = Settings(openai_service_tier_hot="priority")
+    assert st.client_options_for("openai", "classifier") == {"extra_body": {"service_tier": "priority"}}
+    assert st.client_options_for("openai", "small") == {"extra_body": {"service_tier": "priority"}}
+    assert st.client_options_for("openai", "writeback") == {}
+    assert st.client_options_for("openai", "extract") == {}
+    assert Settings(openai_service_tier_hot="").client_options_for("openai", "classifier") == {}

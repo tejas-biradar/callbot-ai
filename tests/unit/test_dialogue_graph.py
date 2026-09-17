@@ -869,10 +869,10 @@ def test_C_a_misflagged_revision_that_also_answers_the_question_is_treated_as_th
 
 @pytest.mark.parametrize("analysis, expected", [
     (TurnAnalysis(intent="correction"), True),
-    # answering the question on the table is never a correction - measured: "Actually no,
-    # the PA is still with the payer" (to "is access sorted?") came back like this and undid
-    # the previous, correct answer; real corrections never carried a pending answer (0/42)
-    (TurnAnalysis(intent="correction", gate_answer="no"), False),
+    # an explicit correction is trusted even with a stray pending answer: real corrections
+    # carry one ~20% of the time, and refusing them left the retracted answer in the record
+    # (apps/correction_eval: 6/95 wrong vs 0/95)
+    (TurnAnalysis(intent="correction", gate_answer="no"), True),
     (TurnAnalysis(intent="provide_info", revises_earlier=True), True),
     (TurnAnalysis(intent="provide_info", revises_earlier=True, gate_answer="no"), False),
     (TurnAnalysis(intent="provide_info", gate_answer="no"), False),
@@ -932,3 +932,58 @@ def test_C_with_no_question_pending_a_stray_gate_answer_does_not_block_a_correct
     assert sess.qg_path == ["g_start:no", "g_second:no"] and not sess.qg_asked
     dm.process_turn(sess, "actually yes, the date is set now")
     assert sess.qg_path == ["g_start:no", "g_second:yes"]
+
+
+# ---- speculation: an assumed intent pre-phrases the SAME action the real route takes ----
+
+def _real_vs_guess(prepare, utt, intent):
+    """Run one turn for real (classifier says `intent`) and once speculatively assuming it,
+    from the same state; return both actions."""
+    surf = FakeSurfacer()
+    real_dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info"),
+                                  TurnAnalysis(intent=intent)]), surf)
+    sess = _session()
+    prepare(real_dm, sess, surf)
+    guess_sess = sess.model_copy(deep=True)
+    real = real_dm.process_turn(sess, utt)
+    guess = real_dm.process_turn(guess_sess, utt, speculative=True, assume_intent=intent)
+    return real, guess
+
+
+@pytest.mark.parametrize("intent, utt", [("decline_more", "that's the lot"),
+                                         ("confusion", "you've lost me")])
+def test_speculating_a_control_intent_matches_the_real_route(intent, utt):
+    from callbot.apps.api import _actions_match
+    real, guess = _real_vs_guess(_identify, utt, intent)
+    assert real.kind == guess.kind and _actions_match(real, guess), (real, guess)
+
+
+def test_the_opener_guess_reaches_the_first_tree_question():
+    """0/36 opener turns reused a pre-phrased reply: the speculative pass could not read the
+    store, so it never loaded the tree and never matched the real first question."""
+    from callbot.apps.api import _actions_match
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([TurnAnalysis(intent="provide_info")]), surf)
+    real_sess, guess_sess = _session(), _session()
+    real = dm.process_turn(real_sess, "I saw Dr. Smith at County Urology")
+    guess = dm.process_turn(guess_sess, "I saw Dr. Smith at County Urology", speculative=True,
+                            assume_intent="provide_info")
+    assert guess.node_id == "g_start" and _actions_match(real, guess)
+    assert surf.stages == []                     # the speculative pass persisted nothing
+
+
+def test_C_an_applied_revision_is_said_back():
+    """A revision is recorded without the rep answering the question just asked - like a
+    volunteered answer, it is said back so a misread correction is heard and fixed."""
+    surf = FakeSurfacer()
+    dm = _dm(FakeClassifier([
+        TurnAnalysis(intent="provide_info"),
+        TurnAnalysis(intent="provide_info", gate_answer="no"),
+        TurnAnalysis(intent="correction", revises_earlier=True, revised_answer="yes"),
+    ]), surf)
+    sess = _session()
+    _identify(dm, sess, surf)
+    dm.process_turn(sess, "nothing blocking")
+    action = dm.process_turn(sess, "sorry, scratch that, the payer is blocking it")
+    assert sess.qg_path == ["g_start:yes"]
+    assert action.node_id == "c_why" and action.confirmed

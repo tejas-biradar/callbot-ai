@@ -122,6 +122,11 @@ class QueryGraph:
                 out.append((k, to, str(e.get("set_stage") or "")))
         return out
 
+    def say(self, nid: str, answer: str) -> str:
+        """The spoken form of a gate answer ("the script's in"), for saying a volunteered answer
+        back before the next question. "" when the tree does not define one."""
+        return str(((self._nodes.get(nid) or {}).get("say") or {}).get(answer) or "")
+
     def answer_meanings(self, nid: str) -> dict[str, str]:
         """{answer: what it means} for a gate - the comprehension aid handed to the classifier
         alongside the closed set. Empty when the graph does not define them."""

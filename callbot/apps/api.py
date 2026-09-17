@@ -292,6 +292,10 @@ _SENT_END = re.compile(r"(.+?[.!?])\s", re.DOTALL)  # flush a sentence once whit
 # Cap on speculative phrasings per turn (1 phase-default + up to N gate outcomes). They run
 # in parallel with the classifier, so they cost tokens, not wall-clock.
 _MAX_SPEC = 3
+# Control turns worth pre-phrasing too, measured on stress round 4 (358 turns): the wrap-up
+# offer ("that's the lot") was 10% of turns and a clarification ("you've lost me") 7% - each
+# paying classifier + a second phrasing call (~1.8 s) instead of reusing a ready reply.
+_CONTROL_SPEC = ("decline_more", "confusion")
 
 
 def _prepare_turn(s, cs: "_Sess", sid: str, utt: str):
@@ -367,6 +371,20 @@ def _prompt_for(a, utt: str, recent: list, transcript: list) -> tuple[str, str]:
                        confirmed=a.confirmed)
 
 
+# A phrased question's own opener, dropped when a say-back line is put in front of it
+# ("Got it — the script's in. Got it—is access sorted?" -> "... Is access sorted?").
+_OPENER_RE = re.compile(r"^(got it|okay|ok|great|understood|noted|sounds good|right|perfect|"
+                        r"thanks|alright)\s*[—–\-,:.!]*\s*", re.IGNORECASE)
+
+
+def _with_sayback(line: str, reply: str) -> str:
+    """Prefix the ready say-back line to the phrased question."""
+    if not line:
+        return reply
+    body = _OPENER_RE.sub("", reply.strip(), count=1).strip() or reply.strip()
+    return f"{line} {body[:1].upper() + body[1:]}"
+
+
 def _actions_match(a, b) -> bool:
     """Do two actions render to the SAME reply? (so the speculative phrasing is reusable.)"""
     if a is None or b is None or a.kind != b.kind:
@@ -376,6 +394,8 @@ def _actions_match(a, b) -> bool:
         bid = b.agenda_item.id if b.agenda_item else None
         # context_fact changes the rendered sentence, so a speculative phrasing without it is
         # NOT reusable for an action that carries one.
+        # `confirmed_line` is deliberately NOT compared: it is a ready prefix applied after
+        # phrasing, so a say-back turn reuses the same pre-phrased question as a plain one.
         return ((a.topic, a.intro, a.clarify, a.category, aid, a.context_fact, a.confirmed)
                 == (b.topic, b.intro, b.clarify, b.category, bid, b.context_fact, b.confirmed))
     return ((a.text or "") == (b.text or "") and a.final == b.final and a.recall == b.recall
@@ -418,9 +438,20 @@ def _spec_candidates(s, snap, utt: str, recent: list) -> list:
             gc = s.dialogue_manager.gate_candidates(snap)
         except Exception:
             gc = []
+        # control-turn guesses each need the PRE-turn state too. At IDENTIFY the default guess
+        # is the go-ahead ("yes, ready"); most openers name the HCP instead, which loads the
+        # tree and asks its first question - so that is the extra guess there.
+        guesses = (("provide_info",) if snap.phase == "identify" else _CONTROL_SPEC)
+        bases = [snap.model_copy(deep=True) for _ in guesses]
         add(s.dialogue_manager.process_turn(snap, utt, speculative=True))
         for cand in gc[:_MAX_SPEC]:
             add(cand)
+        for intent, base in zip(guesses, bases):
+            try:
+                add(s.dialogue_manager.process_turn(base, utt, speculative=True,
+                                                    assume_intent=intent))
+            except Exception:
+                pass
     except Exception:
         return out
     return out
@@ -588,6 +619,7 @@ def turn(sid: str, req: TurnReq):
                                       context_fact=a.context_fact,
                                       confirmed=a.confirmed)
             reply, ttft, total = _phrase(s.small_llm, s.compliance, sysp, userp)
+        reply = _with_sayback(getattr(a, "confirmed_line", ""), reply)
         out = _finalize_turn(s, cs, sid, a, utt, reply, ttft, total)
     out.update({"reply": reply, "via_4a": used_4a, "rolling_applied": rolled,
                 "followup": a.followup, "category": a.category,
@@ -599,7 +631,7 @@ def turn(sid: str, req: TurnReq):
                 "context_fact": a.context_fact,
                 # answers recorded without asking (the rep already said them), and answers
                 # banked for questions not reached yet
-                "confirmed": a.confirmed,
+                "confirmed": a.confirmed or getattr(a, "confirmed_line", ""),
                 "qg_volunteered": [v["node"] for v in cs.session.qg_volunteered_now],
                 "qg_known": dict(cs.session.qg_known),
                 # what the classifier read this turn - diagnosis only
@@ -640,6 +672,9 @@ def turn_stream(sid: str, req: TurnReq):
         ttft = None
         buf = ""
         emitted: list[str] = []
+        if getattr(a, "confirmed_line", ""):        # ready say-back: first sentence, instantly
+            emitted.append(a.confirmed_line)
+            yield f"event: token\ndata: {json.dumps({'text': a.confirmed_line + ' '})}\n\n"
         stream = trace.record_stream(
             s.small_llm, sysp, [{"role": "user", "content": userp}], session_id=sid,
         )
@@ -653,6 +688,9 @@ def turn_stream(sid: str, req: TurnReq):
                     if not m:
                         break
                     sent, buf = m.group(1).strip(), buf[m.end():]
+                    if getattr(a, "confirmed_line", "") and len(emitted) == 1:
+                        sent = _OPENER_RE.sub("", sent, count=1).strip()
+                        sent = sent[:1].upper() + sent[1:]
                     clean = s.compliance.guard_output(sent)
                     if clean:
                         emitted.append(clean)

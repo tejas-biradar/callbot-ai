@@ -52,7 +52,10 @@ class PassthroughPhraser(Phraser):
             if action.clarify:
                 return self._compliance.guard_output(_CLARIFY_LINE)
             if action.topic:  # debrief a product/continuity topic (NOT quiz the rep)
+                said = getattr(action, "confirmed_line", "")
                 lead = (f"{action.context_fact.rstrip('.')} — " if action.context_fact else "")
+                if said:
+                    lead = f"{said} {lead}"
                 return self._compliance.guard_output(
                     f"{lead}quick one to log — did this come up: {action.topic}"
                     if lead else f"Quick one to log — did this come up: {action.topic}")

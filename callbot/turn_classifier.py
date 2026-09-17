@@ -43,6 +43,8 @@ intent — first that fits:
     It is ALSO a correction when the reply CONTRADICTS something the rep stated earlier in the
     context — e.g. they said access was sorted, and now say the prior auth is still pending.
     A correction is not an answer to your latest question even if it contains "no".
+    Asking WHETHER they already said something ("did I mention the prior auth already?") is
+    a question, not a correction - nothing is being taken back.
   end_call: wants to end now ("wrap up", "we're done", "bye").
   decline_more: nothing more to add — ONLY when answering an open "anything else?".
   affirm: content-free yes/go-ahead/confirmation, no new info.
@@ -59,7 +61,7 @@ fills: slots provided, subset of
   [products_discussed,samples,key_points,objections,commitments_next_steps,sentiment].
 notes: short free-form facts not fitting a slot (eligible patient, demo request, scheduled
   procedure); [] if none.
-in_domain: false only for off_domain. sentiment: positive|neutral|negative|mixed|unknown.
+in_domain: false only for off_domain.
 revises_earlier: true ONLY when the rep takes back, corrects or CONTRADICTS something THEY
   said EARLIER in this call — "wait no, he hasn't decided yet" after saying he had; "hang on, the
   prior auth is still pending" after saying access was sorted; "scratch that". false for a

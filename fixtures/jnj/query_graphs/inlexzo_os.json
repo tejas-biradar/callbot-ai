@@ -20,6 +20,7 @@
     "stage_persistence": "Stages live on the HCP x product edge in the graph. Written by the end-of-call writeback (WRITEBACK role, off-path), read at IDENTIFY to select 'entry'. A stage is NOT monotonic (monitoring -> discontinued -> new patient).",
     "transitions": "Signal-driven jumps for when the rep volunteers a state change mid-branch ('he's decided to go ahead'). Signals are the closed set in 'signals'.",
     "compliance": "Never capture patient names or identifiers - case counts and dates are fine. A capture that lands in a category with safety_route=true ALSO routes through the AE tripwire; the category never replaces the safety queue.",
+    "say": "Per-gate map {answer: how the bot SAYS that answer back} when the rep gave it before being asked ('the script's in'). Short and spoken, in the domain team's words; the bot prefixes it ('Got it — the script's in.') to the next question. Without it the model words the say-back itself, more slowly.",
     "answers": "Per-gate map {answer: what that answer MEANS}. Handed to the classifier with the closed set so it chooses by meaning: on a barrier gate the labels are inverted relative to natural affirmation ('squared away' answers 'any barriers?' with NO), which is where misreads came from. Phrasing never uses these - they are comprehension aids only."
   },
   "speculation": {
@@ -250,6 +251,7 @@
       "derived": true,
       "expects": "closed_answer",
       "topic": "whether there's a patient being considered for INLEXZO",
+      "say": {"yes": "there's a patient in mind", "no": "no patient for it right now"},
       "source_text": "Root split: 'No patient currently identified' vs 'Eligible patient exists'.",
       "likely": "yes",
       "on": {
@@ -273,6 +275,7 @@
       "derived": true,
       "expects": "closed_answer",
       "topic": "whether the HCP has decided to go ahead with INLEXZO for that patient",
+      "say": {"yes": "the decision is to go ahead", "no": "holding off on prescribing for now"},
       "source_text": "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.",
       "likely": "no",
       "on": {
@@ -384,6 +387,7 @@
       "stage": "prescribing_decided",
       "expects": "closed_answer",
       "topic": "anything on the patient side holding up starting or continuing",
+      "say": {"no": "nothing holding things up on the patient side", "yes": "there's a hold-up on the patient side"},
       "source_text": "Are there any patient-level barriers to starting/ continuing treatment?",
       "likely": "no",
       "on": {
@@ -425,6 +429,7 @@
       "stage": "prescribing_patient_barrier",
       "expects": "closed_answer",
       "topic": "whether the patient is now ready to start or continue",
+      "say": {"yes": "the patient's ready now", "no": "the patient's not ready yet"},
       "source_text": "Reassess readiness to start/continue treatment -> Once resolved, proceed to treatment initiation/execution",
       "likely": "yes",
       "on": {
@@ -446,6 +451,7 @@
       "stage": "exec_workflow",
       "expects": "closed_answer",
       "topic": "any workflow or practice barriers to getting started",
+      "say": {"no": "the site's all set", "yes": "there's a workflow barrier at the site"},
       "source_text": "Are there any workflow or practice-related barriers to starting treatment?",
       "likely": "no",
       "on": {
@@ -478,6 +484,7 @@
       "stage": "exec_workflow_barrier_open",
       "expects": "closed_answer",
       "topic": "whether that workflow barrier is resolved",
+      "say": {"yes": "that workflow barrier's resolved", "no": "that workflow barrier's still open"},
       "source_text": "Has the workflow barrier been resolved?",
       "likely": "yes",
       "on": {
@@ -508,6 +515,7 @@
       "stage": "exec_rx",
       "expects": "closed_answer",
       "topic": "whether the prescription or order is in",
+      "say": {"yes": "the script's in", "no": "the script isn't in yet"},
       "source_text": "Has the prescription/order been completed?",
       "likely": "yes",
       "on": {
@@ -538,6 +546,7 @@
       "stage": "exec_access",
       "expects": "closed_answer",
       "topic": "whether access is sorted (coverage, prior auth, order through)",
+      "say": {"no": "access isn't sorted yet", "yes": "access is sorted"},
       "source_text": "Is access/order complete?",
       "likely": "no",
       "on": {
@@ -568,6 +577,7 @@
       "stage": "exec_scheduling",
       "expects": "closed_answer",
       "topic": "whether the insertion is scheduled (dates or case counts, no patient identifiers)",
+      "say": {"yes": "the insertion's booked", "no": "nothing's booked yet"},
       "source_text": "Is the INLEXZO insertion scheduled?",
       "likely": "yes",
       "on": {
@@ -598,6 +608,7 @@
       "stage": "exec_insertion",
       "expects": "closed_answer",
       "topic": "whether the insertion has happened",
+      "say": {"yes": "the insertion's done", "no": "the insertion hasn't happened yet"},
       "source_text": "Has treatment/insertion occurred?",
       "likely": "yes",
       "on": {
@@ -628,6 +639,7 @@
       "stage": "monitoring",
       "expects": "closed_answer",
       "topic": "how treatment is going - ongoing as planned, modified, or stopped",
+      "say": {"ongoing": "treatment's continuing as planned", "modified": "the management's been changed", "discontinued": "treatment's been stopped"},
       "source_text": "Treatment ongoing?",
       "likely": "ongoing",
       "on": {
@@ -653,6 +665,7 @@
       "stage": "monitoring",
       "expects": "closed_answer",
       "topic": "anything notable on treatment",
+      "say": {"no": "nothing notable on treatment", "yes": "there's something notable on treatment"},
       "source_text": "Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context",
       "likely": "no",
       "on": {
