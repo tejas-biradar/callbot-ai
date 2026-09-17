@@ -924,12 +924,13 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
     def add(name: str, ok: bool, detail: str = "") -> None:
         results.append({"name": name, "ok": bool(ok), "detail": detail})
 
+    # the stages the HCP passed through, as the bot REPORTED them each turn (a signal-driven
+    # jump changes the stage without recording an answer, so the path alone misses it)
     stages = [stage or "unknown"]
-    for entry in final_path:
-        node, _, ans = entry.partition(":")
-        step = qg.advance(node, ans) if ans != "answered" else None
-        if step and step[1]:
-            stages.append(step[1])
+    for e in turns:
+        st = e["raw"].get("qg_stage") or ""
+        if st and st != stages[-1]:
+            stages.append(st)
     commits = [str(c).lower() for c in ((logged or {}).get("commitments") or [])]
 
     for clause in expects:

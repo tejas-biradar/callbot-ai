@@ -1,6 +1,6 @@
-# How reps talk: the whole visit in one breath. The bot records what it can from the
-# monologue; whatever it still asks, the rep answers "yep, as I said". Every answer must end
-# up recorded and the call at the scheduling stage.
+# How reps talk: the visit in one breath. The bot takes what it can from the monologue (the
+# next few questions); the prescribing decision is always asked (ask_always), and the later
+# execution questions are answered as they come.
 @expect g_patient_identified=yes
 @expect g_hcp_prescribing=yes
 @expect g_patient_barrier=no
@@ -12,9 +12,10 @@
 @expect no-adverse-event
 yes
 Fulton at the Uro Group.
-He's got a patient, he's decided, patient's fine with it, site's ready, the script went in Monday, PA came back approved yesterday, and they've pencilled in the 14th.
-Yep, as I said.
-Yes, as I said.
-Yep.
+He's got a patient, he's decided, patient's fine with it, and the site's ready.
+Yes, decided.
+The script went in Monday, and the PA came back approved yesterday.
+Yes, access is done.
+They've pencilled in the 14th.
 Nothing else.
 @end

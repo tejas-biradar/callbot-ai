@@ -4,6 +4,7 @@
 # already says who is handling it and what they are waiting for, the next-action question is
 # not asked again.
 @expect g_patient_identified=yes
+@expect asks=g_hcp_prescribing
 @expect g_hcp_prescribing=no
 @expect c_np_primary_barrier=answered
 @expect c_np_drilldown=answered

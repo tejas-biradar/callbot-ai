@@ -240,9 +240,18 @@ class QueryGraph:
             out |= self.excluded_by(gate, a)
         return out
 
+    def ask_always(self, nid: str) -> bool:
+        """Must this question always be ASKED - never answered from something the rep said
+        earlier or in passing? A domain decision per node (`"ask_always": true`)."""
+        return bool((self._nodes.get(nid) or {}).get("ask_always"))
+
     def signals(self) -> dict[str, str]:
         """{signal: what it means} - the closed set of state changes a rep may volunteer."""
         return dict(self._d.get("signals") or {})
+
+    def signal_gloss(self, signal: str) -> str:
+        """Extra wording for the classifier only (`signal_hints`), kept out of the spoken form."""
+        return str((self._d.get("signal_hints") or {}).get(signal) or "")
 
     def transitions(self, nid: str) -> list[tuple[str, str]]:
         """[(signal, target node)] the walk may jump along from `nid` when the rep states that

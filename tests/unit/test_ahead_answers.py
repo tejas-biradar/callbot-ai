@@ -190,21 +190,25 @@ def test_nothing_is_banked_behind_a_pending_question_that_went_unanswered(qg):
 
 
 def test_the_next_question_says_the_volunteered_answer_back():
-    """A skipped question is said back ("since he's going ahead - ...") so that if the bot
+    """A skipped question is said back ("Got it - access is sorted") so that if the bot
     misheard, the rep hears it and can correct it."""
     surf = _InlexzoSurfacer()
     dm = _dm(FakeClassifier([
         TurnAnalysis(intent="provide_info"),
-        TurnAnalysis(intent="provide_info", gate_answer="yes", gate_quote="There's a patient",
-                     ahead_answers=["g_hcp_prescribing=yes | he's going ahead"]),
+        TurnAnalysis(intent="provide_info", gate_answer="yes", gate_quote="a patient"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes", gate_quote="decided"),
+        TurnAnalysis(intent="provide_info", gate_answer="no", gate_quote="no"),
+        TurnAnalysis(intent="provide_info", gate_answer="no", gate_quote="no"),
+        TurnAnalysis(intent="provide_info", gate_answer="yes", gate_quote="Script's in",
+                     ahead_answers=["g_access_complete=yes | the PA came through"]),
     ]), surf)
     sess = _session()
     _identify(dm, sess, surf)
-    action = dm.process_turn(sess, "There's a patient, and he's going ahead.")
-    assert action.node_id == "g_patient_barrier"
-    # the tree gives the spoken form -> a ready line, and NO model say-back (so the question
-    # itself can be the pre-phrased one)
-    assert action.confirmed_line.endswith(QueryGraph.load(TREE).say("g_hcp_prescribing", "yes") + ".")
+    for line in ("a patient", "decided", "no", "no"):
+        dm.process_turn(sess, line)
+    action = dm.process_turn(sess, "Script's in, and the PA came through.")
+    assert action.node_id == "g_insertion_scheduled"
+    assert action.confirmed_line.endswith(QueryGraph.load(TREE).say("g_access_complete", "yes") + ".")
     assert action.confirmed == ""
 
 

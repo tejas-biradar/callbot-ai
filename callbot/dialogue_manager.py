@@ -327,10 +327,12 @@ def signal_hint(qg, node: str) -> str:
     if not trans:
         return ""
     meanings = qg.signals()
-    opts = " | ".join(f"{sig} ({meanings.get(sig, '')})" for sig, _to in trans)
-    return ("\n\n[If the rep PLAINLY states one of these, set signal to it: " + opts +
-            ". Only what the rep actually says; \"\" otherwise. When a signal is set, "
-            "leave ahead_answers empty.]")
+    opts = " | ".join(
+        f"{sig} ({meanings.get(sig, '')}" + (f"; {qg.signal_gloss(sig)}" if qg.signal_gloss(sig) else "") + ")"
+        for sig, _to in trans)
+    return ("\n\n[FIRST, before anything else: does the rep say the situation is one of these? "
+            + opts + ". If so set signal to it and leave ahead_answers EMPTY - the rest of the "
+            "questions no longer apply. Only what the rep actually says; \"\" otherwise.]")
 
 
 def usable_ahead(qg, offered: list[str], pending: str, analysis,
@@ -937,10 +939,13 @@ class DialogueManager:
         if qg is not None and session.qg_history:
             recent += revision_hint(qg, session.qg_history[-1], session.qg_asked)
         ahead_qg, offered = self._ahead_offer(session, qg)
-        recent += ahead_hint(ahead_qg, offered, session.qg_known)
         signal_node = (session.qg_asked or session.qg_node) if qg is not None else (
             offered[0] if offered else "")
+        # the signal FIRST: a state change decides where the walk is, and read after a list
+        # of later questions the model answered those instead (round 15: "she started
+        # someone on INLEXZO last month" came back as "not decided", no signal)
         recent += signal_hint(ahead_qg, signal_node)
+        recent += ahead_hint(ahead_qg, offered, session.qg_known)
         analysis = self._classifier.classify(utt, recent)
         self._take_signal(session, ahead_qg, signal_node, analysis)
         if not (qg is not None and session.qg_asked and qg.is_gate(session.qg_asked)):
@@ -953,7 +958,7 @@ class DialogueManager:
         _drop_no_op_revision(session, analysis)
         session.last_read = {k: getattr(analysis, k, None) for k in (
             "intent", "in_domain", "gate_answer", "gate_quote", "revises_earlier",
-            "revised_answer", "ahead_answers", "adverse_event")}
+            "revised_answer", "ahead_answers", "adverse_event", "signal")}
         self._bank_ahead(session, ahead_qg, offered, analysis, utt)
         for f in analysis.fills:
             if f not in slot_tags:
@@ -981,6 +986,13 @@ class DialogueManager:
                 analysis.intent = "off_domain"
         return analysis
 
+    @staticmethod
+    def _offerable(qg, nodes: list[str]) -> list[str]:
+        """Drop questions the tree marks `ask_always`: the domain team wants those ASKED,
+        never taken from a hint (the prescribing decision - "interested but..." kept being
+        recorded as "not decided")."""
+        return [n for n in nodes if not qg.ask_always(n)]
+
     def _ahead_offer(self, session, qg) -> tuple:
         """(graph, node ids) the rep may answer before being asked: everything within
         `_AHEAD_DEPTH` answers of the pending question. At IDENTIFY the tree is not loaded
@@ -988,7 +1000,8 @@ class DialogueManager:
         starting") - so offer the HCP's entry question and what follows it."""
         if qg is not None:
             pending = session.qg_asked or session.qg_node
-            return (qg, qg.ahead_with_topics(pending, _AHEAD_DEPTH)) if pending else (qg, [])
+            return ((qg, self._offerable(qg, qg.ahead_with_topics(pending, _AHEAD_DEPTH)))
+                    if pending else (qg, []))
         if session.phase != Phase.IDENTIFY or session.followups_loaded:
             return None, []
         prods = self._products_for_hcp(session)
@@ -998,7 +1011,7 @@ class DialogueManager:
         entry = g.entry(prods[0].get("stage") or "unknown") if g else None
         if not entry:
             return None, []
-        return g, [entry] + g.ahead_with_topics(entry, _AHEAD_DEPTH)
+        return g, [entry] + self._offerable(g, g.ahead_with_topics(entry, _AHEAD_DEPTH))
 
     def _take_signal(self, session, qg, node: str, analysis) -> None:
         """A state change the rep stated ("he's already got patients on it"), if the tree has
