@@ -232,7 +232,8 @@ def _new_clause(utterance: str, quote: str) -> bool:
     as "holding off on prescribing"). Only an explicit conjunction ("and", "but", "though",
     ...) or the start of the reply counts. A quote that cannot be located is treated as not
     starting one."""
-    words = _EVIDENCE_WORD.findall((quote or "").lower())[:2]
+    qwords = _EVIDENCE_WORD.findall((quote or "").lower())
+    words = qwords[:2]
     if not words:
         return False
     low = (utterance or "").lower()
@@ -244,7 +245,20 @@ def _new_clause(utterance: str, quote: str) -> bool:
             continue
         before = low[:t.start()]
         if not before.strip():
-            return True
+            # The quoted words come FIRST, so the rest of the reply must be the second
+            # statement - and start with the conjunction: "Access is sorted, AND there's a
+            # patient" yes; "He's got one patient he wants to start on it" no (live, round 13:
+            # "he's got one patient" was banked as "no patient barrier").
+            end = t.end()
+            j = i
+            for w in qwords[1:]:
+                nxt = next((k for k in range(j + 1, min(j + 4, len(toks))) if toks[k].group() == w), None)
+                if nxt is None:
+                    break
+                j = nxt
+                end = toks[j].end()
+            return bool(re.match(r"\W*(and|but|plus|also|then|though|although|while)(?![a-z])",
+                                 low[end:]))
         # Only an explicit conjunction counts. A comma alone was tried and reverted: "He's
         # decided, he's going ahead" restates ONE answer in two clauses, and the second was
         # recorded as "the script's in" / "no patient barrier" (live, round 11, 2/2 runs). The

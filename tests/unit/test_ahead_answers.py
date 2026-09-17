@@ -405,3 +405,18 @@ def test_filler_between_the_conjunction_and_the_quote_does_not_hide_it():
                        "practice side is squared away")
     assert not _new_clause("He's decided, he's going ahead.", "going ahead")
     assert not _new_clause("Yes, he's got someone in mind.", "someone in mind")
+
+
+def test_when_the_quoted_words_come_first_the_rest_must_start_with_the_conjunction(qg):
+    """Round 13 live: "He's got one patient he wants to start on it" - the first half was
+    banked as "no patient barrier" because a quote at the start of the reply counted as its
+    own statement. It is one statement; only "..., AND ..." makes two."""
+    from callbot.dialogue_manager import _new_clause
+    assert not _new_clause("He's got one patient he wants to start on it.", "He's got one patient")
+    assert _new_clause("Access is sorted, and there's a patient he's keen on.", "Access is sorted")
+    assert _new_clause("The script's in. And access is sorted.", "The script's in")
+    utt = "He's got one patient he wants to start on it."
+    kept = usable_ahead(qg, qg.ahead("g_patient_identified", 3), "g_patient_identified",
+                        _a("yes", utt, ["g_patient_barrier=no | He's got one patient",
+                                        "g_hcp_prescribing=yes | wants to start on it"]), utt)
+    assert kept == {}
