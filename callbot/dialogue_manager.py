@@ -220,6 +220,43 @@ _FILLER = {"and", "but", "so", "also", "then", "the", "an", "it", "its", "is", "
            "been", "do", "does", "did", "really", "actually", "now", "still", "already"}
 
 
+_POLARITY = {"yes", "yeah", "yep", "yup", "no", "nope", "nah", "ok", "okay", "sure"}
+_CONJUNCTION = re.compile(r"\b(and|but|plus|also|then|though|although|while)\s+$")
+_PUNCT_BREAK = re.compile(r"[,;.!?\u2014\u2013-]\s*$")
+
+
+def _new_clause(utterance: str, quote: str) -> bool:
+    """Does `quote` start a statement of its own in `utterance`?
+
+    "There's a patient, AND he's going ahead" states two things; "a patient he's thinking
+    about" states one, and its second half is not a second answer (live, round 10: recorded
+    as "holding off on prescribing"). A conjunction always starts one. Punctuation alone
+    does only after something more than a bare yes/no: "Still on it, nothing to flag" yes;
+    "Yes, he's got someone in mind" no - that "yes" is the pending answer, not a statement
+    the rest is added to. A quote that cannot be located is treated as not starting one."""
+    words = _EVIDENCE_WORD.findall((quote or "").lower())[:2]
+    if not words:
+        return False
+    low = (utterance or "").lower()
+    toks = list(_EVIDENCE_WORD.finditer(low))       # same tokens as the quote ("he's" -> he, s)
+    for i, t in enumerate(toks):
+        if t.group() != words[0]:
+            continue
+        if len(words) > 1 and not any(u.group() == words[1] for u in toks[i + 1:i + 3]):
+            continue
+        before = low[:t.start()]
+        if not before.strip():
+            return True
+        if _CONJUNCTION.search(before):
+            return True
+        if _PUNCT_BREAK.search(before):
+            # "Still on it, nothing to flag" is two statements; "Yes, he's got someone in mind"
+            # is one answer with a bare yes in front of it
+            return bool(set(_EVIDENCE_WORD.findall(before)) - _POLARITY)
+        return False
+    return False
+
+
 def _own_words(evidence: str, quote: str) -> bool:
     """Does `evidence` (a claim's quoted words) say something BEYOND `quote`? The model often
     quotes the WHOLE reply for the pending gate - "There's a patient, and he's going ahead" -
@@ -323,8 +360,15 @@ def usable_ahead(qg, offered: list[str], pending: str, analysis,
         # he's going ahead") - never for an open question, whose answer claims the whole reply
         if any(_same_evidence(quote, ev) and not _elaborates(qg, cn, ca, nid)
                and not (cn == pending and qg.is_gate(pending) and qg.is_gate(nid)
-                        and _own_words(ev, quote))
+                        and _own_words(ev, quote) and _new_clause(utterance, quote))
                for cn, ca, ev in claims):
+            continue
+        # A second GATE answer in the reply that answered the pending gate must be a statement
+        # of its own, however the model split its quotes: "Yes, he's got someone in mind" is
+        # one answer, and "someone in mind" is not evidence that he has decided.
+        if (qg.is_gate(nid) and pending and qg.is_gate(pending)
+                and any(cn == pending for cn, _ca, _ev in claims)
+                and not _new_clause(utterance, quote)):
             continue
         out[nid] = ans
         claims.append((nid, ans, quote))

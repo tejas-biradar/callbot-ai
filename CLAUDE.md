@@ -186,10 +186,12 @@ is equal to mini and ~116 ms faster.
   say-back turns stay on the fast path. Without `say` the model words it (`confirmed`, a fresh
   phrasing call; `nbq validate` warns). Prompt rules alone
   invented answers on 1/3 of held-out runs; with the evidence check ~1-3/144 (`ahead_eval`),
-  at the price of misses (~15%: the rep is asked once more). Two gates may share one reply
-  when the gate's quoted evidence has words of its own beyond the ahead quote (`_own_words`:
-  "there's a patient, AND he's going ahead"); an open question's answer still claims the
-  whole reply. Known limit: a reply entirely about
+  at the price of misses (~20%: the rep is asked once more). Two gates may share one reply
+  only when the second answer is a STATEMENT OF ITS OWN (`_new_clause`: after a conjunction,
+  or after punctuation following more than a bare yes/no) and the gate's quoted evidence has
+  words of its own (`_own_words`): "there's a patient, AND he's going ahead" yes; "a patient
+  he's thinking about" / "Yes, he's got someone in mind" no — those were recorded as a
+  prescribing decision live (round 10). An open question's answer still claims the whole reply. Known limit: a reply entirely about
   later questions can still be read as answering the pending gate; and ANY on-topic reply
   counts as answering an open question (elaborating the barrier "answers" how it is addressed).
   **Safety detection reads the REP's words only** (write-back `detect_adverse_event` and the

@@ -221,6 +221,17 @@ CASES: list[dict] = [
      "rep": "Yes, though the patient is nervous about the catheter.",
      "gate": "yes", "ahead": {"g_patient_barrier=yes"},
      "acceptable": {"c_patient_barrier=answered"}},
+    # ---- live (round 10): one statement about a patient is not also a decision ----
+    {"id": "h3_patient_thinking_about", "batch": "heldout3", "pending": "g_patient_identified",
+     "bot": "Any patient you're considering for INLEXZO?",
+     "rep": "There's a patient he's thinking about.", "gate": "yes", "ahead": set()},
+    {"id": "h3_patient_lining_up", "batch": "heldout3", "pending": "g_patient_identified",
+     "bot": "Any patient you're considering for INLEXZO?",
+     "rep": "There's a patient he's lining up for it.", "gate": "yes", "ahead": set()},
+    {"id": "h3_patient_wants_to_start", "batch": "heldout3", "pending": "g_patient_identified",
+     "bot": "Any patient you're considering for INLEXZO?",
+     "rep": "He's got one patient he wants to start on it.", "gate": "yes", "ahead": set(),
+     "acceptable": {"g_hcp_prescribing=yes"}},
     # ---- a contradiction of something said ahead ----
     {"id": "corrects_ahead_access", "pending": "g_patient_barrier",
      "bot": "Anything on the patient side that might hold things up?",

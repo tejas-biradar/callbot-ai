@@ -359,3 +359,35 @@ def test_but_a_gate_quote_with_nothing_of_its_own_still_refuses_the_reuse(qg):
                         _a("yes", "Yes, it's in", ["g_access_complete=yes | it's in"]),
                         "Yes, it's in.")
     assert kept == {}
+
+
+def test_a_second_answer_must_start_its_own_clause(qg):
+    """Round 10 live: "There's a patient he's thinking about" was recorded as "holding off on
+    prescribing" - one statement, not two. "There's a patient, AND he's going ahead" is two."""
+    from callbot.dialogue_manager import _new_clause
+    assert _new_clause("There's a patient, and he's going ahead.", "he's going ahead")
+    assert _new_clause("Patient's keen, no concerns, and the site's all set up for it.",
+                       "the site's all set up for it")
+    assert not _new_clause("There's a patient he's thinking about.", "he's thinking about")
+    utt = "There's a patient he's thinking about."
+    kept = usable_ahead(qg, qg.ahead("g_patient_identified", 3), "g_patient_identified",
+                        _a("yes", utt, ["g_hcp_prescribing=no | he's thinking about"]), utt)
+    assert kept == {}
+
+
+def test_a_bare_polarity_plus_comma_is_not_a_second_statement(qg):
+    from callbot.dialogue_manager import _new_clause
+    assert not _new_clause("Yes, he's got someone in mind.", "he's got someone in mind")
+    assert not _new_clause("Yeah, one guy, BCG-unresponsive.", "one guy, BCG-unresponsive")
+    assert _new_clause("No, and the order went in on Friday.", "the order went in on Friday")
+    assert _new_clause("Script's in, the PA came through yesterday.", "the PA came through")
+    assert _new_clause("Still on it, nothing to flag.", "nothing to flag")
+    # however the model splits its quotes, an inferred second gate answer is refused
+    utt = "Yes, he's got someone in mind."
+    kept = usable_ahead(qg, qg.ahead("g_patient_identified", 3), "g_patient_identified",
+                        _a("yes", "Yes", ["g_hcp_prescribing=no | he's got someone in mind"]), utt)
+    assert kept == {}
+    utt = "No, and the order went in on Friday."
+    kept = usable_ahead(qg, qg.ahead("g_workflow_barrier", 3), "g_workflow_barrier",
+                        _a("no", "No", ["g_rx_completed=yes | the order went in on Friday"]), utt)
+    assert kept == {"g_rx_completed": "yes"}
