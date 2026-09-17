@@ -20,7 +20,8 @@
     "stage_persistence": "Stages live on the HCP x product edge in the graph. Written by the end-of-call writeback (WRITEBACK role, off-path), read at IDENTIFY to select 'entry'. A stage is NOT monotonic (monitoring -> discontinued -> new patient).",
     "transitions": "Signal-driven jumps for when the rep volunteers a state change mid-branch. Signals are the closed set in 'signals', written as the bot SAYS them back ('Got it - the HCP already has patients on INLEXZO treatment'). The classifier is offered only the signals the pending node has transitions for; the walk jumps to the target and the stage follows it. 'patients_on_treatment' takes a first contact straight to monitoring - without it, an HCP with active patients was walked through 'has he decided to prescribe?' (domain team feedback, 2026-09-17).",
     "compliance": "Never capture patient names or identifiers - case counts and dates are fine. A capture that lands in a category with safety_route=true ALSO routes through the AE tripwire; the category never replaces the safety queue.",
-    "ask_always": "true on a question the bot must ALWAYS ask - never record from a hint the rep gave in passing. Set on the prescribing decision after 'interested but...' replies were recorded as 'not decided'. A domain decision: which questions are important enough to confirm.",
+    "ask_always": "true on a question the bot must ALWAYS ask - never record any answer from a hint the rep gave in passing. A domain decision: which questions are important enough to confirm.",
+    "volunteerable": "the answers that MAY be taken from something the rep said in passing; the others are always asked. On the prescribing decision only 'yes' ('and he's going ahead'): every inferred answer seen live was a 'no' read into hesitation ('interested but...').",
     "say": "Per-gate map {answer: how the bot SAYS that answer back} when the rep gave it before being asked ('the script's in'). Short and spoken, in the domain team's words; the bot prefixes it ('Got it — the script's in.') to the next question. Without it the model words the say-back itself, more slowly.",
     "answers": "Per-gate map {answer: what that answer MEANS}. Handed to the classifier with the closed set so it chooses by meaning: on a barrier gate the labels are inverted relative to natural affirmation ('squared away' answers 'any barriers?' with NO), which is where misreads came from. Phrasing never uses these - they are comprehension aids only."
   },
@@ -281,7 +282,7 @@
       "derived": true,
       "expects": "closed_answer",
       "topic": "whether the HCP has decided to go ahead with INLEXZO for that patient",
-      "ask_always": true,
+      "volunteerable": ["yes"],
       "say": {"yes": "the decision is to go ahead", "no": "no decision to prescribe yet"},
       "source_text": "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.",
       "likely": "no",

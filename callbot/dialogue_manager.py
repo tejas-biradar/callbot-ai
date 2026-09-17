@@ -148,7 +148,7 @@ def ahead_hint(qg, offered: list[str], known: dict | None = None) -> str:
         if qg.is_gate(nid):
             meanings = qg.answer_meanings(nid)
             opts = " | ".join(f"{a} ({meanings[a]})" if a in meanings else a
-                              for a, _to, _st in qg.outcomes(nid))
+                              for a, _to, _st in qg.outcomes(nid) if qg.volunteerable(nid, a))
             if not opts:
                 continue
             ans = f"answers: {opts}"
@@ -403,6 +403,8 @@ def usable_ahead(qg, offered: list[str], pending: str, analysis,
                 continue
         else:
             ans = "answered"
+        if not qg.volunteerable(nid, ans):        # this answer must be ASKED (tree config)
+            continue
         stated[nid] = (ans, quote)
     out: dict[str, str] = {}
     for nid in offered:                           # nearest first: an answer's branch rules

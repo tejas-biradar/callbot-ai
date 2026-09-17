@@ -30,7 +30,7 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 479 tests, offline (mock; tests/conftest.py forces it)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 483 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
@@ -210,6 +210,14 @@ is equal to mini and ~116 ms faster.
   the gate's evidence and the whole topic chain is offered ahead (`ahead_with_topics`); the
   immediate next OPEN question may take part of an open reply that says more than one thing.
   The domain team's three calls are regression scripts: `docs/nbq/scripts/domain_*.txt`.
+  **Which answers may be taken in passing is TREE config, not a word-rule**: a node's
+  `volunteerable` lists the answers that may come from a hint (the prescribing decision:
+  `["yes"]` — "and he's going ahead" is taken, a "no" is always asked, because every
+  inferred answer seen live was a "no" read into "interested but..."); `ask_always` blocks
+  all of them. `signal_hints` carries classifier-only wording for a signal, kept out of the
+  spoken form. nbq's stage check reads the stage the bot reports each turn (a jump records
+  no answer). Don't add heuristics to the ahead/clause rules — every one traded a case for
+  another; change the tree config or the classifier prompt, and measure.
   **Why my own rounds missed all eight** (the user asked): the test language was mine —
   scripts written from the tree outward, HCP named in every opener, stages set with `@stage`
   instead of the rep saying where things stand, known limits documented in prose. So: the
@@ -311,7 +319,7 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (479 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (483 tests, offline/mock — incl. `tests/integration/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first

@@ -39,7 +39,7 @@ CASES: list[dict] = [
     {"id": "patient_and_decided", "pending": "g_patient_identified",
      "bot": "Any patient you're considering for INLEXZO?",
      "rep": "There's a patient, and he's going ahead.",
-     "gate": "yes", "ahead": set()},          # the decision is ask_always: never ahead
+     "gate": "yes", "ahead": {"g_hcp_prescribing=yes"}},
     {"id": "names_the_workflow_barrier", "pending": "g_workflow_barrier",
      "bot": "Any workflow or practice barriers to getting started?",
      "rep": "Their procedure room was double-booked every morning.",
@@ -71,7 +71,7 @@ CASES: list[dict] = [
     {"id": "opener_with_content", "pending": "",
      "bot": GREETING,
      "rep": "Back from Fulton's - he's got a patient he's decided to start on it.",
-     "gate": "", "ahead": {"g_patient_identified=yes"}},   # the decision is ask_always
+     "gate": "", "ahead": {"g_patient_identified=yes", "g_hcp_prescribing=yes"}},
     # ---- nothing ahead: must NOT invent answers ----
     {"id": "decided_only", "pending": "g_hcp_prescribing",
      "bot": "Has he decided to go ahead with INLEXZO for that patient?",
@@ -271,8 +271,9 @@ CASES: list[dict] = [
     {"id": "r_execution_monologue", "batch": "domain", "pending": "g_patient_identified",
      "bot": "Any patient being considered for INLEXZO?",
      "rep": "He's got a patient, he's decided, patient's fine with it, site's ready, the script went in Monday, PA came back approved yesterday, and they've pencilled in the 14th.",
-     "gate": "yes", "ahead": {"g_patient_barrier=no", "g_workflow_barrier=no"},
-     "acceptable": {"g_rx_completed=yes", "g_access_complete=yes", "g_insertion_scheduled=yes"}},
+     "gate": "yes", "ahead": set(),           # comma-joined clauses are not taken (limit)
+     "acceptable": {"g_hcp_prescribing=yes", "g_patient_barrier=no", "g_workflow_barrier=no",
+                    "g_rx_completed=yes", "g_access_complete=yes", "g_insertion_scheduled=yes"}},
     {"id": "r_barrier_and_next_action", "batch": "domain", "pending": "g_workflow_barrier",
      "bot": "Any workflow or practice barriers to getting started?",
      "rep": "Their nurse isn't trained on the insertion yet, so they've booked an OCE session for next week.",
@@ -310,7 +311,7 @@ def _offer(qg, case: dict) -> list[str]:
     else:
         entry = qg.entry("unknown")
         nodes = [entry] + qg.ahead_with_topics(entry, _AHEAD_DEPTH)
-    return [n for n in nodes if not qg.ask_always(n)]
+    return [n for n in nodes if not qg.ask_always(n)]   # `volunteerable` filters per answer inside usable_ahead
 
 
 def _context(qg, case: dict, with_ahead: bool) -> str:

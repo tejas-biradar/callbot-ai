@@ -214,6 +214,10 @@ Two rules that trip people up:
   signal in `signals` the way the bot should say it back ("the HCP already has patients on
   INLEXZO treatment"). This is how a first contact with patients already on treatment goes
   straight to monitoring instead of "has he decided to prescribe?".
+- If a question must be **asked**, never taken from something the rep said in passing, add
+  `"ask_always": true`. If only some answers may be taken in passing, list them:
+  `"volunteerable": ["yes"]` on the prescribing decision means "he's going ahead" is recorded,
+  but "he hasn't decided" is always confirmed by asking.
 - Give every answer a short **spoken form** under `say` (`"yes": "the script's in"`). When a
   rep gives that answer before being asked, the bot says it back in those words ("Got it —
   the script's in.") before its next question. Without it the bot still says it back, in its

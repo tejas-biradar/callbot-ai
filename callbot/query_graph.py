@@ -245,6 +245,17 @@ class QueryGraph:
         earlier or in passing? A domain decision per node (`"ask_always": true`)."""
         return bool((self._nodes.get(nid) or {}).get("ask_always"))
 
+    def volunteerable(self, nid: str, answer: str) -> bool:
+        """May this answer be taken from something the rep said in passing? All answers may,
+        unless the node lists `volunteerable` (then only those) or is `ask_always`. On the
+        prescribing decision only "yes" is: every inferred answer seen live was a "no" read
+        into hesitation ("interested but...")."""
+        n = self._nodes.get(nid) or {}
+        if n.get("ask_always"):
+            return False
+        allowed = n.get("volunteerable")
+        return True if allowed is None else (answer in allowed)
+
     def signals(self) -> dict[str, str]:
         """{signal: what it means} - the closed set of state changes a rep may volunteer."""
         return dict(self._d.get("signals") or {})
