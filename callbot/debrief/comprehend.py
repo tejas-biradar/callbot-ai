@@ -1,9 +1,16 @@
-"""Reading one rep reply: the only place a model is used on the turn path.
+"""Reading one rep reply - the only place a model is used on the turn path.
 
-The model does not choose the next question and does not answer a pending yes/no. It reports,
-against closed sets, what the reply DOES (events), what it says about the HCP's funnel
-(situations, facts), which information it gives (topics) and who was visited. The policy does
-the rest deterministically.
+Not one large prompt: a few SMALL readings, each scoped to one job and each generated from the
+debrief tree. Adding or rewording a node cannot disturb how another node's reply is read,
+because they never share a prompt - which is what makes "extend the tree" the same thing as
+"extend the behaviour".
+
+  events     every reply     did the rep just raise something that needs following up?
+  placement  the opener      where on the tree's phases is each patient?
+  outcome    a node that has outcomes      which of THIS NODE'S outcomes did the reply state?
+  identity   the who-did-you-see questions  name / account / location, as said
+
+The model never chooses the next question.
 """
 
 from __future__ import annotations
@@ -12,45 +19,29 @@ import hashlib
 import json
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Type
 
-from callbot.debrief.record import EVENTS, FACTS, SITUATIONS, TOPICS, ReplyReading, VisitRecord
+from pydantic import BaseModel
+
+from callbot.debrief.record import (EventsReading, IdentityReading, OutcomeReading, PlacementReading,
+                                    TurnReading, VisitRecord)
+from callbot.debrief.tree import DebriefTree, Node
+
+_CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a visit to a urologist "
+            "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
+_IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
 
 
-def _block(title: str, items: dict[str, str]) -> str:
-    return title + "\n" + "\n".join(f"  {k}: {v}" for k, v in items.items())
-
-
-SYSTEM = (
-    "You read ONE reply from a pharmaceutical sales rep who is logging a visit to a urologist "
-    "about INLEXZO (a bladder-cancer therapy used after BCG failure). An assistant asked the "
-    "question shown; you report what the reply says, as JSON. You never decide what to ask next.\n\n"
-    + _block("events - what the reply DOES (usually none):", EVENTS) + "\n\n"
-    + _block("situations - what THIS reply newly says about this HCP's patients. Usually only the "
-             "answer to the broad opening question carries one. Do not repeat what is already "
-             "known; pick the ONE that fits unless the reply plainly describes two:", SITUATIONS) + "\n\n"
-    + _block("facts:", FACTS) + "\n\n"
-    + _block("covered - topics this reply makes it pointless to ask about. The test: if the "
-             "assistant asked about that topic next, would the rep say 'I just told you'? Only "
-             "then. Naming a category is not the detail (\"the main issue is prior authorization\" "
-             "does not say what exactly is pending); interest or a delay is not a decision; "
-             "\"the visit was about education\" does not say which topics. Never infer:", TOPICS) + "\n\n"
-    "answer: \"yes\" / \"no\" only when the question was a yes/no check (ready to start? is that the "
-    "same HCP? close the note?) and the reply answers it; else \"\".\n"
-    "hcp_name / account / location: copy what the rep said. has_first_and_last_name is true only "
-    "when BOTH a first and a last name of a person are given (\"Dr. Lawrence Kim\", \"Michael "
-    "Patel\"); an account or city alone is not a name.\n"
-    "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
-    "Use only the ids listed above. Empty lists are normal."
-)
+def _lines(items: dict[str, str]) -> str:
+    return "\n".join(f"  {k}: {v}" for k, v in items.items())
 
 
 class Comprehender:
-    """Reads a reply with the CLASSIFIER-role model. Results are cached on disk by prompt, so
-    replaying the domain scripts again costs nothing unless the prompt changed."""
+    """Scoped readings with the CLASSIFIER-role model, cached on disk by prompt - replaying the
+    domain scripts again costs nothing unless the tree text that built the prompt changed."""
 
-    def __init__(self, llm, cache_path: Optional[str] = ".debrief_cache/readings.jsonl") -> None:
-        self._llm = llm
+    def __init__(self, llm, tree: DebriefTree, cache_path: Optional[str] = ".debrief_cache/readings.jsonl") -> None:
+        self._llm, self.tree = llm, tree
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
         self._path = Path(cache_path) if cache_path else None
@@ -61,31 +52,46 @@ class Comprehender:
                     self._cache[row["k"]] = row["v"]
                 except Exception:
                     continue
-        self.calls = 0
-        self.hits = 0
+        self.calls = self.hits = 0
 
-    @staticmethod
-    def prompt(intent: str, question: str, reply: str, record: VisitRecord) -> str:
-        known = ", ".join(record.situations + record.facts) or "nothing yet"
-        return (f"Already known about this HCP: {known}\n"
-                f"Assistant asked ({intent}): {question}\n"
-                f"Rep replied: \"{reply}\"\n\nReturn the JSON.")
+        stated = {e.id: e.unless_stated for e in tree.events.values() if e.unless_stated}
+        self._events_system = (
+            _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
+            + _lines({e.id: e.means for e in tree.events.values()})
+            + "\nalready_stated: list one of these ids when, in the same reply,\n" + _lines(stated)
+            + "\nUse only the ids above. Return JSON.")
+        self._placement_system = (
+            _CONTEXT + "The rep is describing this HCP's patients. Place them on the treatment pathway.\n"
+            "cases: one entry per patient, or per group of patients in the same state - who (a few of the "
+            "rep's words), count when stated, and phase:\n" + _lines(tree.case_phases())
+            + "\n  Eligibility decides between U and B: a patient described as BCG-unresponsive, post BCG "
+            "failure or after BCG failure IS eligible - B (or later), even when the rep calls them "
+            "'possible' or says something is 'under review'. A patient 'identified' for INLEXZO is B. One "
+            "being scheduled, ready to go or decided is C. One who has started, is active or on treatment "
+            "is M. U is ONE SPECIFIC additional patient 'being evaluated' about whom nothing says they "
+            "are BCG-unresponsive yet.\nflags - ids that hold:\n" + _lines(tree.flags)
+            + "\n  Vague possible or future patients are the `prospects` flag, never a case.\n"
+            "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
+            "Report only what the reply says. Return JSON.")
+        self._identity_system = (
+            _CONTEXT + "Copy who they met: hcp_name, account, location - exactly as said, \"\" when absent. "
+            "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
+            "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
 
-    def read(self, intent: str, question: str, reply: str, record: VisitRecord) -> ReplyReading:
-        user = self.prompt(intent, question, reply, record)
-        key = hashlib.sha1((SYSTEM + "\n" + user).encode("utf-8")).hexdigest()
+    # ---- plumbing ----
+    def _call(self, system: str, user: str, model: Type[BaseModel]) -> BaseModel:
+        key = hashlib.sha1((model.__name__ + "\n" + system + "\n" + user).encode("utf-8")).hexdigest()
         with self._lock:
             hit = self._cache.get(key)
         if hit is not None:
             self.hits += 1
-            return ReplyReading(**hit)
+            return model(**hit)
         self.calls += 1
         try:
-            out = self._llm.complete(system=SYSTEM, messages=[{"role": "user", "content": user}],
-                                     response_model=ReplyReading)
-            reading = out if isinstance(out, ReplyReading) else ReplyReading(**(out if isinstance(out, dict) else json.loads(out)))
+            out = self._llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
+            reading = out if isinstance(out, model) else model(**(out if isinstance(out, dict) else json.loads(out)))
         except Exception:
-            return ReplyReading()              # unread: the policy simply asks again / moves on
+            return model()                     # unread: the walk simply goes on / asks again
         with self._lock:
             self._cache[key] = reading.model_dump()
             if self._path:
@@ -93,3 +99,38 @@ class Comprehender:
                 with self._path.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps({"k": key, "v": reading.model_dump()}, ensure_ascii=False) + "\n")
         return reading
+
+    @staticmethod
+    def _exchange(question: str, reply: str) -> str:
+        return f"Assistant asked: {question}\nRep replied: \"{reply}\"\n\nReturn the JSON."
+
+    # ---- the scoped readings ----
+    def events(self, question: str, reply: str) -> EventsReading:
+        return self._call(self._events_system, self._exchange(question, reply), EventsReading)
+
+    def placement(self, question: str, reply: str) -> PlacementReading:
+        return self._call(self._placement_system, self._exchange(question, reply), PlacementReading)
+
+    def identity(self, question: str, reply: str) -> IdentityReading:
+        return self._call(self._identity_system, self._exchange(question, reply), IdentityReading)
+
+    def outcome(self, node: Node, question: str, reply: str) -> str:
+        system = (_CONTEXT + f"The assistant's question was about: {node.topic}.\n"
+                  "Which ONE of these does the reply state?\n" + _lines(node.outcomes)
+                  + "\nReturn that id as `outcome`, or \"\" when the reply states none of them clearly. Never guess.")
+        got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
+        return got if got in node.outcomes else ""
+
+    def read(self, node_id: str, question: str, reply: str, record: VisitRecord) -> TurnReading:
+        node = self.tree.node(node_id)
+        out = TurnReading()
+        if node_id in self.tree.placement_at:
+            out.placement = self.placement(question, reply)
+        elif node is not None and node.outcomes:
+            out.outcome = self.outcome(node, question, reply)
+        elif node_id in _IDENTITY_INTAKE:
+            out.identity = self.identity(question, reply)
+        ev = self.events(question, reply)
+        out.events = [e for e in ev.events if e in self.tree.events]
+        out.already_stated = [e for e in ev.already_stated if e in self.tree.events]
+        return out

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_PATH = "fixtures/jnj/debrief/inlexzo_os_questions.json"
+DEFAULT_PATH = "fixtures/jnj/debrief/inlexzo_os_tree.json"
 
 # An acknowledgement the scripts put in front of a question ("Got it.", "Thanks -"). It is
 # chosen when the line is rendered and is not part of the intent.
@@ -59,6 +59,7 @@ class Intent:
     asks: str
     fills: list[str]
     variants: list[str]
+    tree_nodes: list[str] = field(default_factory=list)   # nodes of the domain tree an answer informs
     patterns: list[re.Pattern] = field(default_factory=list, repr=False)
 
 
@@ -68,7 +69,8 @@ class Inventory:
         self.intents: dict[str, Intent] = {}
         for raw in data["intents"]:
             it = Intent(id=raw["id"], group=raw["group"], asks=raw.get("asks", ""),
-                        fills=list(raw.get("fills") or []), variants=list(raw["variants"]))
+                        fills=list(raw.get("fills") or []), variants=list(raw["variants"]),
+                        tree_nodes=list(raw.get("tree_nodes") or []))
             it.patterns = [_pattern(v) for v in it.variants]
             if it.id in self.intents:
                 raise ValueError(f"duplicate intent id: {it.id}")
@@ -81,7 +83,28 @@ class Inventory:
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_PATH) -> "Inventory":
-        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+        """The wordings live ON the tree's nodes; the inventory is just the index over them."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if "branches" not in data:
+            return cls(data)
+        intents: dict[str, dict] = {}
+
+        def add(n: dict, group: str) -> None:
+            intents.setdefault(n["id"], {"id": n["id"], "group": group, "asks": n.get("topic", ""),
+                                         "fills": [], "variants": n["ask"], "tree_nodes": n.get("informs", [])})
+            alt = n.get("besides")
+            if alt:
+                intents.setdefault(alt["id"], {"id": alt["id"], "group": group, "asks": n.get("topic", ""),
+                                               "fills": [], "variants": alt["ask"], "tree_nodes": n.get("informs", [])})
+            for c in n.get("children") or []:
+                add(c, group)
+
+        for n in data["frame"]:
+            add(n, "frame")
+        for b in data["branches"]:
+            for n in b["nodes"]:
+                add(n, b["id"])
+        return cls({"acks": data.get("acks") or [], "intents": list(intents.values())})
 
     def match(self, line: str) -> Optional[tuple[str, int, dict]]:
         """(intent id, variant index, slot values) for a spoken line, or None."""

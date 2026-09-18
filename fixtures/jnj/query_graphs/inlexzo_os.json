@@ -54,76 +54,98 @@
     "eligible_patient_identified": "The HCP now has a specific eligible (NMIBC, BCG-unresponsive) patient in mind.",
     "hcp_decided_to_prescribe": "The HCP has decided to prescribe / use INLEXZO for an eligible patient."
   },
+  "phases": {
+    "U": "a patient is mentioned, but whether they are eligible (BCG-unresponsive, fits the indication) is not established yet",
+    "A": "no patient currently identified for INLEXZO",
+    "B": "an eligible patient exists; the HCP has not decided, or is not prescribing yet",
+    "C": "the HCP has decided to go ahead; the case is moving through execution - patient readiness, workflow, prescription, access, scheduling, insertion",
+    "M": "treatment initiated; the patient is on INLEXZO",
+    "D": "treatment was discontinued"
+  },
   "stages": {
     "unknown": {
       "label": "First contact - funnel state not yet known",
+      "phase": "U",
       "entry": "g_patient_identified",
       "derived": true
     },
     "eligible_identified": {
       "label": "Eligible patient identified, prescribing decision not yet known",
+      "phase": "B",
       "state": "An eligible (NMIBC, BCG-unresponsive) patient exists; whether the HCP will act is open.",
       "entry": "g_hcp_prescribing"
     },
     "prescribing_decided": {
       "label": "HCP has decided to prescribe; readiness not yet assessed",
+      "phase": "C",
       "state": "HCP committed to INLEXZO for an eligible patient; patient-level readiness not yet checked.",
       "entry": "g_patient_barrier"
     },
     "no_patient": {
       "label": "A. No patient currently identified",
+      "phase": "A",
       "state": "HCP has no current patient who is being considered for INLEXZO.",
       "objective": "Understand the HCP's awareness, prescribing behavior, treatment preference, and future opportunity.",
       "entry": "t_awareness"
     },
     "eligible_not_prescribing": {
       "label": "B. Eligible patient exists, HCP is not prescribing",
+      "phase": "B",
       "state": "Patient is eligible (NMIBC + BCG-unresponsive), but the HCP has not considered / is not prescribing INLEXZO.",
       "objective": "Identify the primary barrier, drill down, determine next action.",
       "entry": "c_np_primary_barrier"
     },
     "prescribing_patient_barrier": {
       "label": "C. Prescribing - patient-level barrier open",
+      "phase": "C",
       "state": "HCP decided to prescribe; a patient-level barrier to starting/continuing is unresolved.",
       "entry": "g_patient_barrier_resolved"
     },
     "exec_workflow": {
       "label": "C. Execution - workflow readiness",
+      "phase": "C",
       "state": "HCP decided to prescribe; no patient-level barrier; workflow readiness not yet confirmed.",
       "entry": "g_workflow_barrier"
     },
     "exec_workflow_barrier_open": {
       "label": "C. Execution - workflow barrier open",
+      "phase": "C",
       "state": "A workflow/practice barrier was identified and is unresolved.",
       "entry": "g_workflow_resolved"
     },
     "exec_rx": {
       "label": "C. Execution - prescription / order",
+      "phase": "C",
       "state": "Workflow clear; prescription/order not yet confirmed complete.",
       "entry": "g_rx_completed"
     },
     "exec_access": {
       "label": "C. Execution - access / ordering",
+      "phase": "C",
       "state": "Prescription placed; access/ordering not yet confirmed complete.",
       "entry": "g_access_complete"
     },
     "exec_scheduling": {
       "label": "C. Execution - insertion scheduling",
+      "phase": "C",
       "state": "Access complete; insertion not yet confirmed scheduled.",
       "entry": "g_insertion_scheduled"
     },
     "exec_insertion": {
       "label": "C. Execution - insertion",
+      "phase": "C",
       "state": "Insertion scheduled; not yet confirmed performed.",
       "entry": "g_insertion_occurred"
     },
     "monitoring": {
       "label": "Ongoing - monitoring",
+      "phase": "M",
       "state": "Treatment initiated; patient on INLEXZO.",
       "entry": "g_treatment_ongoing"
     },
     "discontinued": {
       "label": "Treatment discontinued",
+      "phase": "D",
       "state": "Treatment was discontinued; reason captured. Next visit re-enters at first contact (any new patient?).",
       "entry": "g_patient_identified"
     }

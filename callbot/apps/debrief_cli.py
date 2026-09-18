@@ -18,7 +18,8 @@ from callbot.debrief.comprehend import Comprehender
 from callbot.debrief.corpus import load_corpus
 from callbot.debrief.engine import DebriefEngine
 from callbot.debrief.inventory import Inventory
-from callbot.debrief.policy import Env, Playbook
+from callbot.debrief.policy import Env
+from callbot.debrief.tree import DebriefTree
 
 
 def main() -> int:
@@ -33,18 +34,20 @@ def main() -> int:
     ap.add_argument("--no-roster-match", action="store_true")
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--richness", type=int, default=0, help="1 essentials .. 3 full debrief (0 = the tree's default)")
     args = ap.parse_args()
 
     from callbot.config import Settings
     from callbot.llm.factory import build_llm_from_settings
-    inv, pb = Inventory.load(), Playbook.load()
-    comp = Comprehender(build_llm_from_settings(Settings(), "classifier"))
+    tree, inv = DebriefTree.load(), Inventory.load()
+    comp = Comprehender(build_llm_from_settings(Settings(), "classifier"), tree)
     lines: list[str] = []
     rep = args.rep
     if args.replay:
         script = next(s for s in load_corpus() if s.id == args.replay)
         rep, lines = script.rep, [t.user for t in script.turns]
-    eng = DebriefEngine(inv, pb, comp, rep_name=rep, env=Env(roster_match=not args.no_roster_match), seed=args.seed)
+    eng = DebriefEngine(tree, inv, comp, rep_name=rep, env=Env(roster_match=not args.no_roster_match),
+                        richness=args.richness or None, seed=args.seed)
 
     bot = eng.open()
     while bot is not None:
@@ -66,9 +69,11 @@ def main() -> int:
     if args.record:
         r = eng.record
         print("\n--- visit record ---")
-        print(json.dumps({"identity": r.identity.model_dump(), "situations": r.situations, "facts": r.facts,
-                          "identified": r.identified, "started": r.started, "events": r.events_seen,
-                          "topics": {k: v for k, v in r.covered.items()}, "asked": r.asked}, indent=1, ensure_ascii=False))
+        print(json.dumps({"identity": r.identity.model_dump(), "cases": [c.model_dump() for c in r.cases],
+                          "flags": r.flags, "identified": r.identified, "started": r.started,
+                          "events": r.events_seen, "outcomes": r.outcomes,
+                          "said": {f"{k} - {tree.node(k).topic}": v for k, v in r.said.items()}},
+                         indent=1, ensure_ascii=False))
     return 0
 
 

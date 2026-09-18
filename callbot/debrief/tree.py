@@ -1,0 +1,112 @@
+"""The debrief tree: ONE domain-authored file the whole conversation is a walk of.
+
+Skeleton = the funnel phases of Flow NBQ; nodes and wordings = the domain team's scripted calls.
+Breadth is a sibling, depth is a child with a `when`, richness is a node's `level`. Everything
+the engine needs about a node - how to ask it, what its answers can be, what it opens next - is
+on the node, so extending the tree extends the behaviour with no code or prompt work.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterator, Optional
+
+DEFAULT_PATH = "fixtures/jnj/debrief/inlexzo_os_tree.json"
+
+
+@dataclass
+class Node:
+    id: str
+    level: int
+    topic: str
+    ask: list[str]
+    informs: list[str] = field(default_factory=list)          # Flow NBQ nodes an answer tells us about
+    outcomes: dict[str, str] = field(default_factory=dict)    # the node's own closed answer set
+    children: list["Node"] = field(default_factory=list)
+    when: list[str] = field(default_factory=list)             # parent outcomes that open this child
+    when_flags: list[str] = field(default_factory=list)
+    unless_flags: list[str] = field(default_factory=list)
+    again: bool = False                                       # may be asked a second time (roster check)
+    besides: Optional[dict] = None                            # alternative wording once other nodes were asked
+
+    @classmethod
+    def parse(cls, raw: dict) -> "Node":
+        return cls(id=raw["id"], level=int(raw.get("level", 2)), topic=raw.get("topic", ""),
+                   ask=list(raw["ask"]), informs=list(raw.get("informs") or []),
+                   outcomes=dict(raw.get("outcomes") or {}),
+                   children=[cls.parse(c) for c in raw.get("children") or []],
+                   when=list(raw.get("when") or []), when_flags=list(raw.get("when_flags") or []),
+                   unless_flags=list(raw.get("unless_flags") or []), again=bool(raw.get("again")),
+                   besides=raw.get("besides"))
+
+    def walk(self) -> Iterator["Node"]:
+        yield self
+        for c in self.children:
+            yield from c.walk()
+
+
+@dataclass
+class Branch:
+    id: str
+    title: str
+    applies: dict
+    nodes: list[Node]
+
+
+@dataclass
+class Event:
+    id: str
+    means: str
+    node: str
+    repeatable: bool = False
+    control: bool = False            # the reply did not answer the pending question
+    not_during: str = ""
+    unless_stated: str = ""
+
+
+@dataclass
+class DebriefTree:
+    phases: dict[str, str]
+    flags: dict[str, str]
+    placement_at: list[str]
+    events: dict[str, Event]
+    frame: dict[str, Node]
+    branches: list[Branch]
+    acks: list[str]
+    richness: int
+
+    @classmethod
+    def load(cls, path: str | Path = DEFAULT_PATH) -> "DebriefTree":
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        events = {k: Event(id=k, means=v["means"], node=v["node"], repeatable=bool(v.get("repeatable")),
+                           control=bool(v.get("control")), not_during=v.get("not_during", ""),
+                           unless_stated=v.get("unless_stated", "")) for k, v in d["events"].items()}
+        return cls(phases=dict(d["phases"]), flags=dict(d["placement"]["flags"]),
+                   placement_at=list(d["placement"]["asked_at"]), events=events,
+                   frame={n["id"]: Node.parse(n) for n in d["frame"]},
+                   branches=[Branch(id=b["id"], title=b.get("title", ""), applies=b.get("applies") or {},
+                                    nodes=[Node.parse(n) for n in b["nodes"]]) for b in d["branches"]],
+                   acks=list(d.get("acks") or []), richness=int((d.get("richness") or {}).get("default", 3)))
+
+    def nodes(self) -> Iterator[Node]:
+        yield from self.frame.values()
+        for b in self.branches:
+            for n in b.nodes:
+                yield from n.walk()
+
+    def node(self, nid: str) -> Optional[Node]:
+        """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""
+        return next((n for n in self.nodes() if n.id == nid or (n.besides or {}).get("id") == nid), None)
+
+    def branch_node_ids(self) -> set[str]:
+        return {n.id for b in self.branches for top in b.nodes for n in top.walk()}
+
+    def case_phases(self) -> dict[str, str]:
+        """The phases a PATIENT can be in (no-patient is a state of the HCP, not of a case)."""
+        return {k: v for k, v in self.phases.items() if k != "A"}
+
+    def identity_nodes(self) -> tuple[str, ...]:
+        return ("greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last", "id_city_state",
+                "id_confirm_match", "id_confirm_as_provided", "other_hcps_names", "other_hcps_confirm")
