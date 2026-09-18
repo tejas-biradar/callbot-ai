@@ -78,7 +78,9 @@ class Comprehender:
             "about_patients: the reply brings up a patient, or group of patients, that was NOT mentioned before "
             "in this call ('oh, and there is another patient they are evaluating'). More detail about a "
             "patient already being discussed is NOT this.\n"
-            "A short or negative answer is still an answer. Return JSON.")
+            "`answers` means the reply addresses WHAT THE QUESTION WAS ABOUT - a short or negative answer, or "
+            "'I don't know', still does. Information about something else, however relevant to the visit, is "
+            "`more_info`. Return JSON.")
         self._placement_system = (
             _CONTEXT + "The rep is describing this HCP's patients. Place them on the treatment pathway.\n"
             "cases: one entry per patient, or per group of patients in the same state - who (a few of the "
@@ -145,8 +147,10 @@ class Comprehender:
                   "'3 patients'), a role, a disease status, a date of a visit, a doctor or an account. Return JSON.")
         return self._call(system, f'Quoted words: "{quote}"', OutcomeReading).outcome.strip().lower() == "yes"
 
-    def move(self, question: str, reply: str, known: str = "") -> MoveReading:
-        user = (f"Patients already on record: {known}\n" if known else "") + self._exchange(question, reply)
+    def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
+        # the tree's own one-line topic tells the reading what the question was ABOUT
+        user = ((f"The question was about: {topic}\n" if topic else "")
+                + (f"Patients already on record: {known}\n" if known else "") + self._exchange(question, reply))
         got = self._call(self._move_system, user, MoveReading)
         if got.move not in self.tree.moves:
             got.move = "answers"
@@ -219,7 +223,7 @@ class Comprehender:
             out.outcome = self.outcome(node, question, reply)
         elif node_id in _IDENTITY_INTAKE:
             out.identity = self.identity(question, reply)
-        mv = self.move(question, reply, known=record.summary())
+        mv = self.move(question, reply, known=record.summary(), topic=node.topic if node is not None else "")
         out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
         walking = "opener_broad" in record.asked and not at_opener
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
@@ -227,5 +231,6 @@ class Comprehender:
                         or out.move == "correction"):
             out.placement = self.placement(question, reply, known=record.summary())
         if walking and (out.move == "more_info" or out.also_says_more):
-            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], record.present()), reply)[:3]
+            still_open = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
+            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], record.present(), still_open), reply)[:3]
         return out

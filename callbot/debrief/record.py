@@ -98,6 +98,7 @@ class VisitRecord(BaseModel):
     unscripted: list[str] = Field(default_factory=list)       # visit information the tree has no place for
     corrections: list[str] = Field(default_factory=list)
     reask: str = ""                                           # a node asked but not answered: asked once more
+    reask_free: bool = False                                  # ...because the rep asked / drifted / corrected, not evaded
     reasked: list[str] = Field(default_factory=list)
     unanswered: list[str] = Field(default_factory=list)
     events_open: list[str] = Field(default_factory=list)
@@ -135,5 +136,6 @@ class VisitRecord(BaseModel):
     def summary(self) -> str:
         """The patients as recorded, in the rep's words - what a recap reads back."""
         counts = ", ".join(f"{v} {k}" for k, v in (("identified", self.identified), ("started", self.started)) if v is not None)
-        cases = "; ".join(f"{c.who}" + (f" ({c.count})" if c.count else "") for c in self.cases)
-        return "; ".join(x for x in (counts, cases) if x)
+        # with counts on record the groups they describe are not repeated; a patient still being evaluated is
+        who = [c.who for c in self.cases if c.who and (not counts or c.phase == "U")]
+        return "; ".join(x for x in [counts] + who if x)

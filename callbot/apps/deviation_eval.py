@@ -100,11 +100,13 @@ def scenarios() -> dict[str, dict]:
     ae = "The team is set. By the way, one of his patients had painful bladder spasms after the last dose."
     name = "The next one is Mr. John Smith, he is scheduled for the 12th."
     run_ = "Sorry, I have to run - can we finish here?"
+    gpo2 = "Also, the clinic is moving to a new building in March."
+    late = "No other challenges. And on support - none is needed, the team is set."
     return {
-        "tangent_unscripted": {"opener": RAMPING, "inject": {"pipeline_next_status": [gpo]}, "checks": {
+        "tangent_unscripted": {"opener": RAMPING, "inject": {"profile_criteria": [gpo]}, "checks": {
             "the news is acknowledged, not ignored": lambda r: r.line_after(gpo).lower().startswith("noted"),
             "it is kept in the log": lambda r: "GPO" in r.dump(),
-            "the open question is asked again - once": lambda r: r.asked("pipeline_next_status") == 2,
+            "the open question is asked again - once": lambda r: r.asked("profile_criteria") == 2,
             "no 'which step?' on a tangent": lambda r: r.asked("blocker_step") == 0}},
         "correction_of_a_count": {"opener": RAMPING, "inject": {"insertion_timing_site": [fix]}, "checks": {
             "the record now says 5": lambda r: r.engine.record.identified == 5,
@@ -131,14 +133,22 @@ def scenarios() -> dict[str, dict]:
         "has_to_run": {"opener": RAMPING, "inject": {"profile_criteria": [run_]}, "checks": {
             "the bot offers to close": lambda r: r.node_after(run_) == "close",
             "and the call ends": lambda r: r.turns[-1][0] == "close"}},
-        "never_answers": {"opener": RAMPING, "inject": {"insertion_support": [gpo, game]}, "checks": {
+        "a_question_is_not_an_evasion": {"opener": RAMPING, "inject": {"insertion_support": [fix, ask]}, "checks": {
+            "the bot comes back after the correction AND after the rep's question": lambda r: r.asked("insertion_support") == 3,
+            "and the question ends up answered": lambda r: "insertion_support" not in r.engine.record.unanswered}},
+        "late_answer_closes_an_open_question": {"opener": RAMPING,
+                                                "inject": {"insertion_support": [gpo, gpo2], "challenge_sweep": [late]}, "checks": {
+            "the support question was left open": lambda r: r.asked("insertion_support") == 2,
+            "and the later remark closes it": lambda r: "insertion_support" not in r.engine.record.unanswered
+                                                 and any("team is set" in s for s in r.engine.record.said.get("insertion_support", []))}},
+        "never_answers": {"opener": RAMPING, "inject": {"insertion_support": [gpo, gpo2]}, "checks": {
             "asked at most twice, then the walk moves on": lambda r: r.asked("insertion_support") == 2 and r.asked("profile_criteria") >= 1,
             "and the gap is on record": lambda r: "insertion_support" in r.engine.record.unanswered}},
     }
 
 
-def run_scenario(spec: dict, tree: DebriefTree, inv: Inventory, comp: Comprehender) -> Run:
-    eng = DebriefEngine(tree, inv, comp, rep_name="Carlos Rivera", env=Env(roster_match=True), seed=11)
+def run_scenario(spec: dict, tree: DebriefTree, inv: Inventory, comp: Comprehender, seed: int = 11) -> Run:
+    eng = DebriefEngine(tree, inv, comp, rep_name="Carlos Rivera", env=Env(roster_match=True), seed=seed)
     run, pending = Run(eng, inv), {k: list(v) for k, v in spec["inject"].items()}
     bot = eng.open()
     while bot is not None and len(run.turns) < 40:
@@ -154,6 +164,42 @@ def run_scenario(spec: dict, tree: DebriefTree, inv: Inventory, comp: Comprehend
     return run
 
 
+def _repeated(args, tree, inv, comp) -> int:
+    from concurrent.futures import ThreadPoolExecutor
+    specs = {n: s for n, s in scenarios().items() if not args.only or n in args.only.split(",")}
+    jobs = [(n, k) for n in specs for k in range(args.repeats)]
+
+    def one(job):
+        name, k = job
+        comp_k = Comprehender(comp._llm, tree, cache_path=None, speaker=comp._speaker)     # nothing shared, nothing cached
+        run = run_scenario(specs[name], tree, inv, comp_k, seed=11 + k)
+        checks = dict(specs[name]["checks"])
+        checks["every question is still a tree wording"] = Run.every_question_is_a_tree_wording
+        out = {}
+        for label, fn in checks.items():
+            try:
+                out[label] = bool(fn(run))
+            except Exception:
+                out[label] = False
+        return name, out
+
+    with ThreadPoolExecutor(8) as ex:
+        results = list(ex.map(one, jobs))
+    total = passed = 0
+    for name in specs:
+        runs = [r for n, r in results if n == name]
+        clean = sum(all(r.values()) for r in runs)
+        print(f"{clean}/{len(runs)}  {name}")
+        for label in runs[0]:
+            ok = sum(r[label] for r in runs)
+            total += len(runs)
+            passed += ok
+            if ok < len(runs):
+                print(f"        {ok}/{len(runs)}  {label}")
+    print(f"\ndeviation checks, fresh calls x{args.repeats}: {passed}/{total} = {100.0 * passed / max(1, total):.1f}%")
+    return 0 if passed == total else 1
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -163,13 +209,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", default="")
     ap.add_argument("--show", action="store_true", help="print every transcript (failures are always shown)")
+    ap.add_argument("--repeats", type=int, default=1, help="runs per scenario; >1 uses FRESH model calls (no cache)")
     args = ap.parse_args()
 
     from callbot.config import Settings
     from callbot.llm.factory import build_llm_from_settings
     st = Settings()
     tree, inv = DebriefTree.load(), Inventory.load()
-    comp = Comprehender(build_llm_from_settings(st, "classifier"), tree, speaker=build_llm_from_settings(st, "small"))
+    # A cached reading hides the model's run-to-run variance (a scenario failed once and passed on the
+    # re-run). With --repeats the readings are fresh every time and the result is a pass RATE.
+    comp = Comprehender(build_llm_from_settings(st, "classifier"), tree, speaker=build_llm_from_settings(st, "small"),
+                        cache_path=None if args.repeats > 1 else ".debrief_cache/readings.jsonl")
+    if args.repeats > 1:
+        return _repeated(args, tree, inv, comp)
 
     total = passed = 0
     for name, spec in scenarios().items():

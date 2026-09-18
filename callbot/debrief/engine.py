@@ -35,8 +35,9 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     record.asked.append(asked)
     record.events_open.clear()            # an event is followed up on the reply just heard, or not at all
     if asked == record.reask:
-        record.reasked.append(asked)
-        record.reask = ""
+        if not record.reask_free:
+            record.reasked.append(asked)      # only an evasion uses up the one re-ask
+        record.reask, record.reask_free = "", False
     if asked == "no_identifiers" and "identifier_case" not in record.flags:
         record.flags.append("identifier_case")
     if asked in _NO_CONTENT or not (reply or "").strip():
@@ -74,7 +75,7 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         record.wants_to_stop = True
         return reading
     if move in ("off_topic", "question") and not has_content:
-        _leave_open(record, tree, node_id)                     # nothing to file; the question stays open
+        _leave_open(record, tree, node_id, free=True)          # nothing to file; the question stays open
         return reading
     answered = has_content or move == "answers"
     if move == "correction":
@@ -87,11 +88,16 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         record.said.setdefault(f.node, []).append(f.quote)
         if f.node not in record.volunteered:
             record.volunteered.append(f.node)
-    wandered = (move == "more_info" or reading.also_says_more) and node_id not in tree.placement_at
-    if wandered and not reading.filed and not (reading.placement and node_id not in tree.placement_at):
-        record.unscripted.append(reply)                        # the tree has no place for it - kept verbatim
+        if f.node in record.unanswered:                        # a question left open earlier is now answered
+            record.unanswered.remove(f.node)
+        if f.node == record.reask:
+            record.reask, record.reask_free = "", False
+    # A reply that ANSWERED is already kept, verbatim, against its question. Only a reply that did not
+    # answer, and that the tree has no place for, is 'unscripted'.
+    if move == "more_info" and not at_opener and not reading.filed and reading.placement is None:
+        record.unscripted.append(reply)
     if not answered:
-        _leave_open(record, tree, node_id)
+        _leave_open(record, tree, node_id, free=move == "correction")
         return reading
 
     record.said.setdefault(node_id, []).append(reply)
@@ -116,12 +122,16 @@ def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
-def _leave_open(record: VisitRecord, tree: DebriefTree, node_id: str) -> None:
-    """The question was not answered: ask it once more, then let the walk move on."""
+def _leave_open(record: VisitRecord, tree: DebriefTree, node_id: str, free: bool = False) -> None:
+    """The question was not answered: ask it once more, then let the walk move on. `free`: the rep
+    asked something, drifted or corrected - that is not an evasion and does not use up the re-ask
+    (bounded, so a call can never loop)."""
     if node_id in tree.identity_nodes() or node_id == "close":
         return                                  # identity has its own flow; a close is simply offered again later
-    if node_id not in record.reasked:
-        record.reask = node_id
+    if free and record.asked.count(node_id) < 4:
+        record.reask, record.reask_free = node_id, True
+    elif node_id not in record.reasked:
+        record.reask, record.reask_free = node_id, False
     elif node_id not in record.unanswered:
         record.unanswered.append(node_id)
 
@@ -174,7 +184,7 @@ class DebriefEngine:
             return self._bridge("steer_back")
         if reading.move == "correction":                      # never claim a correction that changed nothing
             return self._bridge("corrected") if reading.changed_record else self._bridge("noted", reflection=self.comprehender.reflect(reply))
-        if reading.move == "more_info" or (reading.also_says_more and (reading.filed or self.record.unscripted[-1:] == [reply])):
+        if reading.move == "more_info" or (reading.also_says_more and reading.filed):
             # restate it only when the rep said something the question did not ask for
             return self._bridge("noted", reflection=self.comprehender.reflect(reply))
         return ""

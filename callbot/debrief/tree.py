@@ -119,7 +119,7 @@ class DebriefTree:
         return ("greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last", "id_city_state",
                 "id_confirm_match", "id_confirm_as_provided", "other_hcps_names", "other_hcps_confirm")
 
-    def open_topics(self, asked: list[str], present: set[str]) -> dict[str, str]:
+    def open_topics(self, asked: list[str], present: set[str], still_open: tuple[str, ...] = ()) -> dict[str, str]:
         """Nodes not asked yet IN THE BRANCHES THAT APPLY -> their topic: where volunteered content may
         be filed. Offering the whole tree made the model file one tangent under ten topics."""
         from callbot.debrief.policy import applies
@@ -129,6 +129,7 @@ class DebriefTree:
                 continue
             for top in b.nodes:
                 for n in top.walk():
-                    if n.id not in asked and n.id not in out and n.topic and not n.ask_always:
+                    unasked = n.id not in asked and not n.ask_always
+                    if (unasked or n.id in still_open) and n.id not in out and n.topic:   # asked but never answered counts
                         out[n.id] = n.topic
         return out
