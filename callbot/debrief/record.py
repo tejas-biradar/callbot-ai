@@ -1,7 +1,8 @@
 """The visit record: everything known about this visit. State is WHAT IS KNOWN, never a position.
 
 What the bot asks next is computed from this record by walking the debrief tree (policy.py).
-The record keeps the rep's OWN WORDS against every node that was asked - that is the log.
+The record keeps the rep's OWN WORDS against every node - asked or volunteered - and whatever
+the tree has no place for under `unscripted`. That is the log.
 """
 
 from __future__ import annotations
@@ -24,8 +25,13 @@ class Case(BaseModel):
 
 class EventsReading(BaseModel):
     events: list[str] = Field(default_factory=list, description="ids from the list; [] is normal")
-    already_stated: list[str] = Field(default_factory=list,
-                                      description="events whose follow-up the reply itself already answers")
+    identifier_quote: str = Field("", description="ONLY for patient_identifier: the exact words that identify the patient")
+
+
+class MoveReading(BaseModel):
+    move: str = Field("answers", description="one id from the list")
+    also_says_more: bool = Field(False, description="the reply answers the question AND adds other visit information")
+    about_patients: bool = Field(False, description="the reply mentions a patient, or group of patients, NOT mentioned before in this call")
 
 
 class PlacementReading(BaseModel):
@@ -46,13 +52,26 @@ class IdentityReading(BaseModel):
     location: str = ""
 
 
+class Filed(BaseModel):
+    node: str = Field("", description="a topic id from the list")
+    quote: str = Field("", description="the rep's exact words that speak to that topic")
+
+
+class RouteReading(BaseModel):
+    filed: list[Filed] = Field(default_factory=list, description="[] when the reply speaks to none of the listed topics")
+
+
 class TurnReading(BaseModel):
     """Everything read from one reply (the union of the scoped readings that were needed)."""
     events: list[str] = Field(default_factory=list)
-    already_stated: list[str] = Field(default_factory=list)
+    move: str = "answers"
+    also_says_more: bool = False
+    about_patients: bool = False
     placement: Optional[PlacementReading] = None
     outcome: str = ""
     identity: Optional[IdentityReading] = None
+    filed: list[Filed] = Field(default_factory=list)
+    changed_record: bool = False          # a correction that really changed something
 
 
 class Identity(BaseModel):
@@ -75,28 +94,46 @@ class VisitRecord(BaseModel):
     passed: list[str] = Field(default_factory=list)           # replay only: proposed, never asked by the script
     outcomes: dict[str, str] = Field(default_factory=dict)    # node -> which of its outcomes the rep stated
     said: dict[str, list[str]] = Field(default_factory=dict)  # node -> the rep's own words
+    volunteered: list[str] = Field(default_factory=list)      # nodes the rep spoke to before being asked
+    unscripted: list[str] = Field(default_factory=list)       # visit information the tree has no place for
+    corrections: list[str] = Field(default_factory=list)
+    reask: str = ""                                           # a node asked but not answered: asked once more
+    reasked: list[str] = Field(default_factory=list)
+    unanswered: list[str] = Field(default_factory=list)
     events_open: list[str] = Field(default_factory=list)
     events_seen: list[str] = Field(default_factory=list)
+    wants_to_stop: bool = False
     closed: bool = False
 
     def present(self) -> set[str]:
         """What the tree's `applies` / flag conditions are tested against."""
         return {c.phase for c in self.cases} | set(self.flags)
 
-    def place(self, p: PlacementReading, known_flags: dict[str, str]) -> None:
+    def place(self, p: PlacementReading, known_flags: dict[str, str], merge: bool = False) -> None:
+        """Put the rep's patients on the tree. `merge`: a later remark or a correction ADDS to the
+        picture (a new patient, a new count) instead of replacing what the opener established."""
         cases = [c for c in p.cases if c.phase in CASE_PHASES]
         # Stated counts are patients too: "4 identified, 1 started" puts one on treatment and three
         # not yet started - but only when the model placed nobody beyond those on treatment, so an
         # "additional patient being evaluated" it DID place is never overwritten by arithmetic.
-        if (p.identified is not None and p.started is not None and p.identified > p.started
+        if (not merge and p.identified is not None and p.started is not None and p.identified > p.started
                 and not any(c.phase in ("U", "B", "C") for c in cases)):
             if p.started > 0 and not any(c.phase == "M" for c in cases):
                 cases.append(Case(who="already started", phase="M", count=p.started))
             cases.append(Case(who="identified, not started yet", phase="B", count=p.identified - p.started))
-        if cases:
+        if merge:
+            have = {c.phase for c in self.cases}
+            self.cases += [c for c in cases if c.phase not in have]
+        elif cases:
             self.cases = cases
         for f in p.flags:
             if f in known_flags and f not in self.flags:
                 self.flags.append(f)
         self.identified = p.identified if p.identified is not None else self.identified
         self.started = p.started if p.started is not None else self.started
+
+    def summary(self) -> str:
+        """The patients as recorded, in the rep's words - what a recap reads back."""
+        counts = ", ".join(f"{v} {k}" for k, v in (("identified", self.identified), ("started", self.started)) if v is not None)
+        cases = "; ".join(f"{c.who}" + (f" ({c.count})" if c.count else "") for c in self.cases)
+        return "; ".join(x for x in (counts, cases) if x)

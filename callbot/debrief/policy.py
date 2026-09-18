@@ -1,9 +1,11 @@
 """The next best question = a walk of the debrief tree over what the record already knows.
 
-Pure function, no model, nothing remembered between turns. Precedence: the ready-check; an event
-the rep JUST raised; confirming who was visited; the broad opener; then the branches whose
-`applies` holds, in the tree's own order - each node once, then the children its answer opens
-(depth), then its next sibling (breadth); then the close. `richness` prunes by node level.
+Pure function, no model, nothing remembered between turns. Precedence: the ready-check; the rep
+wants to stop; an event the rep JUST raised; a question that was asked but not answered (once
+more, then the walk moves on); confirming who was visited; the broad opener; then the branches
+whose `applies` holds, in the tree's own order - each node once, skipping what the rep already
+volunteered, then the children its answer opens (depth), then its next sibling (breadth); then
+the close. `richness` prunes by node level.
 """
 
 from __future__ import annotations
@@ -63,7 +65,8 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
         if n.unless_flags and any(f in present for f in n.unless_flags):
             continue
         alt = (n.besides or {}).get("id")
-        done = ((asked.count(n.id) >= 2) if n.again else (n.id in asked)) or n.id in record.passed or (alt in asked)
+        done = (((asked.count(n.id) >= 2) if n.again else (n.id in asked)) or n.id in record.passed
+                or alt in asked or (n.id in record.volunteered and not n.ask_always))   # the rep already told us
         if not done:
             if alt and all(a in asked for a in n.besides.get("after", [])):
                 return alt                           # same question, naming what is already covered
@@ -90,6 +93,10 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
             return ev.node
     if record.ready is False:
         return "pause"
+    if record.wants_to_stop:
+        return "close" if "close" not in asked else None
+    if record.reask:
+        return record.reask                          # asked, not answered: once more
 
     step = _identity(record, env)
     if step:

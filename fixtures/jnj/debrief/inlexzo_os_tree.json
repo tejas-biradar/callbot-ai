@@ -15,7 +15,10 @@
   "outcomes": "A node's own closed answer set. Only needed when children (or the walk) depend on the answer.",
   "informs": "The Flow NBQ node(s) an answer tells us about - the record is projected onto the original tree through these.",
   "ask": "Approved wordings. Slots: {rep} {dr} {dr_full} {account} {nth} {nth2} {when} {he} {his} {pending_question}.",
-  "events": "Something the rep JUST said that is followed up with one question before the walk goes on. File order is the priority. `unless_stated` (optional): skip the follow-up when the same reply already answers it - NOT set on the compliance probes, which are always asked."
+  "events": "Something the rep JUST said that is followed up with one question before the walk goes on. File order is the priority. `only_after`: the follow-up belongs to certain questions (in the domain scripts 'which step?' only ever follows a barrier question). Compliance events have no `only_after`: an adverse event, a product quality issue or a patient identifier is followed up wherever it is said, always.",
+  "bridges": "What the bot says when the rep leaves the script - the glue around a tree question, never a question of its own. `draft: true` = wording written by engineering, awaiting the domain team's approval. Slots: {pending_question} the question still open; {recap} the rep's own recorded words; {reflection} one short generated clause that restates what the rep just said (never a question, never a new fact).",
+  "ask_always": "Asked even when the rep already touched on it. Set on catch-all questions ('anything else?') and on the probes the domain scripts ask every time, one level deeper than the narrative (the decision, the specific blocker, 'is it scheduled?'). Every other question is dropped when the rep has plainly answered it already - widening or narrowing this is a domain decision, one attribute per node.",
+  "describes_patients": "The question is itself about the patients' status. A reply to it describes patients already on record, so it never re-places anyone on the tree - the node's own outcomes and children handle what it opens. A NEW patient mentioned in reply to any OTHER question does open its branch."
  },
  "richness": {
   "default": 3,
@@ -81,11 +84,25 @@
   },
   "ae_education": {
    "means": "the reply uses the words AE, adverse event or side effect TOGETHER WITH education, training or management ('general AE management education'). A reply that never says AE / adverse event / side effect is never this - workflow, insertion or removal training alone is not",
-   "node": "ae_education_clarify"
+   "node": "ae_education_clarify",
+   "only_after": [
+    "education_topics",
+    "insertion_support",
+    "site_and_support",
+    "challenge_sweep",
+    "account_challenges",
+    "other_hcps_recent_insertion"
+   ]
   },
   "vague_process_issue": {
    "means": "the reply's explanation of a barrier IS one of these vague labels and nothing more specific: 'a process issue', 'an access process issue', 'mostly workflow-related'. A reply that names what is pending (prior auth, benefits, formulary, payment, scheduling, a training) is never this",
-   "node": "blocker_step"
+   "node": "blocker_step",
+   "only_after": [
+    "access_blocker",
+    "pipeline_barriers",
+    "addl_patient_barrier",
+    "challenge_sweep"
+   ]
   }
  },
  "frame": [
@@ -335,7 +352,9 @@
      "informs": [
       "g_treatment_ongoing",
       "g_patient_identified"
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     }
    ]
   },
@@ -358,7 +377,8 @@
      ],
      "informs": [
       "g_patient_identified"
-     ]
+     ],
+     "describes_patients": true
     },
     {
      "id": "addl_patient_barrier",
@@ -373,7 +393,8 @@
       "c_access_barrier",
       "g_insertion_scheduled",
       "c_scheduling_barrier"
-     ]
+     ],
+     "describes_patients": true
     }
    ]
   },
@@ -426,9 +447,13 @@
        ],
        "unless_flags": [
         "identifier_case"
-       ]
+       ],
+       "describes_patients": true,
+       "ask_always": true
       }
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "insertion_scheduled",
@@ -442,7 +467,8 @@
      ],
      "informs": [
       "g_insertion_scheduled"
-     ]
+     ],
+     "ask_always": true
     },
     {
      "id": "site_and_support",
@@ -508,7 +534,9 @@
      "informs": [
       "g_hcp_prescribing",
       "g_insertion_scheduled"
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "insertion_timing_site",
@@ -523,7 +551,8 @@
      "informs": [
       "g_insertion_scheduled",
       "c_scheduling_barrier"
-     ]
+     ],
+     "describes_patients": true
     },
     {
      "id": "insertion_support",
@@ -547,7 +576,8 @@
      "level": 2,
      "topic": "barriers or delays for the upcoming patients",
      "ask": [
-      "Any barriers or delays to starting INLEXZO for the {nth} or {nth2} patient?"
+      "Any barriers or delays to starting INLEXZO for the {nth} or {nth2} patient?",
+      "Any barriers or delays to starting INLEXZO for the next patients?"
      ],
      "informs": [
       "g_patient_barrier",
@@ -555,7 +585,8 @@
       "g_rx_completed",
       "g_access_complete",
       "c_access_barrier"
-     ]
+     ],
+     "describes_patients": true
     }
    ]
   },
@@ -584,7 +615,9 @@
      "informs": [
       "g_patient_identified",
       "t_future_patient"
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "education_topics",
@@ -607,7 +640,8 @@
      ],
      "informs": [
       "t_future_barriers"
-     ]
+     ],
+     "describes_patients": true
     },
     {
      "id": "insertion_scheduled",
@@ -621,7 +655,8 @@
      ],
      "informs": [
       "g_insertion_scheduled"
-     ]
+     ],
+     "ask_always": true
     }
    ]
   },
@@ -653,7 +688,9 @@
      "informs": [
       "t_future_barriers",
       "t_consider_trigger"
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "closing_insights",
@@ -762,9 +799,11 @@
        "informs": [],
        "when": [
         "other_physicians"
-       ]
+       ],
+       "ask_always": true
       }
-     ]
+     ],
+     "ask_always": true
     }
    ]
   },
@@ -795,7 +834,9 @@
      ],
      "unless_flags": [
       "maintenance_phase"
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "other_patients",
@@ -828,7 +869,8 @@
        ],
        "when": [
         "not_ready"
-       ]
+       ],
+       "describes_patients": true
       },
       {
        "id": "no_candidate_barrier",
@@ -845,9 +887,13 @@
        ],
        "when": [
         "none"
-       ]
+       ],
+       "describes_patients": true,
+       "ask_always": true
       }
-     ]
+     ],
+     "describes_patients": true,
+     "ask_always": true
     },
     {
      "id": "insertion_scheduled",
@@ -861,7 +907,8 @@
      ],
      "informs": [
       "g_insertion_scheduled"
-     ]
+     ],
+     "ask_always": true
     },
     {
      "id": "site_and_support",
@@ -895,7 +942,8 @@
       "c_notable_issue",
       "g_patient_barrier",
       "g_workflow_barrier"
-     ]
+     ],
+     "ask_always": true
     }
    ]
   },
@@ -964,7 +1012,8 @@
      ],
      "informs": [
       "g_insertion_scheduled"
-     ]
+     ],
+     "ask_always": true
     },
     {
      "id": "insertion_timing_site",
@@ -979,7 +1028,8 @@
      "informs": [
       "g_insertion_scheduled",
       "c_scheduling_barrier"
-     ]
+     ],
+     "describes_patients": true
     },
     {
      "id": "insertion_support",
@@ -1040,9 +1090,70 @@
        "Besides access and the workflow training, did they raise any shipment, cost, or AE education concern?",
        "Outside of that access step and the staff training you mentioned, did any shipment or AE education issue come up?"
       ]
-     }
+     },
+     "ask_always": true
     }
    ]
   }
- ]
+ ],
+ "bridges": {
+  "noted": {
+   "draft": true,
+   "when": "the rep gave visit information the question did not ask for",
+   "say": [
+    "{reflection}",
+    "Noted - I've captured that."
+   ]
+  },
+  "reask": {
+   "draft": true,
+   "when": "the pending question is still unanswered (asked again once, then the walk moves on)",
+   "say": [
+    "Coming back to my question - {pending_question}",
+    "And on my earlier question - {pending_question}"
+   ]
+  },
+  "recap": {
+   "draft": true,
+   "when": "the rep asks what has been captured",
+   "say": [
+    "Here is what I have on that: {recap}"
+   ]
+  },
+  "recap_nothing": {
+   "draft": true,
+   "when": "the rep asks about something not captured yet",
+   "say": [
+    "I don't have anything on that yet."
+   ]
+  },
+  "corrected": {
+   "draft": true,
+   "when": "the rep corrects something said earlier",
+   "say": [
+    "Thanks - I've corrected that."
+   ]
+  },
+  "steer_back": {
+   "draft": true,
+   "when": "the reply is not about the visit",
+   "say": [
+    "I can only capture the visit here."
+   ]
+  }
+ },
+ "moves": {
+  "answers": "the reply answers the question that was asked (fully or partly), even with 'no', 'none' or 'I don't know'",
+  "more_info": "the reply does NOT answer the question asked, but gives information about the visit, the HCP, the account or the patients",
+  "correction": "the rep corrects or changes something they said EARLIER in this call ('actually', 'I misspoke', 'not 4, it is 5')",
+  "question": "the rep asks the assistant something ('what have you got so far?', 'what do you mean?', 'can you repeat that?')",
+  "off_topic": "nothing to do with the visit (traffic, lunch, weather, small talk)",
+  "stop": "the rep wants to stop, pause or finish the call now"
+ },
+ "draft_wordings": {
+  "why": "Wordings written by engineering because the domain scripts have no slot-free form; awaiting approval.",
+  "pipeline_barriers": [
+   "Any barriers or delays to starting INLEXZO for the next patients?"
+  ]
+ }
 }

@@ -29,6 +29,8 @@ class Node:
     when_flags: list[str] = field(default_factory=list)
     unless_flags: list[str] = field(default_factory=list)
     again: bool = False                                       # may be asked a second time (roster check)
+    ask_always: bool = False                                  # a catch-all: never counted as already volunteered
+    describes_patients: bool = False                          # its replies describe patients already on record
     besides: Optional[dict] = None                            # alternative wording once other nodes were asked
 
     @classmethod
@@ -39,6 +41,7 @@ class Node:
                    children=[cls.parse(c) for c in raw.get("children") or []],
                    when=list(raw.get("when") or []), when_flags=list(raw.get("when_flags") or []),
                    unless_flags=list(raw.get("unless_flags") or []), again=bool(raw.get("again")),
+                   ask_always=bool(raw.get("ask_always")), describes_patients=bool(raw.get("describes_patients")),
                    besides=raw.get("besides"))
 
     def walk(self) -> Iterator["Node"]:
@@ -64,6 +67,7 @@ class Event:
     control: bool = False            # the reply did not answer the pending question
     not_during: str = ""
     unless_stated: str = ""
+    only_after: list[str] = field(default_factory=list)   # the questions this follow-up belongs to
 
 
 @dataclass
@@ -76,19 +80,23 @@ class DebriefTree:
     branches: list[Branch]
     acks: list[str]
     richness: int
+    moves: dict[str, str] = field(default_factory=dict)       # what a reply can DO, conversationally
+    bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_PATH) -> "DebriefTree":
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         events = {k: Event(id=k, means=v["means"], node=v["node"], repeatable=bool(v.get("repeatable")),
                            control=bool(v.get("control")), not_during=v.get("not_during", ""),
-                           unless_stated=v.get("unless_stated", "")) for k, v in d["events"].items()}
+                           unless_stated=v.get("unless_stated", ""), only_after=list(v.get("only_after") or []))
+                  for k, v in d["events"].items()}
         return cls(phases=dict(d["phases"]), flags=dict(d["placement"]["flags"]),
                    placement_at=list(d["placement"]["asked_at"]), events=events,
                    frame={n["id"]: Node.parse(n) for n in d["frame"]},
                    branches=[Branch(id=b["id"], title=b.get("title", ""), applies=b.get("applies") or {},
                                     nodes=[Node.parse(n) for n in b["nodes"]]) for b in d["branches"]],
-                   acks=list(d.get("acks") or []), richness=int((d.get("richness") or {}).get("default", 3)))
+                   acks=list(d.get("acks") or []), richness=int((d.get("richness") or {}).get("default", 3)),
+                   moves=dict(d.get("moves") or {}), bridges=dict(d.get("bridges") or {}))
 
     def nodes(self) -> Iterator[Node]:
         yield from self.frame.values()
@@ -110,3 +118,17 @@ class DebriefTree:
     def identity_nodes(self) -> tuple[str, ...]:
         return ("greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last", "id_city_state",
                 "id_confirm_match", "id_confirm_as_provided", "other_hcps_names", "other_hcps_confirm")
+
+    def open_topics(self, asked: list[str], present: set[str]) -> dict[str, str]:
+        """Nodes not asked yet IN THE BRANCHES THAT APPLY -> their topic: where volunteered content may
+        be filed. Offering the whole tree made the model file one tangent under ten topics."""
+        from callbot.debrief.policy import applies
+        out: dict[str, str] = {}
+        for b in self.branches:
+            if not applies(b.applies, present):
+                continue
+            for top in b.nodes:
+                for n in top.walk():
+                    if n.id not in asked and n.id not in out and n.topic and not n.ask_always:
+                        out[n.id] = n.topic
+        return out

@@ -5,43 +5,56 @@ debrief tree. Adding or rewording a node cannot disturb how another node's reply
 because they never share a prompt - which is what makes "extend the tree" the same thing as
 "extend the behaviour".
 
-  events     every reply     did the rep just raise something that needs following up?
-  placement  the opener      where on the tree's phases is each patient?
+  events     every reply     did the rep just raise something that must be followed up?
+  move       every reply     what did the reply DO: answer, say more, correct, ask, drift, stop?
+  placement  the opener, or any reply that says something new about patients
   outcome    a node that has outcomes      which of THIS NODE'S outcomes did the reply state?
-  identity   the who-did-you-see questions  name / account / location, as said
+  identity   the who-did-you-see questions
+  route      a reply that says more than was asked: which OTHER tree topics does it speak to?
+  reflect    one short clause restating what the rep said - the only generated speech, never a
+             question and never a new fact
 
-The model never chooses the next question.
+The model never chooses the next question and never writes one.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from pathlib import Path
 from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (EventsReading, IdentityReading, OutcomeReading, PlacementReading,
-                                    TurnReading, VisitRecord)
+from callbot.debrief.record import (EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+                                    PlacementReading, RouteReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
 _CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a visit to a urologist "
             "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
 _IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
+_WORD = re.compile(r"[a-z0-9]+")
 
 
 def _lines(items: dict[str, str]) -> str:
     return "\n".join(f"  {k}: {v}" for k, v in items.items())
 
 
+def _in_reply(quote: str, reply: str) -> bool:
+    """The quoted words really are the rep's (order kept, punctuation ignored)."""
+    q, r = _WORD.findall((quote or "").lower()), _WORD.findall((reply or "").lower())
+    return bool(q) and any(r[i:i + len(q)] == q for i in range(len(r) - len(q) + 1))
+
+
 class Comprehender:
     """Scoped readings with the CLASSIFIER-role model, cached on disk by prompt - replaying the
     domain scripts again costs nothing unless the tree text that built the prompt changed."""
 
-    def __init__(self, llm, tree: DebriefTree, cache_path: Optional[str] = ".debrief_cache/readings.jsonl") -> None:
-        self._llm, self.tree = llm, tree
+    def __init__(self, llm, tree: DebriefTree, cache_path: Optional[str] = ".debrief_cache/readings.jsonl",
+                 speaker=None) -> None:
+        self._llm, self._speaker, self.tree = llm, speaker or llm, tree
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
         self._path = Path(cache_path) if cache_path else None
@@ -54,12 +67,18 @@ class Comprehender:
                     continue
         self.calls = self.hits = 0
 
-        stated = {e.id: e.unless_stated for e in tree.events.values() if e.unless_stated}
         self._events_system = (
             _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
             + _lines({e.id: e.means for e in tree.events.values()})
-            + "\nalready_stated: list one of these ids when, in the same reply,\n" + _lines(stated)
-            + "\nUse only the ids above. Return JSON.")
+            + "\nFor patient_identifier also copy the identifying words into identifier_quote; if you cannot "
+            "point at such words, it is not one.\nUse only the ids above. Return JSON.")
+        self._move_system = (
+            _CONTEXT + "Say what the reply DOES in the conversation - one id:\n" + _lines(tree.moves)
+            + "\nalso_says_more: the reply answers the question AND adds other information about the visit.\n"
+            "about_patients: the reply brings up a patient, or group of patients, that was NOT mentioned before "
+            "in this call ('oh, and there is another patient they are evaluating'). More detail about a "
+            "patient already being discussed is NOT this.\n"
+            "A short or negative answer is still an answer. Return JSON.")
         self._placement_system = (
             _CONTEXT + "The rep is describing this HCP's patients. Place them on the treatment pathway.\n"
             "cases: one entry per patient, or per group of patients in the same state - who (a few of the "
@@ -68,8 +87,8 @@ class Comprehender:
             "failure or after BCG failure IS eligible - B (or later), even when the rep calls them "
             "'possible' or says something is 'under review'. A patient 'identified' for INLEXZO is B. One "
             "being scheduled, ready to go or decided is C. One who has started, is active or on treatment "
-            "is M. U is ONE SPECIFIC additional patient 'being evaluated' about whom nothing says they "
-            "are BCG-unresponsive yet.\nflags - ids that hold:\n" + _lines(tree.flags)
+            "is M. U is ONE SPECIFIC additional patient 'being evaluated', or one still on BCG, about whom "
+            "nothing says they are BCG-unresponsive yet.\nflags - ids that hold:\n" + _lines(tree.flags)
             + "\n  Vague possible or future patients are the `prospects` flag, never a case.\n"
             "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
             "Report only what the reply says. Return JSON.")
@@ -77,6 +96,10 @@ class Comprehender:
             _CONTEXT + "Copy who they met: hcp_name, account, location - exactly as said, \"\" when absent. "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
+        self._reflect_system = (
+            "A sales rep just told a note-taking assistant something about a visit. Write the assistant's "
+            "acknowledgement: ONE short clause (at most 14 words) that restates the rep's point in plain "
+            "words, starting with 'Noted - '. No question. No advice. No new fact. No medical claim.")
 
     # ---- plumbing ----
     def _call(self, system: str, user: str, model: Type[BaseModel]) -> BaseModel:
@@ -105,11 +128,33 @@ class Comprehender:
         return f"Assistant asked: {question}\nRep replied: \"{reply}\"\n\nReturn the JSON."
 
     # ---- the scoped readings ----
-    def events(self, question: str, reply: str) -> EventsReading:
-        return self._call(self._events_system, self._exchange(question, reply), EventsReading)
+    def events(self, question: str, reply: str) -> list[str]:
+        got = self._call(self._events_system, self._exchange(question, reply), EventsReading)
+        out = [e for e in got.events if e in self.tree.events]
+        if "patient_identifier" in out and "[redacted" not in reply.lower():
+            quote = got.identifier_quote
+            if not _in_reply(quote, reply) or not self._is_identifier(quote):
+                out.remove("patient_identifier")  # it could not point at words that identify a person
+        return out
 
-    def placement(self, question: str, reply: str) -> PlacementReading:
-        return self._call(self._placement_system, self._exchange(question, reply), PlacementReading)
+    def _is_identifier(self, quote: str) -> bool:
+        """A second, tiny look at the quoted words before the bot refuses anything: 'the second patient'
+        was being refused as an identifier."""
+        system = ("Answer about the quoted words only. outcome = \"yes\" if they are a PERSON's identifier - a patient's name, "
+                  "initials, date of birth or record number. outcome = \"no\" for an ordinal or count ('the second patient', "
+                  "'3 patients'), a role, a disease status, a date of a visit, a doctor or an account. Return JSON.")
+        return self._call(system, f'Quoted words: "{quote}"', OutcomeReading).outcome.strip().lower() == "yes"
+
+    def move(self, question: str, reply: str, known: str = "") -> MoveReading:
+        user = (f"Patients already on record: {known}\n" if known else "") + self._exchange(question, reply)
+        got = self._call(self._move_system, user, MoveReading)
+        if got.move not in self.tree.moves:
+            got.move = "answers"
+        return got
+
+    def placement(self, question: str, reply: str, known: str = "") -> PlacementReading:
+        user = (f"Already recorded: {known}\n" if known else "") + self._exchange(question, reply)
+        return self._call(self._placement_system, user, PlacementReading)
 
     def identity(self, question: str, reply: str) -> IdentityReading:
         return self._call(self._identity_system, self._exchange(question, reply), IdentityReading)
@@ -121,16 +166,66 @@ class Comprehender:
         got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
         return got if got in node.outcomes else ""
 
+    def route(self, topics: dict[str, str], reply: str) -> list[Filed]:
+        """Which OTHER topics of the tree the reply speaks to - each with the rep's exact words."""
+        if not topics:
+            return []
+        system = (_CONTEXT + "The reply says more than it was asked. For each topic below that the reply PLAINLY "
+                  "speaks to, give the topic id and the rep's exact words. The test: if the assistant later "
+                  "asked about that topic, would the rep say 'I just told you'? Only then. Never infer.\n"
+                  + _lines(topics) + "\nReturn JSON; `filed` is [] when none apply.")
+        got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", RouteReading)
+        return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply) and self._makes_pointless(f)]
+
+    def _makes_pointless(self, filed: Filed) -> bool:
+        """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
+        question ("It will occur at the ASC" was filed under "support needed"), so the rep's exact
+        words are held against the exact question that would be skipped."""
+        node = self.tree.node(filed.node)
+        question = re.sub(r"\{\w+\}", "the doctor", node.ask[0]) if node is not None else ""
+        system = ("A rep said something BEFORE being asked a question. outcome = \"yes\" only if their words already "
+                  "answer that question, so that asking it now would make them say 'I just told you'. outcome = \"no\" "
+                  "if the words are about something else, or only touch the subject. Return JSON.")
+        user = f'The rep said: "{filed.quote}"\nThe question that would be skipped: "{question}"'
+        return self._call(system, user, OutcomeReading).outcome.strip().lower() == "yes"
+
+    def reflect(self, reply: str) -> str:
+        """The one place speech is generated: a short restatement. Dropped if it asks or over-runs."""
+        key = hashlib.sha1(("reflect\n" + self._reflect_system + reply).encode("utf-8")).hexdigest()
+        with self._lock:
+            hit = self._cache.get(key)
+        if hit is None:
+            try:
+                text = self._speaker.complete(system=self._reflect_system,
+                                              messages=[{"role": "user", "content": f"The rep said: \"{reply}\""}])
+            except Exception:
+                text = ""
+            hit = {"text": (text or "").strip().strip('"')}
+            with self._lock:
+                self._cache[key] = hit
+        text = hit.get("text", "")
+        if not text or "?" in text or len(text.split()) > 20 or not text.lower().startswith("noted"):
+            return ""
+        return text if text.endswith(".") else text + "."
+
+    # ---- one reply ----
     def read(self, node_id: str, question: str, reply: str, record: VisitRecord) -> TurnReading:
         node = self.tree.node(node_id)
-        out = TurnReading()
-        if node_id in self.tree.placement_at:
+        out = TurnReading(events=self.events(question, reply))
+        at_opener = node_id in self.tree.placement_at
+        if at_opener:
             out.placement = self.placement(question, reply)
         elif node is not None and node.outcomes:
             out.outcome = self.outcome(node, question, reply)
         elif node_id in _IDENTITY_INTAKE:
             out.identity = self.identity(question, reply)
-        ev = self.events(question, reply)
-        out.events = [e for e in ev.events if e in self.tree.events]
-        out.already_stated = [e for e in ev.already_stated if e in self.tree.events]
+        mv = self.move(question, reply, known=record.summary())
+        out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
+        walking = "opener_broad" in record.asked and not at_opener
+        known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
+        if walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
+                        or out.move == "correction"):
+            out.placement = self.placement(question, reply, known=record.summary())
+        if walking and (out.move == "more_info" or out.also_says_more):
+            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], record.present()), reply)[:3]
         return out
