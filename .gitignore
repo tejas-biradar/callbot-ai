@@ -75,3 +75,6 @@ api_check_server.log
 nbq_server.log
 nbq_transcript_*.md
 nbq_exports/
+
+# debrief core: cached model readings of the domain scripts (apps/replay_eval)
+.debrief_cache/
