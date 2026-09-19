@@ -622,6 +622,7 @@ class Session:
             # (with the Flow NBQ node they inform), which patients it placed, and what it asks next
             d = t.get("debrief") or {}
             self.debrief = d
+            self.core_tree = d.get("tree") or getattr(self, "core_tree", "")
             self.stage = d.get("stage") or self.stage
             self.asked = d.get("node") or ""
             shown = []
@@ -790,6 +791,8 @@ class Session:
 
     def _render_json(self) -> dict:
         logged = next((e["logged"] for e in reversed(self.events) if e["type"] == "end"), None)
+        if getattr(self, "core_tree", ""):
+            self.meta["tree_file"], self.meta["tree_schema"] = self.core_tree, ""
         return {"format": "nbq-export/1", "exported": _now(), "meta": self.meta,
                 "recorded_against_tree": self.path, "events": self.events, "logged": logged,
                 "checks": self.verdict}
@@ -802,7 +805,9 @@ class Session:
                                                if m.get("reviewer") else ""),
                f"- **Rep / HCP:** {m.get('rep_id')} ({m.get('role')}) with {m.get('hcp_name')}",
                f"- **Started at stage:** {m.get('starting_stage')}",
-               f"- **Tree:** {m.get('tree_file')} (schema {m.get('tree_schema') or '?'})",
+               # the debrief core answers from ITS tree: naming the legacy file sent a reviewer to the wrong one
+               (f"- **Tree:** {self.core_tree}" if getattr(self, "core_tree", "") else
+                f"- **Tree:** {m.get('tree_file')} (schema {m.get('tree_schema') or '?'})"),
                f"- **Session:** `{m.get('session_id')}`   **Bot build:** `{m.get('bot_build')}`",
                f"- **Models:** {models or 'unknown'}", "", "## Conversation", ""]
         n = 0

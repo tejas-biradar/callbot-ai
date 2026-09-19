@@ -110,7 +110,7 @@ def main() -> int:
     problems = []
     if not closed:
         problems.append("the call never closed")
-    if end["written"] != {"interaction": True, "stage": True}:
+    if not (end["written"].get("interaction") and end["written"].get("stage")):
         problems.append(f"the write-back is incomplete: {end['written']}")
     if failures:
         problems.append(f"{failures} model call(s) FAILED during the call - nothing above is a measurement")

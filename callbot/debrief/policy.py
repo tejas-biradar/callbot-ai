@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from callbot.debrief.conditions import all_hold
 from callbot.debrief.record import VisitRecord
 from callbot.debrief.tree import DebriefTree, Node
 
@@ -49,6 +50,13 @@ def _identity(record: VisitRecord, env: Env) -> Optional[str]:
         return "id_name"
     if "id_lookup" not in asked:
         return "id_lookup"
+    if ident.match_rejected:
+        # THE REP'S WORD WINS: what they gave is captured 'as provided' - the domain's own path for a doctor the
+        # roster does not have. Never the same confirmation twice, never the roster's account against their word.
+        steps = [] if ident.gave_detail else ["id_what_differs"]
+        steps += (["id_spell_last"] if ident.doctor_changed and not ident.has_first_and_last_name else [])
+        steps += ([] if ident.location else ["id_city_state"]) + ["id_confirm_as_provided"]
+        return next((s for s in steps if s not in asked), None)
     if env.roster_match is False:
         return next((s for s in ("id_spell_last", "id_city_state", "id_confirm_as_provided") if s not in asked), None)
     # a confirmation that was not given is asked for once more - an unconfirmed identity is not waved through
@@ -56,13 +64,16 @@ def _identity(record: VisitRecord, env: Env) -> Optional[str]:
 
 
 def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: int,
-          parent_outcome: Optional[str] = None) -> Optional[str]:
+          parent_outcome: Optional[str] = None, tree: Optional[DebriefTree] = None) -> Optional[str]:
     asked = record.asked
     for n in nodes:
         if n.level > richness:
             continue
-        if n.when and "*" not in n.when and parent_outcome not in n.when:
+        # `unread`: the parent was answered but none of its outcomes could be read from the reply
+        if n.when and "*" not in n.when and (parent_outcome or "unread") not in n.when:
             continue
+        if n.needs and not all_hold(n.needs, record, present):
+            continue                                 # the question has no basis in what was said (yet)
         if n.when_flags and not all(f in present for f in n.when_flags):
             continue
         if n.unless_flags and any(f in present for f in n.unless_flags):
@@ -71,11 +82,15 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
         done = (((asked.count(n.id) >= 2) if n.again else (n.id in asked)) or n.id in record.passed
                 or alt in asked or (n.id in record.volunteered and not n.ask_always))   # the rep already told us
         if not done:
-            if alt and all(a in asked for a in n.besides.get("after", [])):
-                return alt                           # same question, naming what is already covered
+            if (alt and all(a in asked for a in n.besides.get("after", []))
+                    and all_hold(n.besides.get("needs"), record, present)
+                    and (tree is None or tree.wordings(alt, present, record))):
+                return alt                           # same question, naming what the rep REALLY covered
+            if tree is not None and not tree.wordings(n.id, present, record):
+                continue                             # no wording of it can be said honestly right now
             return n.id
         if n.children:                               # DEPTH: what this node's answer opens
-            nxt = _walk(n.children, record, present, richness, record.outcomes.get(n.id, ""))
+            nxt = _walk(n.children, record, present, richness, record.outcomes.get(n.id, ""), tree)
             if nxt:
                 return nxt
     return None
@@ -110,7 +125,7 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     present = record.present()
     for branch in tree.branches:
         if applies(branch.applies, present):
-            nxt = _walk(branch.nodes, record, present, richness)
+            nxt = _walk(branch.nodes, record, present, richness, None, tree)
             if nxt:
                 return nxt
     if "close" not in asked or (record.reopen and asked.count("close") < 3):

@@ -108,17 +108,25 @@ def main() -> int:
         system = ReplaySystem(inv)
         system.prepare(pool, labels)
 
+    from callbot.debrief.tree import DebriefTree
+    same = {n.besides["id"]: n.id for n in DebriefTree.load().nodes() if n.besides}
     rows, by_intent, confusion = [], collections.defaultdict(lambda: [0, 0]), collections.Counter()
+    approved_skips = 0
     for s in pool:
         seq = labels[s.id]
         history: list[tuple[str, str, str]] = []
         for i, t in enumerate(s.turns):
             want = seq[i]
             got = system.next_intent(s, i, history)
-            ok = got == want
+            # the alternative form of a question ('besides access and staff training, ...') IS that question: which
+            # form is said depends on what the rep really raised, and the scripts use it even when nothing was
+            ok = same.get(got, got) == same.get(want, want)
             by_intent[want][0] += ok
             by_intent[want][1] += 1
             if not ok:
+                # the scripts ask every question; the domain team allows skipping one the rep already answered unasked
+                if want in getattr(system, "told", {}).get(s.id, [set()] * (i + 1))[i]:
+                    approved_skips += 1
                 confusion[(want, got)] += 1
                 if len(rows) < args.show:
                     rows.append((s.id, i, want, got, t.ai, history[-1][2] if history else ""))
@@ -130,6 +138,10 @@ def main() -> int:
         print(failure_report())
     print(f"\n{args.system} on {args.split}: {len(pool)} scripts, next-question agreement "
           f"{right}/{total} = {100.0 * right / max(1, total):.1f}%")
+    if approved_skips:
+        print(f"   {approved_skips} of the {total - right} disagreements are a question NOT asked because the rep had already answered it "
+              f"unasked (allowed by the domain team, 2026-09-19; the scripts always ask). Counting those as agreed: "
+              f"{100.0 * (right + approved_skips) / max(1, total):.1f}%")
     groups: dict[str, list[int]] = collections.defaultdict(lambda: [0, 0])
     for iid, (r, n) in by_intent.items():
         g = inv.intents[iid].group if iid in inv.intents else "?"

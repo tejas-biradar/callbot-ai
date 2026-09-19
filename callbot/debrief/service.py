@@ -35,6 +35,7 @@ class DebriefRuntime:
         from callbot.llm.factory import build_llm_from_settings
         self.compliance = compliance      # safety backstops only: the output guard + the fail-open AE detector
         self.tree = DebriefTree.load(tree_path)
+        self.tree_label = f"{Path(tree_path).name} (the debrief tree - DIALOGUE_CORE=debrief)"
         self.inv = Inventory.load(tree_path)
         raw = json.loads(Path(tree_path).read_text(encoding="utf-8"))
         self.product_id = raw.get("product_id", "")
@@ -125,7 +126,7 @@ class DebriefCall:
         self.ae_flag = getattr(self, "ae_flag", False) or heard_ae
         if heard_ae and self.ae_sink is not None:
             from callbot.models import AEEvent
-            self.ae_sink.route(AEEvent(id=str(uuid.uuid4()), hcp_id=self._hcp_id(), rep_id=self.rep_id,
+            self.ae_sink.route(AEEvent(id=str(uuid.uuid4()), hcp_id=self._hcp_id() or "unmatched", rep_id=self.rep_id,
                                        session_id=self.sid, text=text, source="debrief_reading"))
             ae_routed = True
 
@@ -149,12 +150,17 @@ class DebriefCall:
                 "asking_again": bool(node_id and rec.asked.count(node_id) > 0 and node_id == rec.reask),
                 "cases": [c.model_dump() for c in rec.cases], "flags": list(rec.flags),
                 "stage": rec.stage(self.rt.tree.persist), "notes": notes, "flow_nbq": self.flow_nbq(),
+                "tree": self.rt.tree_label,
             },
         }
 
     def _hcp_id(self) -> str:
-        hit = self.engine.roster_hit
-        return (hit or {}).get("hcp_id") or self.hcp_id
+        """Whose record this visit belongs to - "" when the doctor is not one the roster has. It used to fall back to the
+        call's default HCP: a visit with 'Dr. Shah' would have been written into Dr. Fulton's history and moved HIS stage."""
+        hit, ident = self.engine.roster_hit, self.engine.record.identity
+        if hit and not ident.doctor_changed:
+            return hit.get("hcp_id") or ""
+        return ""
 
     def _notes(self, asked, reading, before_said, before_unscripted, before_reasked, node_id, line) -> list[str]:
         """What happened on this turn, in the domain team's words (shown by the nbq tool)."""
@@ -210,7 +216,14 @@ class DebriefCall:
         """The visit record IS the call log; the persisted stage is derived from it."""
         from callbot.models import Interaction
         rec, tree = self.engine.record, self.rt.tree
-        hcp_id = self._hcp_id()
+        hcp_id, ident = self._hcp_id(), rec.identity
+        identity_notes = []
+        if not hcp_id:
+            identity_notes.append(f"NOT IN THE ROSTER - captured as the rep gave it: {ident.who()} at {ident.where() or '?'}. "
+                                  "Not attached to any HCP record and no stage was changed; needs review.")
+        elif ident.match_rejected:
+            identity_notes.append(f"ACCOUNT AS THE REP GAVE IT: {ident.where() or '?'} (the roster has {ident.roster}). "
+                                  "The rep's word was kept; the roster may be out of date.")
         stated = [w for nid in ("access_blocker", "pipeline_barriers", "addl_patient_barrier", "future_barrier",
                                 "no_candidate_barrier", "challenge_sweep") for w in rec.said.get(nid, [])]
         # after the call, with no latency budget: "No other challenges." answers a barrier question, it is not one
@@ -229,20 +242,21 @@ class DebriefCall:
             for i, w in enumerate(ws):
                 fixed = nid in rec.corrected and i == len(ws) - 1 and len(ws) > 1
                 notes.append(f"{topic}{' (CORRECTED to)' if fixed else ''}: {w}")
+        notes = identity_notes + notes
         notes += [f"unscripted: {u}" for u in rec.unscripted] + [f"correction: {c}" for c in rec.corrections]
         notes += [f"not answered: {tree.node(n).topic}" for n in rec.unanswered if tree.node(n) is not None]
-        inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id, rep_id=self.rep_id, date=date.today().isoformat(),
+        inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id or f"unmatched:{ident.who()}", rep_id=self.rep_id, date=date.today().isoformat(),
                             products_discussed=[self.rt.product_id] if self.rt.product_id else [],
                             key_points=rec.recap(tree.recap), objections=barriers, notes=notes,
                             adverse_event_flag="adverse_event" in rec.events_seen or getattr(self, "ae_flag", False),
                             raw_transcript="\n".join(f"{s}: {t}" for s, t in self.transcript))
         stage = rec.stage(tree.persist)
-        written = {"interaction": False, "stage": False}
+        written = {"interaction": False, "stage": False, "unmatched": not hcp_id}
         if rec.identity.confirmed or self.engine.roster_hit:
             try:
                 self.store.add_interaction(inter)
                 written["interaction"] = True
-                if stage and self.rt.product_id:
+                if stage and self.rt.product_id and hcp_id:      # a stage belongs to a doctor the roster knows
                     self.store.set_product_stage(hcp_id, self.rt.product_id, stage)
                     written["stage"] = True
             except Exception:

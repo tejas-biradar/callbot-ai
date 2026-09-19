@@ -31,16 +31,16 @@ from typing import Optional, Type
 from pydantic import BaseModel
 
 from callbot.debrief.record import (AnswersReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
-                                    PlacementReading, RouteReading, TurnReading, VisitRecord)
+                                    PlacementReading, RouteReading, SaidFact, SaidReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
 _CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a visit to a urologist "
             "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
-_IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
+_IDENTITY_INTAKE = ("id_who", "id_name", "id_what_differs", "id_spell_last", "id_city_state", "other_hcps_names")
 _WORD = re.compile(r"[a-z0-9]+")
 
 
-FAILURES = {"n": 0, "first": ""}          # process-wide: model calls that raised (quota, network, bad JSON)
+FAILURES = {"n": 0, "first": "", "calls": 0}   # process-wide: model calls that raised (quota, network, bad JSON) / all calls
 _FAIL_LOCK = threading.Lock()
 
 
@@ -51,12 +51,17 @@ def _failed(exc: Exception) -> None:
 
 
 def failure_report() -> str:
-    """Empty when every model call was answered. Otherwise the line a gate must print INSTEAD of trusting its
-    number: a failed call reads as an empty reply, which looks like a (wrong) measurement, not like an error."""
+    """Empty when every model call was answered. Otherwise the line a gate must print next to its number: a failed
+    call reads as an empty reply, which looks like a (wrong) measurement, not like an error. A couple of timeouts in
+    thousands of calls make a number approximate; more than that (an exhausted balance) makes it meaningless."""
     if not FAILURES["n"]:
         return ""
-    return (f"\n*** INVALID RUN: {FAILURES['n']} model calls FAILED and were read as empty ({FAILURES['first']}). "
-            "The numbers above are not a measurement. ***")
+    n, total = FAILURES["n"], max(FAILURES["calls"], FAILURES["n"])
+    if n / total < 0.005:
+        return (f"\n*** {n} of {total} model calls failed and were read as empty ({FAILURES['first'][:120]}). "
+                "The numbers are approximate - re-run before a decision that depends on a point or two. ***\n")
+    return (f"\n*** INVALID RUN: {n} of {total} model calls FAILED and were read as empty ({FAILURES['first'][:160]}). "
+            "The numbers are not a measurement. ***\n")
 
 
 ANSWERS_SYSTEM = (
@@ -66,15 +71,25 @@ ANSWERS_SYSTEM = (
     "The reply's own yes or no is NOT your outcome. Return JSON.")
 
 
-# Sized on fresh readings (12 hand cases x 8): yes/no labels 74/96 - they echo the rep's own "no support is
-# needed"; SKIP_IT/STILL_ASK 85; this wording 88. Its miss (a bare "The team is set.") costs a repeated question,
-# the safe direction. Reproduce with `apps/second_look_probe`; `apps/answers_eval --reading second_look` measures
-# the same check on the domain scripts' own pairs.
+# The check that lets a volunteered answer SKIP a question - the one place the bot can silently lose a question.
+# Sized by `apps/filing_eval` on its REAL input (what routing proposes while replaying the domain scripts; only ~15%
+# of those candidates truly answer their question, the rest merely share its vocabulary):
+#   the earlier wording (chosen on 12 hand cases)   wrong skip  9.6%   wrong re-ask 41.9%
+#   this one (subject given, 'what are the words about' first, contrast examples)   1.1% / 23.3% on dev x3,
+#   4.5% / 20.8% on 300 held-out scripts (several of those 'wrong skips' are strict reference labels).
+#   One more contrast example ('ONE patient's status is not a patient profile') RAISED wrong skips to 3.6%: measure every edit.
+# Labels are never yes/no (they echo the rep's own "no support is needed"), and label NAMES matter: with
+# ALREADY_ANSWERED / NOT_ANSWERED the model answered NOT_ANSWERED 8/8 on an obvious case.
 SECOND_LOOK_SYSTEM = (
-    "A rep said something BEFORE being asked a question. outcome = \"TOLD_US\" if their words already answer that question - "
-    "'none', 'no ... needed' and 'nothing' ARE answers - so that asking it now would make them say 'I just told you'. "
-    "outcome = \"NOT_TOLD\" if the words are about something else, or only touch the subject. The rep's own yes or no is NOT "
-    "your outcome. Return JSON.")
+    "A note-taking assistant is about to ask a sales rep a question. Earlier in the call the rep said the words below. "
+    "First state in a few words what the rep's words are about. Then decide.\n"
+    "outcome = \"TOLD_US\" only if the words contain the specific information the question asks for, so that asking it now "
+    "would make the rep say 'I just told you'. 'None', 'nothing' and 'no ... needed' ARE that information when the question "
+    "asks whether there is any.\n"
+    "outcome = \"NOT_TOLD\" if the words only share the question's subject or vocabulary without giving what it asks for. "
+    "A patient's BCG status is not the doctor's usual next step. A patient count is not a patient profile. 'Being worked "
+    "through scheduling' is not a barrier. 'No new patients right now' is not the barrier to using the product.\n"
+    "The rep's own yes or no is NOT your outcome. Return JSON.")
 
 
 def strip_bridge(question: str) -> str:
@@ -141,7 +156,7 @@ class Comprehender:
             "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
-            _CONTEXT + "Copy who they met: hcp_name, account, location - exactly as said, \"\" when absent. "
+            _CONTEXT + "Copy who they met: hcp_name, last_name, account, location - exactly as said, \"\" when absent. "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
         self.second_look_system = SECOND_LOOK_SYSTEM
@@ -161,6 +176,8 @@ class Comprehender:
             self.hits += 1
             return model(**hit)
         self.calls += 1
+        with _FAIL_LOCK:
+            FAILURES["calls"] += 1
         try:
             out = self._llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
             reading = out if isinstance(out, model) else model(**(out if isinstance(out, dict) else json.loads(out)))
@@ -215,6 +232,29 @@ class Comprehender:
                   "there?', 'can you hear me?'). A plain 'yes', 'okay' or any answer is \"no\". Return JSON.")
         return self._call(system, f'Words: "{reply}"', OutcomeReading).outcome.strip().upper() == "PRESENCE_CHECK"
 
+    def said(self, reply: str, known: tuple[str, ...] = ()) -> list[SaidFact]:
+        """What the reply SAYS, from the tree's closed list - the facts a later question or wording may build on.
+        A missed fact costs a plainer wording; an INVENTED one makes the bot claim something the rep never said,
+        so a fact is kept only if (1) its proof is the rep's exact words and (2) a second look agrees those words
+        say it. Sized by `apps/facts_eval`: 28 invented per 100 replies with fuzzy facts, 9 with literal ones,
+        6.5 once the negated forms had their own items, and the second look takes it from there.
+        `known`: facts already on record are not looked at again."""
+        if not self.tree.facts:
+            return []
+        system = (_CONTEXT + "From the list below, return what the REP SAYS in this reply - each with the rep's exact words. "
+                  "Only what is plainly said counts: not what could be guessed, and not something the rep says did NOT happen "
+                  "unless the item itself is about that. [] is the normal answer.\n"
+                  + _lines({**self.tree.facts, **self.tree.fact_opposites}) + "\nReturn JSON.")
+        got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", SaidReading)
+        found = [x for x in got.said if x.fact in self.tree.facts and x.fact not in known and _in_reply(x.quote, reply)]
+        return [x for x in found if self._says_fact(x)]
+
+    def _says_fact(self, x: SaidFact) -> bool:
+        system = (f"outcome = \"SAYS_IT\" if the quoted words plainly say this: {self.tree.facts[x.fact]}. "
+                  "outcome = \"DOES_NOT_SAY_IT\" if the words are about something else, only hint at it, or say the opposite. "
+                  "The words' own yes or no is NOT your outcome. Return JSON.")
+        return self._call(system, f'Quoted words: "{x.quote}"', OutcomeReading).outcome.strip().upper() == "SAYS_IT"
+
     def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
         # the tree's own one-line topic tells the reading what the question was ABOUT
         user = ((f"The question was about: {topic}\n" if topic else "")
@@ -231,21 +271,23 @@ class Comprehender:
     def identity(self, question: str, reply: str) -> IdentityReading:
         return self._call(self._identity_system, self._exchange(question, reply), IdentityReading)
 
-    def outcome(self, node: Node, question: str, reply: str) -> str:
+    def outcome(self, node: Node, question: str, reply: str, options: Optional[dict] = None) -> str:
+        options = options or node.outcomes
         system = (_CONTEXT + f"The assistant's question was about: {node.topic}.\n"
-                  "Which ONE of these does the reply state?\n" + _lines(node.outcomes)
+                  "Which ONE of these does the reply state?\n" + _lines(options)
                   + "\nReturn that id as `outcome`, or \"\" when the reply states none of them clearly. Never guess.")
         got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
-        return got if got in node.outcomes else ""
+        return got if got in options else ""
 
     def _makes_pointless(self, filed: Filed) -> bool:
         """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
-        question ("It will occur at the ASC" was filed under "support needed"), so the rep's exact
-        words are held against the exact question that would be skipped."""
+        question ("The patient is BCG-unresponsive" was filed as the answer to "what does he usually do after
+        BCG failure?"), so the rep's exact words are held against the question that would be skipped AND its subject."""
         node = self.tree.node(filed.node)
         question = re.sub(r"\{\w+\}", "the doctor", node.ask[0]) if node is not None else ""
-        user = f'The rep said: "{filed.quote}"\nThe question that would be skipped: "{question}"'
-        return self._call(self.second_look_system, user, OutcomeReading).outcome.strip().upper() == "TOLD_US"
+        user = ((f"The question is about: {node.topic}\n" if node is not None and node.topic else "")
+                + f'The question: "{question}"\nThe rep already said: "{filed.quote}"')
+        return self._call(self.second_look_system, user, AnswersReading).outcome.strip().upper() == "TOLD_US"
 
     def states_barrier(self, text: str) -> bool:
         """For the call log only (after the call): 'No other challenges.' answers a barrier question and is
@@ -309,6 +351,7 @@ class Comprehender:
 
         f_events = pool.submit(self.events, question, reply, followed_up)
         f_move = pool.submit(self.move, question, reply, record.summary(), topic)
+        f_said = pool.submit(self.said, reply, tuple(record.facts)) if (walking or at_opener) else None
         f_scoped = None
         if at_opener:
             f_scoped = pool.submit(self.placement, question, reply)
@@ -317,6 +360,10 @@ class Comprehender:
         elif node_id in _IDENTITY_INTAKE:
             f_scoped = pool.submit(self.identity, question, reply)
         f_answers = pool.submit(self.answers, question, reply, topic) if open_question else None
+        # "no, account is Boston Medical Center": the reply to the roster match may carry the rep's own version
+        f_ident = pool.submit(self.identity, question, reply) if node_id == "id_confirm_match" else None
+        # an open question whose answer ALSO tells us something later questions build on (scheduled or not ...)
+        f_tells = pool.submit(self.outcome, node, question, reply, node.tells) if (open_question and node.tells) else None
         f_spoken = pool.submit(self.reflect, reply) if walking and len(reply.split()) >= 5 else None
 
         def restate(text: str):
@@ -328,7 +375,10 @@ class Comprehender:
             # them: "No support needed, team is set" said to "what is the status of the next patients?" was
             # called an answer, and the support question was then asked anyway.
             still_open = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
-            topics = {node_id: topic, **self.tree.open_topics(record.asked + [node_id], record.present(), still_open)}
+            # a question the rep ALREADY answered unasked is no longer open: 'No other challenges.' was filed under the
+            # barriers question a second time, and the recap then read back that instead of the real barrier
+            settled = record.asked + [node_id] + record.volunteered
+            topics = {node_id: topic, **self.tree.open_topics(settled, record.present(), still_open)}
             f_route = pool.submit(self._route_raw, topics, reply)
 
         out = TurnReading(events=f_events.result())
@@ -341,6 +391,10 @@ class Comprehender:
             out.outcome = scoped
         elif scoped is not None:
             out.identity = scoped
+        out.said = f_said.result() if f_said is not None else []
+        out.tells = f_tells.result() if f_tells is not None else ""
+        if f_ident is not None:
+            out.identity = f_ident.result()
         hits = f_route.result() if f_route is not None else []
         out.ms_wave1 = int((time.perf_counter() - t0) * 1000)
 
@@ -380,6 +434,9 @@ class Comprehender:
                 out.reflection = f_reflect.result()
         if open_question:
             out.addresses_asked = f_answers.result()
+            # Tried and REMOVED (2026-09-19): 'its words were wholly filed under another question, so it did not answer this
+            # one'. Measured on the answers bank it caught 3 points more out-of-step replies (79 -> 82%) and rejected 7.5
+            # points more REAL answers (99.1 -> 91.6%); on the script gate it re-asked real two-part answers.
             # `move` is left as it was READ: fold() decides what an unanswered question means, and a cut-off
             # reply ("Now,") must still reach its clarification - it answers nothing by definition.
             if not out.addresses_asked and out.move == "answers":

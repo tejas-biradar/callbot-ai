@@ -210,6 +210,34 @@ questions, their order, depth and breadth all come from ONE file you can edit:
 raise a node's `level` = asked only in richer debriefs). Wordings marked `draft` are placeholders
 awaiting your approval.
 
+## How the debrief tree stays honest when you extend it
+
+The scripts and the tree confine the bot to your domain. They are never replayed blindly: a line like "Outside of
+that access step and the staff training you mentioned" is only said when the rep really raised both. In the tree
+file this is visible next to every wording that takes something for granted:
+
+```json
+"builds_on": {
+  "Where will that take place, and is any day-of or prep support needed?":
+      {"assumes": "an insertion is scheduled", "needs": ["outcome:insertion_scheduled=scheduled"]},
+  "For that additional patient, are they post BCG failure or still on BCG?":
+      {"assumes": "an additional patient was mentioned", "needs": [], "guaranteed_by": "the branch opens only with ..."}
+}
+```
+
+- `needs` - checked against what the rep said in THIS call; the wording is used only when it holds.
+- `guaranteed_by` - nothing to check: the question is only reached when that is already true.
+- `open` - we know the wording assumes something and have not resolved it; please tell us what you want.
+- A question needs at least one wording that stands on its own. Wordings listed under `draft_wordings` were written by
+  engineering because your scripts had no such form; they are only used when nothing of yours is licensed. Please
+  approve or replace them.
+- When you add a question or a wording, run `python -m callbot.apps.wording_audit`: it lists every wording that takes
+  something for granted without saying so.
+
+When the rep says the roster match is wrong, the bot takes the rep's version ("I will capture ... as provided") and
+the call log keeps both. A doctor who is not in the roster is logged as an unmatched visit for review and changes
+nobody's stage.
+
 ## Editing a tree
 
 Trees live in `fixtures/jnj/query_graphs/`, one file per brand (a file can serve several

@@ -30,7 +30,9 @@ class Node:
     unless_flags: list[str] = field(default_factory=list)
     again: bool = False                                       # may be asked a second time (roster check)
     ask_always: bool = False                                  # a catch-all: never counted as already volunteered
-    situational: dict = field(default_factory=dict)            # wording -> {needs, after_event?}: presupposes a situation
+    needs: list[str] = field(default_factory=list)            # conditions (conditions.py): without them the QUESTION has no basis
+    builds_on: dict = field(default_factory=dict)             # wording -> {assumes, needs[] | guaranteed_by}: what it takes for granted
+    tells: dict[str, str] = field(default_factory=dict)       # what an OPEN question's answer also tells us (read, never asked)
     describes_patients: bool = False                          # its replies describe patients already on record
     besides: Optional[dict] = None                            # alternative wording once other nodes were asked
 
@@ -42,7 +44,8 @@ class Node:
                    children=[cls.parse(c) for c in raw.get("children") or []],
                    when=list(raw.get("when") or []), when_flags=list(raw.get("when_flags") or []),
                    unless_flags=list(raw.get("unless_flags") or []), again=bool(raw.get("again")),
-                   ask_always=bool(raw.get("ask_always")), situational=dict(raw.get("situational") or {}), describes_patients=bool(raw.get("describes_patients")),
+                   ask_always=bool(raw.get("ask_always")), needs=list(raw.get("needs") or []),
+                   builds_on=dict(raw.get("builds_on") or {}), tells=dict(raw.get("tells") or {}), describes_patients=bool(raw.get("describes_patients")),
                    besides=raw.get("besides"))
 
     def walk(self) -> Iterator["Node"]:
@@ -82,6 +85,8 @@ class DebriefTree:
     acks: list[str]
     richness: int
     moves: dict[str, str] = field(default_factory=dict)       # what a reply can DO, conversationally
+    facts: dict[str, str] = field(default_factory=dict)       # what the rep may have SAID that a question builds on
+    fact_opposites: dict[str, str] = field(default_factory=dict)  # the negated forms, offered to the reading, never built on
     persist: dict = field(default_factory=dict)               # record -> the Flow NBQ stage written back
     recap: dict = field(default_factory=dict)                 # what is read back before closing
     bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
@@ -100,6 +105,8 @@ class DebriefTree:
                                     nodes=[Node.parse(n) for n in b["nodes"]]) for b in d["branches"]],
                    acks=list(d.get("acks") or []), richness=int((d.get("richness") or {}).get("default", 3)),
                    moves=dict(d.get("moves") or {}), bridges=dict(d.get("bridges") or {}),
+                   facts=dict((d.get("facts") or {}).get("said") or {}),
+                   fact_opposites=dict(((d.get("facts") or {}).get("opposites") or {}).get("said") or {}),
                    persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}))
 
     def nodes(self) -> Iterator[Node]:
@@ -112,26 +119,41 @@ class DebriefTree:
         """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""
         return next((n for n in self.nodes() if n.id == nid or (n.besides or {}).get("id") == nid), None)
 
-    def wordings(self, nid: str, present: set[str], events_seen: tuple[str, ...] | list[str] = ()) -> list[str]:
-        """How this question is worded in the first branch that applies and contains it - minus any
-        SITUATIONAL wording ("Since the patient was put on hold due to an AE-type concern, ...") whose
-        situation the record cannot vouch for. Those stay on the node (the domain scripts use them); live
-        they are only said when `after_event` names an event this call has seen."""
+    def wordings(self, nid: str, present: set[str], record=None) -> list[str]:
+        """The wordings of this question that may be SAID now: those of the first applicable branch that holds it,
+        minus every wording whose `builds_on` the record cannot vouch for - and of what is left, the most specific
+        (the one building on the most that WAS said). With no record (tools, tests) every wording is returned.
+        [] means the question cannot be worded honestly right now; the walk then passes over it."""
+        from callbot.debrief.conditions import all_hold
         from callbot.debrief.policy import applies
-        found = None
+        source = None
         for b in self.branches:
             if applies(b.applies, present):
-                found = next((n for top in b.nodes for n in top.walk() if n.id == nid), None)
-                if found is not None:
-                    break
-        found = found or self.frame.get(nid)
-        if found is None:
-            return []
-        if not found.situational:
-            return list(found.ask) if found.id not in self.frame else []
-        plain = [w for w in found.ask
-                 if w not in found.situational or found.situational[w].get("after_event") in events_seen]
-        return plain or list(found.ask)
+                for top in b.nodes:
+                    for n in top.walk():
+                        if n.id == nid:
+                            source = (n.ask, n.builds_on)
+                        elif (n.besides or {}).get("id") == nid:
+                            source = (n.besides.get("ask") or [], n.besides.get("builds_on") or {})
+                        if source:
+                            break
+                    if source:
+                        break
+            if source:
+                break
+        if source is None:
+            n = self.frame.get(nid) or self.node(nid)
+            if n is None:
+                return []
+            alt = n.besides if (n.besides or {}).get("id") == nid else None
+            source = ((alt.get("ask") or [], alt.get("builds_on") or {}) if alt else (n.ask, n.builds_on))
+        ask, builds_on = source
+        if record is None:
+            return list(ask)
+        ok = [(len((builds_on.get(w) or {}).get("needs") or []), w) for w in ask
+              if all_hold((builds_on.get(w) or {}).get("needs"), record, present)]
+        top = max((k for k, _ in ok), default=0)
+        return [w for k, w in ok if k == top]
 
     def branch_node_ids(self) -> set[str]:
         return {n.id for b in self.branches for top in b.nodes for n in top.walk()}
@@ -141,7 +163,7 @@ class DebriefTree:
         return {k: v for k, v in self.phases.items() if k != "A"}
 
     def identity_nodes(self) -> tuple[str, ...]:
-        return ("greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last", "id_city_state",
+        return ("greet_ready", "id_who", "id_name", "id_lookup", "id_what_differs", "id_spell_last", "id_city_state",
                 "id_confirm_match", "id_confirm_as_provided", "other_hcps_names", "other_hcps_confirm")
 
     def open_topics(self, asked: list[str], present: set[str], still_open: tuple[str, ...] = ()) -> dict[str, str]:

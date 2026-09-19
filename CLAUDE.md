@@ -99,6 +99,29 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
 - **The record IS the call log** - `DebriefCall.end` writes the Interaction (recap, barriers, notes,
   AE flag) and the Flow NBQ stage derived from the record (`tree.persist`). The rep hears a recap and
   confirms it before the note closes; a correction lands on the question it corrects.
+- **The scripts and the tree CONFINE the bot to the domain; they are NEVER followed blindly** (user directive after
+  the domain review of 2026-09-19: the bot said "Outside of that access step and the staff training you mentioned"
+  to a rep who never mentioned staff training - a false claim about the call). Every scripted wording was written
+  for ONE scenario and may carry its assumptions; 60 of the tree's wordings take something for granted, and the
+  domain's own scripts use that line in 15 of 80 cases where training was never mentioned - the corpus is not the
+  oracle for WHEN a wording is legitimate. So (`debrief/conditions.py`):
+  a node states `needs` (without them the QUESTION has no basis and is passed over), a loaded wording states what it
+  `builds_on` (`needs` conditions, or `guaranteed_by` the walk's position, or `open` = known and unresolved), and the
+  engine says only the most specific wording whose conditions the RECORD confirms (`tree.wordings`; `inventory.render`
+  is strict - it never falls back to 'any wording'). Conditions: `said:<fact>` (tree `facts`: only things a reply
+  states LITERALLY, each kept only with the rep's exact words as proof AND a second look; the negated forms are listed
+  as `opposites` so 'training is already complete' has somewhere to go), `outcome:<node>=<v>` (the node's `outcomes`,
+  or `tells` = what an OPEN question's answer also tells us, e.g. scheduled / not scheduled), `answered:`, `event:`,
+  `phase:`, `flag:`, `not:`, `a|b`, `unverifiable`. No model chooses or writes a question: measured, letting the small
+  model pick or compose the wording made false claims MORE frequent (31-38% vs 28% off-scenario) and half of all
+  failures were the QUESTION, not its wording - the fix is answer-dependence in the tree, which is also what makes a
+  richer tree safe to grow. `tests/unit/test_debrief_core.py` holds the authoring check (every question can be asked
+  without assuming anything; every condition names something that exists); `apps/wording_audit` is the authoring aid.
+- **Identity: the rep's word wins.** The roster is a lookup aid. A rejected match ("no, account is Boston Medical
+  Center") takes the domain's own 'as provided' path, is never asked twice, and the log keeps both versions. A doctor
+  the roster does not have is written as an UNMATCHED visit: no HCP record and no stage is touched (it used to fall
+  back to the call's default HCP). A question the rep already answered unasked may be skipped (domain decision); the
+  script gate reports those skips separately because the scripts always ask.
 - **Gates - always run the script gate AND the off-script gates together**:
   `python -m callbot.apps.replay_eval --system policy --split dev|heldout` (next-question agreement
   with the domain scripts, teacher-forced; order-only baseline 72.3%),
@@ -106,6 +129,14 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   `python -m callbot.apps.deviation_random --runs 140` (off-script lines written by the large model
   at random points of held-out scripts, fresh readings). A change that helps one and costs the other
   is not a fix.
+- **The grounding gate**: `python -m callbot.apps.grounding_eval` - the engine's OWN next line at sampled script
+  positions, in-scenario and off-scenario (the rep's later replies made terse), judged by the large model for a false
+  claim about the call. The judge is itself checked first (`--calibrate`, 10 cases whose answer is not in doubt);
+  `--rejudge` re-judges saved lines. 2026-09-19: 12% -> 4% off-scenario on dev, 0% on held-out positions.
+  `apps/facts_eval` sizes the said-facts reading (invented facts per 100 replies: 28 with fuzzy facts, 9 literal,
+  6.5 with opposites, 0 with the second look - at the price of missing ~1/3, which only costs a plainer wording).
+  `apps/filing_eval` sizes the check that lets a volunteered answer SKIP a question, on its REAL input (what routing
+  proposes; only ~15% of those candidates truly answer): wrong skips 9.6% -> 1.1% dev / 4.5% held-out.
 - **Size ONE reading on domain truth, never on hand probes**: `python -m callbot.apps.answers_eval`
   (`--reading answers|second_look`, `--prompt-file`, `--repeats`) uses the scripts' own question/reply
   pairs plus out-of-step pairs cleaned by the large model. Eight hand probes once went 12/12 while the

@@ -104,7 +104,7 @@ def test_debrief_core_answers_the_same_http_surface(client):
     assert state_gone.status_code == 200 and state_gone.json()["core"] == "debrief"
 
     end = client.post(f"/calls/{sid}/end").json()
-    assert end["written"] == {"interaction": True, "stage": True}
+    assert end["written"] == {"interaction": True, "stage": True, "unmatched": False}
     assert end["hcp_id"] == "hcp_uro_fulton" and end["stage"]
     assert end["interaction"]["adverse_event_flag"] is True
     assert any("buy-and-bill" in o for o in end["interaction"]["objections"])
@@ -160,3 +160,72 @@ def test_a_restatement_that_would_make_a_claim_is_never_spoken():
     plain = Comprehender(None, tree, cache_path=None, speaker=Speaker("Noted - the ASC has no buy-and-bill process yet."), guard=guard)
     assert claim.reflect("He said it is clinically proven and cures most patients.") == ""
     assert plain.reflect("The ASC has no buy-and-bill process yet.") == "Noted - the ASC has no buy-and-bill process yet."
+
+
+# ---- identity: the rep's word wins (domain decision 2026-09-19) ----
+
+class RejectsTheMatch(ScriptedReadings):
+    """'no, account is Boston Medical Center' - the same doctor, another account."""
+
+    def read(self, node_id, question, reply, record) -> TurnReading:
+        if node_id == "id_confirm_match":
+            return TurnReading(outcome="no", identity=IdentityReading(account="boston medical center"))
+        if node_id == "id_city_state":
+            return TurnReading(identity=IdentityReading(location="Boston, MA"))
+        if node_id == "id_confirm_as_provided":
+            return TurnReading(outcome="yes")
+        return super().read(node_id, question, reply, record)
+
+
+class DoctorNotInTheRoster(ScriptedReadings):
+    def read(self, node_id, question, reply, record) -> TurnReading:
+        if node_id == "id_who":
+            return TurnReading(identity=IdentityReading(hcp_name="dr shah", last_name="shah"))
+        if node_id == "id_name":
+            return TurnReading(identity=IdentityReading(hcp_name="shah gouse", last_name="gouse", has_first_and_last_name=True))
+        if node_id == "id_spell_last":
+            return TurnReading(identity=IdentityReading())
+        if node_id == "id_city_state":
+            return TurnReading(identity=IdentityReading(account="boston medical center"))
+        if node_id == "id_confirm_as_provided":
+            return TurnReading(outcome="yes")
+        return super().read(node_id, question, reply, record)
+
+
+def test_a_rejected_roster_match_is_captured_as_the_rep_gave_it(client):
+    api.app.state.debrief.comprehender = RejectsTheMatch()
+    sid = client.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    said = []
+    # the lookup line and the roster match are ONE bot turn, so the rep's next words answer the match
+    for line in ("Yes, ready.", "I met Dr. Fulton.", "no account is boston medical center", "Boston, Massachusetts", "Yes."):
+        said.append(client.post(f"/calls/{sid}/turn", json={"utterance": line}).json())
+    assert "Uro Group" in said[1]["reply"]                                     # the roster's version was offered...
+    after_no = said[2]
+    assert after_no["debrief"]["node"] == "id_city_state", "the same confirmation must never be asked twice"
+    assert "Uro Group" not in after_no["reply"]                                # ...and dropped the moment the rep said otherwise
+    confirm = said[3]["reply"]
+    assert "Boston Medical Center" in confirm and "as provided" in confirm and "Uro Group" not in confirm
+    assert said[4]["debrief"]["node"] == "opener_broad"
+    end = client.post(f"/calls/{sid}/end").json()
+    assert end["hcp_id"] == "hcp_uro_fulton" and end["written"]["unmatched"] is False      # the same doctor: their record
+    assert any("ACCOUNT AS THE REP GAVE IT" in n and "Boston Medical Center" in n and "Uro Group" in n for n in end["interaction"]["notes"])
+    assert "Boston Medical Center" in end["interaction"]["key_points"] and "Uro Group" not in end["interaction"]["key_points"]
+
+
+def test_a_doctor_the_roster_does_not_have_never_lands_in_another_doctors_record(client):
+    api.app.state.debrief.comprehender = DoctorNotInTheRoster()
+    sid = client.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    turns = []
+    for line in ("Yes.", "I have met with dr shah", "shah gouse", "s-h-a-h", "boston medical center", "yes"):
+        turns.append(client.post(f"/calls/{sid}/turn", json={"utterance": line}).json())
+    confirm = turns[4]["reply"]
+    assert "Dr. Shah Gouse at Boston Medical Center" in confirm, confirm          # said back as written, not 'shah gouse'
+    _walk(client, sid, "He has 4 identified and 1 started.")
+    state = client.get(f"/calls/{sid}")
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    before = store.get_product_stage("hcp_uro_fulton", "brand_inlexzo")
+    end = client.post(f"/calls/{sid}/end").json()
+    assert end["hcp_id"] == "" and end["written"] == {"interaction": True, "stage": False, "unmatched": True}
+    assert store.get_product_stage("hcp_uro_fulton", "brand_inlexzo") == before, "another doctor's stage was changed"
+    assert any(n.startswith("NOT IN THE ROSTER") for n in end["interaction"]["notes"])
+    assert state.status_code in (200, 404)

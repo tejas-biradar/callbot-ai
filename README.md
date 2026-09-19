@@ -248,7 +248,9 @@ The paths and the lifecycle are unchanged; the payloads carry the visit record i
 - `POST /calls/{id}/end` -> the visit record written as the call log: an `Interaction` (`key_points` = the
   recap the rep confirmed, `objections` = barriers actually raised, `notes` = the rep's own words per
   question with corrections marked, `adverse_event_flag`), the Flow NBQ `stage` derived from the record
-  and persisted for the next visit, `written`, and `latency_ms`.
+  and persisted for the next visit, `written` (`interaction`, `stage`, and `unmatched` = the doctor is not in the
+  roster: logged for review, no HCP record and no stage touched), and `latency_ms`. Each turn also carries
+  `read_failures` (model calls that failed on that turn).
 
 Before the note closes the rep hears a recap and confirms it; a correction lands on the question it
 corrects and the recap is read back again. An adverse event goes to the safety queue on the turn it is

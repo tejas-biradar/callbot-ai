@@ -128,10 +128,10 @@ class Inventory:
         slots = {k: v for k, v in (slots or {}).items() if v}
         usable = [i for i, v in enumerate(it.variants)
                   if all(s in slots for s in re.findall(r"\{(\w+)\}", v))]
+        if only is not None:                      # STRICT: only what the record licenses (tree.wordings) - falling
+            usable = [i for i in usable if it.variants[i] in only]      # back to 'any wording' is how a false claim got said
         approved = [i for i in usable if it.variants[i] not in getattr(self, "drafts", set())]
         usable = approved or usable               # an engineering draft is only ever a fallback
-        if only:                                  # the wordings of the branch it is being asked in
-            usable = [i for i in usable if it.variants[i] in only] or usable
         if not usable:
             raise KeyError(f"{intent_id}: no variant can be filled from slots {sorted(slots)}")
         if variant is None or variant not in usable:

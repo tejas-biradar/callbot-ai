@@ -53,6 +53,7 @@ class AnswersReading(BaseModel):
 
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
+    last_name: str = Field("", description="the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''")
     has_first_and_last_name: bool = False
     account: str = ""
     location: str = ""
@@ -61,6 +62,15 @@ class IdentityReading(BaseModel):
 class Filed(BaseModel):
     node: str = Field("", description="a topic id from the list")
     quote: str = Field("", description="the rep's exact words that speak to that topic")
+
+
+class SaidFact(BaseModel):
+    fact: str = Field("", description="an id from the list")
+    quote: str = Field("", description="the rep's exact words that say it")
+
+
+class SaidReading(BaseModel):
+    said: list[SaidFact] = Field(default_factory=list, description="[] is normal")
 
 
 class RouteReading(BaseModel):
@@ -76,8 +86,10 @@ class TurnReading(BaseModel):
     about_patients: bool = False
     placement: Optional[PlacementReading] = None
     outcome: str = ""
+    tells: str = ""                       # an OPEN question's answer, also read against the node's `tells`
     identity: Optional[IdentityReading] = None
     filed: list[Filed] = Field(default_factory=list)
+    said: list[SaidFact] = Field(default_factory=list)   # facts the reply states, each with the rep's words as proof
     changed_record: bool = False          # a correction that really changed something
     addresses_asked: bool = True          # the reply speaks to the question that was asked
     reflection: str = ""                  # the short restatement, when the reply did more than answer
@@ -85,12 +97,36 @@ class TurnReading(BaseModel):
     ms: int = 0                           # wall-clock of reading this reply
 
 
+def _as_written(text: str) -> str:
+    """A name typed in lower case is said back the way it is written: 'shah gouse' -> 'Shah Gouse'."""
+    text = (text or "").strip()
+    return " ".join(w[:1].upper() + w[1:] for w in text.split()) if text and text == text.lower() else text
+
+
 class Identity(BaseModel):
     hcp_name: str = ""
+    last_name: str = ""                   # as the rep gave it ('Dr. Shah', or spelled out) - what 'Doctor X' is built from
     has_first_and_last_name: bool = False
     account: str = ""
     location: str = ""
     confirmed: bool = False
+    # THE REP'S WORD WINS. The roster is a lookup aid: when the rep says the match is wrong, what they say replaces it
+    match_rejected: bool = False
+    gave_detail: bool = False             # ...and they said what is different (a doctor, an account, a place)
+    doctor_changed: bool = False          # a different doctor than the roster match: nobody's record may be written
+    roster: str = ""                      # what the roster had, kept for the call log
+
+    def who(self) -> str:
+        name = _as_written(self.hcp_name)
+        return name if not name or name.lower().startswith(("dr", "doctor")) else f"Dr. {name}"
+
+    def surname(self) -> str:
+        words = self.hcp_name.replace("Dr.", " ").replace("Doctor", " ").split()
+        return _as_written(self.last_name or (words[-1] if words else ""))
+
+    def where(self) -> str:
+        account, location = _as_written(self.account), _as_written(self.location)
+        return f"{account} in {location}" if account and location else (account or location)
 
 
 class VisitRecord(BaseModel):
@@ -106,6 +142,7 @@ class VisitRecord(BaseModel):
     outcomes: dict[str, str] = Field(default_factory=dict)    # node -> which of its outcomes the rep stated
     said: dict[str, list[str]] = Field(default_factory=dict)  # node -> the rep's own words
     volunteered: list[str] = Field(default_factory=list)      # nodes the rep spoke to before being asked
+    facts: dict[str, list[str]] = Field(default_factory=dict) # what the rep SAID that a question may build on -> the words
     unscripted: list[str] = Field(default_factory=list)       # visit information the tree has no place for
     corrections: list[str] = Field(default_factory=list)
     corrected: list[str] = Field(default_factory=list)     # nodes whose latest words are a correction
@@ -162,13 +199,14 @@ class VisitRecord(BaseModel):
         """What is read back before closing - who, the patients, then a few key answers in the rep's own
         first sentence. Nothing here is generated."""
         import re as _re
-        who = " at ".join(x for x in (self.identity.hcp_name, self.identity.account) if x)
+        who = " at ".join(x for x in (self.identity.who(), _as_written(self.identity.account)) if x)
         parts = [x for x in (who, self.summary()) if x]
         for node, label in list((spec.get("nodes") or {}).items()):
             if self.said.get(node) and len(parts) < 2 + int(spec.get("max_items", 4)):
-                # the rep's LATEST words on it (a correction replaces what it corrects), whole when short
+                # a CORRECTION replaces what it corrects; otherwise the first thing the rep said on it stands
                 kept: list[str] = []
-                for sentence in _re.split(r"(?<=[.!?])\s+", self.said[node][-1].strip()):
+                words = self.said[node][-1] if node in self.corrected else self.said[node][0]
+                for sentence in _re.split(r"(?<=[.!?])\s+", words.strip()):
                     if kept and len(" ".join(kept + [sentence]).split()) > int(spec.get("max_words", 28)):
                         break
                     kept.append(sentence)

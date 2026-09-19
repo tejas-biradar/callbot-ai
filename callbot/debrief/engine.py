@@ -15,6 +15,7 @@ the script because it is a fact about the world.
 from __future__ import annotations
 
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
@@ -74,6 +75,11 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if any(tree.events[e].control for e in events):
         return reading                                         # not an answer - and an identifier is never stored
 
+    for x in reading.said:                                     # what the rep SAID, whatever else the reply did
+        record.facts.setdefault(x.fact, [])
+        if x.quote not in record.facts[x.fact]:
+            record.facts[x.fact].append(x.quote)
+
     # ---- what the reply DID ----
     if reading.move == "answers" and not reading.addresses_asked:
         reading.move = "more_info"                             # relevant, but not an answer to what was asked
@@ -115,10 +121,21 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         return reading
 
     record.said.setdefault(node_id, []).append(reply)
-    if reading.outcome:
-        record.outcomes[node_id] = reading.outcome
-    if reading.identity is not None:
+    if reading.outcome or reading.tells:
+        record.outcomes[node_id] = reading.outcome or reading.tells
+    if node_id == "id_confirm_match" and reading.outcome != "yes" and reading.identity is not None:
+        _rep_wins(record, reading)
+    elif node_id == "id_spell_last":
+        letters = re.findall(r"[A-Za-z]", reply) if re.fullmatch(r"\s*(?:[A-Za-z][\s.,-]+)+[A-Za-z]?[\s.]*", reply) else []
+        if len(letters) >= 2:                                  # 's-h-a-h': the spelling settles the last name
+            record.identity.last_name = "".join(letters).capitalize()
+    if reading.identity is not None and not (node_id == "id_confirm_match" and reading.outcome == "yes"):
         ident, got = record.identity, reading.identity
+        ident.last_name = ident.last_name or got.last_name     # 'Dr. Shah' said first stands; a later 'shah gouse' does not move it
+        if node_id == "id_what_differs" and (got.hcp_name or got.account or got.location):
+            ident.gave_detail = True
+            ident.doctor_changed = ident.doctor_changed or bool(got.hcp_name)
+            ident.location = "" if got.account and not got.location else ident.location
         ident.hcp_name = got.hcp_name or ident.hcp_name
         ident.has_first_and_last_name = ident.has_first_and_last_name or got.has_first_and_last_name
         ident.account = got.account or ident.account
@@ -130,6 +147,21 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if node_id == "close" and reading.outcome == "yes":
         record.closed = True
     return reading
+
+
+def _rep_wins(record: VisitRecord, reading: TurnReading) -> None:
+    """The rep did not confirm the roster match. What they say replaces it; the roster's version is kept for the log."""
+    ident, got = record.identity, reading.identity
+    gave = bool(got.hcp_name or got.account or got.location)
+    if reading.outcome != "no" and not gave:
+        return                                                 # neither a no nor another version: it is asked once more
+    ident.roster = ident.roster or " at ".join(x for x in (ident.hcp_name, ident.where()) if x)
+    ident.match_rejected, ident.gave_detail = True, gave
+    if got.hcp_name:                                           # another doctor altogether
+        ident.doctor_changed, ident.last_name = True, got.last_name
+        ident.has_first_and_last_name = got.has_first_and_last_name
+    if got.account or got.hcp_name:
+        ident.location = ""                                    # the roster's city belongs to the roster's account
 
 
 def _ordinal(n: int) -> str:
@@ -167,15 +199,13 @@ class DebriefEngine:
 
     def _slots(self) -> dict:
         r, ident = self.record, self.record.identity
-        words = ident.hcp_name.replace("Dr.", " ").replace("Doctor", " ").split()
-        surname = words[-1] if words else ""
-        full = ident.hcp_name if ident.hcp_name.lower().startswith(("dr", "doctor")) else (f"Dr. {ident.hcp_name}" if ident.hcp_name else "")
-        account = f"{ident.account} in {ident.location}" if ident.account and ident.location else (ident.account or ident.location)
+        surname, full, account = ident.surname(), ident.who(), ident.where()   # said back as written: 'Doctor Shah', never 'Doctor gouse'
         nxt = (r.started + 1) if r.started is not None and r.identified and r.identified > r.started else None
         return {"rep": r.rep_name.split()[0] if r.rep_name else "", "dr": f"Doctor {surname}" if surname else "",
                 # 'the 2nd or 3rd patient': the next to start and the newest identified, from the counts
                 "nth": _ordinal(nxt) if nxt else "",
-                "nth2": _ordinal(r.identified) if nxt and r.identified > nxt else "",
+                # ...only when those two ARE the patients in between: '4 identified, 1 started' gave 'the 2nd or 4th'
+                "nth2": _ordinal(r.identified) if nxt and r.identified == nxt + 1 else "",
                 # a wording that needs the HCP's pronoun is only used when the pronoun is KNOWN
                 "dr_full": full, "account": account, "he": self.pronouns[0], "his": self.pronouns[1]}
 
@@ -215,7 +245,7 @@ class DebriefEngine:
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
             return f"{prefix} {again}".strip(), ""
-        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present(), self.record.events_seen))
+        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present(), self.record))
         if node_id == "close":
             if reading is not None and reading.outcome == "no" and not prefix:
                 return self._bridge("correct_what"), ""         # the pending question stays the close
@@ -280,16 +310,18 @@ class ReplaySystem:
         self.comprehender = Comprehender(build_llm_from_settings(Settings(), "classifier"), self.tree)
         self.workers, self.richness = workers, richness
         self.preds: dict[str, list[str]] = {}
+        self.told: dict[str, list[set[str]]] = {}      # per turn: the questions the rep had ALREADY answered unasked
         self.records: dict[str, VisitRecord] = {}
 
     def _run(self, script: Script, seq: list[str]) -> None:
         record = VisitRecord(rep_name=script.rep)
         env = Env(roster_match="id_spell_last" not in seq)
         walkable = self.tree.branch_node_ids()
-        preds = []
+        preds, told = [], []
         for i, t in enumerate(script.turns):
             pred = next_node(record, self.tree, env, self.richness) or "<end>"
             preds.append(pred)
+            told.append(set(record.volunteered))
             if pred != seq[i] and pred in walkable and pred not in seq[i:]:
                 # The script never asks this. Live, it would have been asked and answered and the
                 # call would go on; teacher forcing must not let it block every later turn.
@@ -298,7 +330,7 @@ class ReplaySystem:
             if pred != seq[i] and pred == record.reask:
                 record.reask = ""                  # the script moved on; so does the replay
             fold(record, self.tree, self.comprehender, seq[i], t.ai, t.user)
-        self.preds[script.id], self.records[script.id] = preds, record
+        self.preds[script.id], self.records[script.id], self.told[script.id] = preds, record, told
 
     def prepare(self, scripts: list[Script], labels: dict[str, list[str]]) -> None:
         with ThreadPoolExecutor(self.workers) as ex:

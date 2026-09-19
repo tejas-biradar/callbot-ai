@@ -152,7 +152,6 @@ def test_a_ramping_practice_walks_the_pipeline_then_the_hcp_then_the_sweep(tree)
 def test_a_blocked_case_gets_the_four_way_decision_and_its_child(tree, inv):
     order = run(identified([B(1)]), tree, {"decision_status": "delaying"})
     assert order[:4] == ["decision_status", "access_blocker", "insertion_scheduled", "site_and_support"]
-    assert order[-1] == "challenge_sweep_besides"      # names access + training instead of re-asking them
     assert "proceeding with INLEXZO, delaying, not starting, or still undecided" in \
         inv.render("decision_status", {"dr": "Doctor Veith"})
 
@@ -285,16 +284,17 @@ def test_the_call_does_not_end_in_silence(tree, inv):
 
 def test_a_wording_that_presupposes_a_situation_is_only_said_when_the_record_can_vouch_for_it(tree, inv):
     hold = [w for w in tree.node("ae_reported").ask if "put on hold" in w or "treatment hold" in w]
-    assert len(hold) == 2 and all(w in tree.node("ae_reported").situational for w in hold)
+    assert len(hold) == 2 and all(tree.node("ae_reported").builds_on[w]["needs"] == ["unverifiable"] for w in hold)
     assert all(inv.match(w)[0] == "ae_reported" for w in hold)          # the domain scripts still match
-    live = tree.wordings("ae_reported", set(), ["adverse_event"])
+    r = identified([M(1)])
+    r.events_seen.append("adverse_event")
+    live = tree.wordings("ae_reported", r.present(), r)
     assert live and not set(live) & set(hold)
     for seed in range(40):
-        line = inv.render("ae_reported", {}, rng=random.Random(seed), only=live)
-        assert "hold" not in line
+        assert "hold" not in inv.render("ae_reported", {}, rng=random.Random(seed), only=live)
     separate = "Was that general AE education separate from the AE you already mentioned?"
-    assert separate not in tree.wordings("ae_education_clarify", set(), [])
-    assert separate in tree.wordings("ae_education_clarify", set(), ["adverse_event"])
+    assert separate not in tree.wordings("ae_education_clarify", set(), identified([M(1)]))
+    assert tree.wordings("ae_education_clarify", r.present(), r) == [separate]      # the most specific that holds
 
 
 def test_a_cut_off_reply_still_reaches_its_clarification_though_it_answers_nothing(tree):
@@ -318,3 +318,156 @@ def test_a_reply_about_another_subject_is_kept_but_the_question_stays_open(tree)
     out = fold(r, tree, _Reads(reading), "insertion_timing_site", "Where and roughly when?", "He goes by the label and NCCN guidance.")
     assert out.move == "more_info" and r.unscripted == ["He goes by the label and NCCN guidance."]
     assert "insertion_timing_site" not in r.said and r.reask == "insertion_timing_site"
+
+
+
+# ---- never blindly followed: a question or a wording is only used when the record vouches for what it assumes ----
+# (domain review 2026-09-19: "Outside of that access step and the staff training you mentioned ..." was said to a
+#  rep who had never mentioned staff training - a false claim about the call)
+
+BESIDES = "challenge_sweep_besides"
+
+
+def test_besides_access_and_staff_training_is_only_said_when_the_rep_raised_both(tree):
+    asked_only = run(identified([B(1)]), tree, {"decision_status": "delaying"})
+    assert asked_only[-1] == "challenge_sweep" and BESIDES not in asked_only      # asking about access is not the rep raising it
+    r = identified([B(1)])
+    r.facts = {"access_issue_raised": ["coverage changed recently"]}
+    assert run(r, tree, {"decision_status": "delaying"})[-1] == "challenge_sweep"  # access alone: every wording also says 'training'
+    r = identified([B(1)])
+    r.facts = {"access_issue_raised": ["coverage changed recently"], "staff_training_wanted": ["they want staff training first"]}
+    assert run(r, tree, {"decision_status": "delaying"})[-1] == BESIDES
+
+
+def test_the_blocker_question_follows_the_answer_and_never_assumes_an_access_problem(tree, inv):
+    assert "access_blocker" not in run(identified([B(1)]), tree, {"decision_status": "proceeding"})
+    r = identified([B(1)])
+    ask(r, "decision_status", "delaying")
+    assert next_node(r, tree) == "access_blocker"
+    plain = tree.wordings("access_blocker", r.present(), r)
+    assert plain == ["What is holding that case back right now?"]                  # nothing said about access yet
+    r.facts["access_issue_raised"] = ["waiting on prior authorization"]
+    assert tree.wordings("access_blocker", r.present(), r) == ["What is the specific access or approval blocker right now?"]
+
+
+def test_the_site_question_is_worded_from_the_answer_about_scheduling(tree):
+    r = identified([B(1)])
+    once = "Do you know the planned site location and what support the account may want once it is scheduled?"
+    where = "Where will that take place, and is any day-of or prep support needed?"
+    assert tree.wordings("site_and_support", r.present(), r) == ["Do you know the planned site, and is any day-of or prep support needed?"]
+    r.outcomes["insertion_scheduled"] = "not_scheduled"
+    assert tree.wordings("site_and_support", r.present(), r) == [once]
+    r.outcomes["insertion_scheduled"] = "scheduled"
+    assert tree.wordings("site_and_support", r.present(), r) == [where]
+
+
+def test_the_next_insertion_is_only_spoken_of_when_a_patient_is_moving(tree):
+    r = identified([M(1), B(3)])
+    calendar = "Is there a specific upcoming insertion timing already on the calendar, and where does the insertion take place?"
+    assert tree.wordings("insertion_timing_site", r.present(), r) == [calendar]
+    r.outcomes["pipeline_next_status"] = "none_moving"
+    assert tree.wordings("insertion_timing_site", r.present(), r) == [calendar]
+    assert all("that insertion" not in w for w in tree.wordings("insertion_support", r.present(), r))
+    r.outcomes["pipeline_next_status"] = "moving"
+    assert calendar not in tree.wordings("insertion_timing_site", r.present(), r)
+    assert any("that insertion" in w for w in tree.wordings("insertion_support", r.present(), r))
+
+
+def test_ordinals_are_only_said_when_they_name_exactly_the_patients_not_started(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes")
+    e.record.identified, e.record.started = 4, 1                # domain review: 'the 2nd or 4th patient'
+    assert e._slots()["nth"] == "2nd" and e._slots()["nth2"] == ""
+    e.record.identified, e.record.started = 3, 1
+    assert (e._slots()["nth"], e._slots()["nth2"]) == ("2nd", "3rd")
+
+
+def test_render_never_falls_back_to_a_wording_the_record_does_not_license(inv):
+    with pytest.raises(KeyError):
+        inv.render("challenge_sweep_besides", {}, only=[])
+    line = inv.render("access_blocker", {}, rng=random.Random(1), only=["What is holding that case back right now?"])
+    assert line == "What is holding that case back right now?"
+
+
+def test_a_cut_off_reply_is_only_clarified_after_a_challenges_question(tree):
+    assert tree.events["fragment"].only_after == ["challenge_sweep", "challenge_sweep_besides", "account_challenges"]
+
+
+def test_every_question_can_be_asked_without_assuming_anything_and_every_condition_is_sound(tree):
+    """THE AUTHORING CHECK. Extending the tree makes the talk richer, never blinder: a question either has a wording
+    that stands on its own (or whose assumption the walk's position guarantees), or states its own `needs`."""
+    from callbot.debrief.conditions import problems
+    bad = []
+    for n in tree.nodes():
+        groups = [(n.id, n.ask, n.builds_on, n.needs)]
+        if n.besides:
+            groups.append((n.besides["id"], n.besides["ask"], n.besides.get("builds_on") or {}, n.besides.get("needs") or []))
+        for nid, asks, builds_on, needs in groups:
+            bad += [f"{nid}: {p}" for c in needs for p in problems(c, tree)]
+            for w, entry in builds_on.items():
+                if w not in asks:
+                    bad.append(f"{nid}: builds_on names a wording that is not on the node: {w[:50]}")
+                bad += [f"{nid}: {p}" for c in entry.get("needs") or [] for p in problems(c, tree)]
+            free = [w for w in asks if not (builds_on.get(w) or {}).get("needs")]
+            if not free and not needs:
+                bad.append(f"{nid}: every wording builds on something and the question states no `needs`")
+    assert not bad, "\n".join(bad)
+
+
+
+# ---- identity: the rep's word wins ----
+
+def _at_the_roster_match() -> VisitRecord:
+    r = VisitRecord(rep_name="Lauren Reyes", ready=True)
+    for n in ("greet_ready", "id_who", "id_lookup"):
+        r.asked.append(n)
+    i = r.identity
+    i.hcp_name, i.last_name, i.has_first_and_last_name = "Dr. Matthew Fulton", "Fulton", True
+    i.account, i.location = "The Uro Group", "Cincinnati, OH"
+    return r
+
+
+def test_a_rep_who_names_another_account_is_never_asked_the_same_confirmation_again(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = _at_the_roster_match()
+    reading = TurnReading(outcome="no", identity=IdentityReading(account="boston medical center"))
+    fold(r, tree, _Reads(reading), "id_confirm_match", "I found Dr. Matthew Fulton ...", "no account is boston medical center")
+    i = r.identity
+    assert i.match_rejected and i.gave_detail and not i.doctor_changed and not i.confirmed
+    assert (i.account, i.location) == ("boston medical center", "")            # the roster's city went with the roster's account
+    assert "The Uro Group" in i.roster and i.where() == "Boston Medical Center"
+    env = Env(roster_match=True)
+    assert next_node(r, tree, env) == "id_city_state"
+    r.asked.append("id_city_state")
+    assert next_node(r, tree, env) == "id_confirm_as_provided"
+
+
+def test_a_bare_no_to_the_roster_match_asks_what_is_different(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = _at_the_roster_match()
+    fold(r, tree, _Reads(TurnReading(outcome="no", identity=IdentityReading())), "id_confirm_match", "I found ...", "no")
+    assert r.identity.match_rejected and not r.identity.gave_detail
+    assert next_node(r, tree, Env(roster_match=True)) == "id_what_differs"
+
+
+def test_a_spelled_last_name_settles_how_the_doctor_is_addressed(tree, inv):
+    from callbot.debrief.engine import DebriefEngine, fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    e = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz")
+    r = e.record
+    r.asked += ["greet_ready", "id_who", "id_name", "id_lookup"]
+    r.identity.hcp_name, r.identity.last_name = "shah gouse", "shah"          # 'I met dr shah', then 'shah gouse'
+    fold(r, tree, _Reads(TurnReading(identity=IdentityReading())), "id_spell_last", "Can you spell the last name?", "s-h-a-h")
+    assert r.identity.last_name == "Shah"
+    assert e._slots()["dr"] == "Doctor Shah" and e._slots()["dr_full"] == "Dr. Shah Gouse"
+
+
+def test_the_recap_reads_back_what_the_rep_first_said_unless_it_was_corrected(tree):
+    """'No other challenges.' was filed under the barriers question a second time and the recap read THAT back."""
+    r = identified([M(1), B(3)])
+    r.said["pipeline_barriers"] = ["The main barrier is that the ASC has no buy-and-bill process yet.", "No other challenges."]
+    assert "Barriers: The main barrier is that the ASC has no buy-and-bill process yet" in r.recap(tree.recap)
+    r.corrected.append("pipeline_barriers")
+    assert "Barriers: No other challenges" in r.recap(tree.recap)
