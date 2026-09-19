@@ -68,7 +68,8 @@ ANSWERS_SYSTEM = (
 
 # Sized on fresh readings (12 hand cases x 8): yes/no labels 74/96 - they echo the rep's own "no support is
 # needed"; SKIP_IT/STILL_ASK 85; this wording 88. Its miss (a bare "The team is set.") costs a repeated question,
-# the safe direction. `apps/answers_eval --reading second_look` measures it on the domain scripts' own pairs.
+# the safe direction. Reproduce with `apps/second_look_probe`; `apps/answers_eval --reading second_look` measures
+# the same check on the domain scripts' own pairs.
 SECOND_LOOK_SYSTEM = (
     "A rep said something BEFORE being asked a question. outcome = \"TOLD_US\" if their words already answer that question - "
     "'none', 'no ... needed' and 'nothing' ARE answers - so that asking it now would make them say 'I just told you'. "

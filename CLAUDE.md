@@ -106,6 +106,19 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   `python -m callbot.apps.deviation_random --runs 140` (off-script lines written by the large model
   at random points of held-out scripts, fresh readings). A change that helps one and costs the other
   is not a fix.
+- **Size ONE reading on domain truth, never on hand probes**: `python -m callbot.apps.answers_eval`
+  (`--reading answers|second_look`, `--prompt-file`, `--repeats`) uses the scripts' own question/reply
+  pairs plus out-of-step pairs cleaned by the large model. Eight hand probes once went 12/12 while the
+  script gate lost a point. `apps/second_look_probe` compares label pairs quickly (a floor, not a
+  measurement); `apps/replay_why WANTED GOT` shows the reply behind a gate confusion and how it was read.
+- **A failed model call reads as an EMPTY reply, which looks like a measurement.** Every gate prints
+  `*** INVALID RUN ... ***` when any call failed (quota, network) and live turns carry `read_failures` -
+  look for that line before believing a number. (An exhausted OpenAI balance once produced a plausible
+  94.9% / 52% / "19%" and a prompt was rewritten on it before it was noticed.)
+- **Live check over HTTP**: `python -m callbot.apps.debrief_call_check` (API running with
+  `DIALOGUE_CORE=debrief`) - a rep that answers the node actually asked, four deliberate off-script
+  replies, per-turn wall-clock and the write-back. Read the transcript; the exit code only covers the
+  call closing, the log + stage being written and no failed model call.
 
 ## Models (per-job roles, all provider-agnostic via `.env`)
 | Role | `.env` | Model | Used for |
