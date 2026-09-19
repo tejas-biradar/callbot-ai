@@ -14,8 +14,8 @@
   "when": "On a child: the parent outcomes that open it ('*' = any answer). On any node: flags that must hold.",
   "outcomes": "A node's own closed answer set. Only needed when children (or the walk) depend on the answer.",
   "informs": "The Flow NBQ node(s) an answer tells us about - the record is projected onto the original tree through these.",
-  "ask": "Approved wordings. Slots: {rep} {dr} {dr_full} {account} {nth} {nth2} {when} {he} {his} {pending_question}.",
-  "events": "Something the rep JUST said that is followed up with one question before the walk goes on. File order is the priority. `only_after`: the follow-up belongs to certain questions (in the domain scripts 'which step?' only ever follows a barrier question). Compliance events have no `only_after`: an adverse event, a product quality issue or a patient identifier is followed up wherever it is said, always.",
+  "ask": "Approved wordings. Slots: {rep} {dr} {dr_full} {account} {nth} {nth2} {when} {he} {his} {pending_question}. A node that appears in several branches carries, in each, only the wordings the domain scripts use in that context.",
+  "events": "Something the rep JUST said that is followed up with one question before the walk goes on. File order is the priority. `only_after`: the follow-up belongs to certain questions (in the domain scripts 'which step?' only ever follows a barrier question). Compliance events have no `only_after`: an adverse event, a product quality issue or a patient identifier is followed up wherever it is said, always. A compliance event is `repeatable`: a second, DIFFERENT adverse event later in the call is followed up again (the reading is told what was already followed up and reports it again only for a new occurrence).",
   "bridges": "What the bot says when the rep leaves the script - the glue around a tree question, never a question of its own. `draft: true` = wording written by engineering, awaiting the domain team's approval. Slots: {pending_question} the question still open; {recap} the rep's own recorded words; {reflection} one short generated clause that restates what the rep just said (never a question, never a new fact).",
   "ask_always": "Asked even when the rep already touched on it. Set on catch-all questions ('anything else?') and on the probes the domain scripts ask every time, one level deeper than the narrative (the decision, the specific blocker, 'is it scheduled?'). Every other question is dropped when the rep has plainly answered it already - widening or narrowing this is a domain decision, one attribute per node.",
   "describes_patients": "The question is itself about the patients' status. A reply to it describes patients already on record, so it never re-places anyone on the tree - the node's own outcomes and children handle what it opens. A NEW patient mentioned in reply to any OTHER question does open its branch."
@@ -48,7 +48,7 @@
    "opener_broad"
   ],
   "flags": {
-   "prospects": "vague possible or future patients with nobody specific ('a few still on BCG', 'one or two in mind, not ready yet', 'may have a patient later')",
+   "prospects": "the HCP HAS possible or future patients in mind, nobody specific ('a few still on BCG', 'one or two in mind, not ready yet', 'may have a patient later'). A purely hypothetical 'if / even when one comes up' is NOT this",
    "no_current_patients": "the rep says there is no current or upcoming patient / opportunity for this HCP",
    "maintenance_phase": "the words 'maintenance phase' appear in the reply",
    "rep_unsure": "the REP says they do not know of any opportunities (their own knowledge is limited)"
@@ -62,7 +62,7 @@
    "control": true
   },
   "patient_identifier": {
-   "means": "the reply contains a PATIENT'S name, initials, date of birth or record number, or a [REDACTED] marker. Ordinals and counts ('the 2nd patient', '3 patients'), disease status, dates of visits, and doctor or account names are NOT identifiers",
+   "means": "the reply NAMES A PATIENT: any personal name used for someone being treated or considered for treatment, even when the word 'patient' is not said ('he cited David Rosen', 'Mrs. Alvarez is next', 'Sharon Phillips, born 09/29/1954'), or initials, a date of birth, a record number, or a [REDACTED] marker. NOT an identifier: the doctor visited, other physicians or staff, the account, ordinals and counts ('the 2nd patient', '3 patients'), disease status, visit dates",
    "node": "no_identifiers",
    "repeatable": true,
    "control": true,
@@ -76,11 +76,13 @@
   },
   "adverse_event": {
    "means": "a specific patient adverse event, side effect or tolerability problem, or a treatment hold / break because of one",
-   "node": "ae_reported"
+   "node": "ae_reported",
+   "repeatable": true
   },
   "product_quality": {
    "means": "a possible product quality problem: damaged shipment or box, device possibly compromised",
-   "node": "pqc_reported"
+   "node": "pqc_reported",
+   "repeatable": true
   },
   "ae_education": {
    "means": "the reply uses the words AE, adverse event or side effect TOGETHER WITH education, training or management ('general AE management education'). A reply that never says AE / adverse event / side effect is never this - workflow, insertion or removal training alone is not",
@@ -208,7 +210,8 @@
    "level": 0,
    "topic": "the roster match, said back in full",
    "ask": [
-    "I found {dr_full} affiliated with {account}. Is that the same HCP and account you visited?"
+    "I found {dr_full} affiliated with {account}. Is that the same HCP and account you visited?",
+    "I found {dr_full} in the roster. Is that the HCP you visited?"
    ],
    "informs": [],
    "outcomes": {
@@ -460,10 +463,7 @@
      "level": 1,
      "topic": "whether an insertion is on the calendar",
      "ask": [
-      "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.",
-      "Has any INLEXZO insertion been scheduled yet?",
-      "Do they have any INLEXZO insertion procedure scheduled right now?",
-      "Do they have an INLEXZO dose or insertion already scheduled for the current patient?"
+      "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
      ],
      "informs": [
       "g_insertion_scheduled"
@@ -475,8 +475,7 @@
      "level": 2,
      "topic": "the planned site and the support the account wants",
      "ask": [
-      "Do you know the planned site location and what support the account may want once it is scheduled?",
-      "Where will that take place, and is any day-of or prep support needed?"
+      "Do you know the planned site location and what support the account may want once it is scheduled?"
      ],
      "informs": [
       "g_workflow_barrier",
@@ -492,11 +491,7 @@
      "level": 2,
      "topic": "day-of or prep support needed",
      "ask": [
-      "Any support needed for that insertion, or is the team set?",
-      "What support is needed day-of or to prepare the account?",
-      "What support, if any, did they ask for before the procedure?",
-      "Will {dr}'s team need any day-of support or prep before that insertion?",
-      "For that insertion {when} - do they need any day-of support or prep support from you?"
+      "What support is needed day-of or to prepare the account?"
      ],
      "informs": [
       "g_workflow_barrier",
@@ -545,8 +540,7 @@
      "ask": [
       "Do you know where the {nth} patient's insertion will happen and roughly when?",
       "For the {nth} patient moving {when}, do you know rough insertion timing and site?",
-      "For the next scheduled patient, what timing and site did they mention?",
-      "Is there a specific upcoming insertion timing already on the calendar, and where does the insertion take place?"
+      "For the next scheduled patient, what timing and site did they mention?"
      ],
      "informs": [
       "g_insertion_scheduled",
@@ -560,10 +554,8 @@
      "topic": "day-of or prep support needed",
      "ask": [
       "Any support needed for that insertion, or is the team set?",
-      "What support is needed day-of or to prepare the account?",
       "What support, if any, did they ask for before the procedure?",
-      "Will {dr}'s team need any day-of support or prep before that insertion?",
-      "For that insertion {when} - do they need any day-of support or prep support from you?"
+      "Will {dr}'s team need any day-of support or prep before that insertion?"
      ],
      "informs": [
       "g_workflow_barrier",
@@ -628,15 +620,15 @@
      ],
      "informs": [
       "t_awareness"
-     ]
+     ],
+     "ask_always": true
     },
     {
      "id": "future_barrier",
      "level": 2,
      "topic": "the main barrier once a patient becomes eligible",
      "ask": [
-      "What is the main barrier for {dr} using INLEXZO when a future patient becomes eligible?",
-      "For those other possible patients, what would be the main barrier before {dr} considers INLEXZO?"
+      "What is the main barrier for {dr} using INLEXZO when a future patient becomes eligible?"
      ],
      "informs": [
       "t_future_barriers"
@@ -648,10 +640,7 @@
      "level": 2,
      "topic": "whether any insertion is on the calendar",
      "ask": [
-      "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.",
-      "Has any INLEXZO insertion been scheduled yet?",
-      "Do they have any INLEXZO insertion procedure scheduled right now?",
-      "Do they have an INLEXZO dose or insertion already scheduled for the current patient?"
+      "Has any INLEXZO insertion been scheduled yet?"
      ],
      "informs": [
       "g_insertion_scheduled"
@@ -682,8 +671,7 @@
      "topic": "why there is no candidate: no appropriate patients, or another blocker",
      "ask": [
       "Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did {dr} raise another blocker?",
-      "Any barriers right now that are preventing {dr} from starting INLEXZO on a new patient, or is it simply no eligible patients at the moment?",
-      "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?"
+      "Any barriers right now that are preventing {dr} from starting INLEXZO on a new patient, or is it simply no eligible patients at the moment?"
      ],
      "informs": [
       "t_future_barriers",
@@ -719,7 +707,8 @@
        "informs": [],
        "when": [
         "other_physicians"
-       ]
+       ],
+       "describes_patients": true
       },
       {
        "id": "id_lookup",
@@ -763,7 +752,8 @@
        "outcomes": {
         "yes": "a clear yes / confirmation",
         "no": "a clear no"
-       }
+       },
+       "describes_patients": true
       },
       {
        "id": "other_hcps_status",
@@ -775,7 +765,8 @@
        "informs": [],
        "when": [
         "other_physicians"
-       ]
+       ],
+       "describes_patients": true
       },
       {
        "id": "other_hcps_recent_insertion",
@@ -787,7 +778,8 @@
        "informs": [],
        "when": [
         "other_physicians"
-       ]
+       ],
+       "describes_patients": true
       },
       {
        "id": "account_challenges",
@@ -800,10 +792,12 @@
        "when": [
         "other_physicians"
        ],
-       "ask_always": true
+       "ask_always": true,
+       "describes_patients": true
       }
      ],
-     "ask_always": true
+     "ask_always": true,
+     "describes_patients": true
     }
    ]
   },
@@ -861,7 +855,6 @@
        "level": 2,
        "topic": "the main barrier before those patients are considered",
        "ask": [
-        "What is the main barrier for {dr} using INLEXZO when a future patient becomes eligible?",
         "For those other possible patients, what would be the main barrier before {dr} considers INLEXZO?"
        ],
        "informs": [
@@ -877,8 +870,6 @@
        "level": 2,
        "topic": "whether it is simply no candidates, or another blocker",
        "ask": [
-        "Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did {dr} raise another blocker?",
-        "Any barriers right now that are preventing {dr} from starting INLEXZO on a new patient, or is it simply no eligible patients at the moment?",
         "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?"
        ],
        "informs": [
@@ -900,9 +891,6 @@
      "level": 1,
      "topic": "whether the next dose or insertion is on the calendar",
      "ask": [
-      "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.",
-      "Has any INLEXZO insertion been scheduled yet?",
-      "Do they have any INLEXZO insertion procedure scheduled right now?",
       "Do they have an INLEXZO dose or insertion already scheduled for the current patient?"
      ],
      "informs": [
@@ -915,7 +903,6 @@
      "level": 2,
      "topic": "where it takes place and the support needed",
      "ask": [
-      "Do you know the planned site location and what support the account may want once it is scheduled?",
       "Where will that take place, and is any day-of or prep support needed?"
      ],
      "informs": [
@@ -929,13 +916,7 @@
      "level": 2,
      "topic": "any challenge that could affect the upcoming dose",
      "ask": [
-      "Any challenge that could affect the upcoming insertion, like access, shipment, symptoms, or staff prep?",
-      "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?",
-      "Any procedure-related issue still open, or is the next insertion clear?",
-      "Anything that could slow down the next insertion from here?",
-      "Are there any challenges that could affect the upcoming procedure - like prior authorization, coverage, adverse event education, training, or shipment logistics?",
-      "Are there any challenges that could impact the upcoming procedure, like cost, prior authorization, coverage, AE education, or logistics?",
-      "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?"
+      "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?"
      ],
      "informs": [
       "g_anything_notable",
@@ -1005,10 +986,7 @@
      "level": 1,
      "topic": "whether an insertion is on the calendar",
      "ask": [
-      "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.",
-      "Has any INLEXZO insertion been scheduled yet?",
-      "Do they have any INLEXZO insertion procedure scheduled right now?",
-      "Do they have an INLEXZO dose or insertion already scheduled for the current patient?"
+      "Do they have any INLEXZO insertion procedure scheduled right now?"
      ],
      "informs": [
       "g_insertion_scheduled"
@@ -1020,9 +998,6 @@
      "level": 2,
      "topic": "timing and site of the next insertion",
      "ask": [
-      "Do you know where the {nth} patient's insertion will happen and roughly when?",
-      "For the {nth} patient moving {when}, do you know rough insertion timing and site?",
-      "For the next scheduled patient, what timing and site did they mention?",
       "Is there a specific upcoming insertion timing already on the calendar, and where does the insertion take place?"
      ],
      "informs": [
@@ -1036,10 +1011,6 @@
      "level": 2,
      "topic": "day-of or prep support needed",
      "ask": [
-      "Any support needed for that insertion, or is the team set?",
-      "What support is needed day-of or to prepare the account?",
-      "What support, if any, did they ask for before the procedure?",
-      "Will {dr}'s team need any day-of support or prep before that insertion?",
       "For that insertion {when} - do they need any day-of support or prep support from you?"
      ],
      "informs": [
@@ -1154,6 +1125,9 @@
   "why": "Wordings written by engineering because the domain scripts have no slot-free form; awaiting approval.",
   "pipeline_barriers": [
    "Any barriers or delays to starting INLEXZO for the next patients?"
+  ],
+  "id_confirm_match": [
+   "I found {dr_full} in the roster. Is that the HCP you visited?"
   ]
  }
 }

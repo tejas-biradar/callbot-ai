@@ -108,6 +108,17 @@ class DebriefTree:
         """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""
         return next((n for n in self.nodes() if n.id == nid or (n.besides or {}).get("id") == nid), None)
 
+    def wordings(self, nid: str, present: set[str]) -> list[str]:
+        """How this question is worded in the first branch that applies and contains it."""
+        from callbot.debrief.policy import applies
+        for b in self.branches:
+            if applies(b.applies, present):
+                for top in b.nodes:
+                    for n in top.walk():
+                        if n.id == nid:
+                            return list(n.ask)
+        return []
+
     def branch_node_ids(self) -> set[str]:
         return {n.id for b in self.branches for top in b.nodes for n in top.walk()}
 

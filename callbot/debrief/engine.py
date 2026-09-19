@@ -40,9 +40,11 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         record.reask, record.reask_free = "", False
     if asked == "no_identifiers" and "identifier_case" not in record.flags:
         record.flags.append("identifier_case")
-    if asked in _NO_CONTENT or not (reply or "").strip():
-        return TurnReading()
-    node_id = pending_question(record) if asked in RE_ASKS_PENDING else asked
+    if not (reply or "").strip() or (asked in _NO_CONTENT and len(reply.split()) <= 3):
+        return TurnReading()              # "Okay." while the roster is checked
+    # Whatever is said is READ - even in reply to a line that asked nothing. An adverse event or a
+    # patient's name mentioned while 'the roster is being checked' must never be thrown away.
+    node_id = pending_question(record) if (asked in RE_ASKS_PENDING or asked in _NO_CONTENT) else asked
     reading = comprehender.read(node_id, question, reply, record)
 
     at_opener = node_id in tree.placement_at
@@ -52,8 +54,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     events = []
     for e in reading.events:
         ev = tree.events[e]
-        if ev.node == asked:                                   # this reply ANSWERS that event's follow-up
-            continue
+        if ev.node == asked and not ev.control:                # this reply ANSWERS that event's follow-up
+            continue                                           # (a second 'are you there?' is a second one)
         if ev.not_during == "identity" and node_id in tree.identity_nodes():
             continue                                           # the doctor's name is not a patient identifier
         canon = tree.node(node_id).id if tree.node(node_id) is not None else node_id
@@ -77,7 +79,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if move in ("off_topic", "question") and not has_content:
         _leave_open(record, tree, node_id, free=True)          # nothing to file; the question stays open
         return reading
-    answered = has_content or move == "answers"
+    # filed under another question and NOT under the one asked: it did not answer the one asked
+    answered = has_content or (move == "answers" and reading.addresses_asked)
     if move == "correction":
         record.corrections.append(reply)
     if reading.placement is not None:                          # patients can change at ANY point in the call
@@ -128,9 +131,9 @@ def _leave_open(record: VisitRecord, tree: DebriefTree, node_id: str, free: bool
     (bounded, so a call can never loop)."""
     if node_id in tree.identity_nodes() or node_id == "close":
         return                                  # identity has its own flow; a close is simply offered again later
-    if free and record.asked.count(node_id) < 4:
+    if free and record.asked.count(node_id) < 3:      # never the same question more than three times
         record.reask, record.reask_free = node_id, True
-    elif node_id not in record.reasked:
+    elif node_id not in record.reasked and record.asked.count(node_id) < 3:
         record.reask, record.reask_free = node_id, False
     elif node_id not in record.unanswered:
         record.unanswered.append(node_id)
@@ -184,8 +187,9 @@ class DebriefEngine:
             return self._bridge("steer_back")
         if reading.move == "correction":                      # never claim a correction that changed nothing
             return self._bridge("corrected") if reading.changed_record else self._bridge("noted", reflection=self.comprehender.reflect(reply))
-        if reading.move == "more_info" or (reading.also_says_more and reading.filed):
-            # restate it only when the rep said something the question did not ask for
+        if reading.filed:            # say back WHAT WAS VOLUNTEERED - that is the part that skips a question
+            return self._bridge("noted", reflection=self.comprehender.reflect(" ".join(f.quote for f in reading.filed)))
+        if reading.move == "more_info":
             return self._bridge("noted", reflection=self.comprehender.reflect(reply))
         return ""
 
@@ -198,15 +202,25 @@ class DebriefEngine:
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
             return f"{prefix} {again}".strip(), ""
-        bare = self.inv.render(node_id, slots, rng=self._rng)
+        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present()))
         ack = None if (prefix or node_id in ("greet_ready", "pause")) else self._rng.choice(self.inv.acks + [None, None])
         return " ".join(x for x in (prefix, ack, bare) if x), bare
 
     def _next(self, reading: Optional[TurnReading] = None, reply: str = "") -> Optional[str]:
-        node_id = next_node(self.record, self.tree, self.env, self.richness)
-        if node_id is None:
+        for _ in range(8):
+            node_id = next_node(self.record, self.tree, self.env, self.richness)
+            if node_id is None:
+                return None
+            try:
+                line, bare = self._say(node_id, reading, reply)
+                break
+            except KeyError:
+                # No wording of this question can be filled from what is known. A live call never dies
+                # on that: the question is skipped, the gap is on record, the walk goes on.
+                self.record.asked.append(node_id)
+                self.record.unanswered.append(node_id)
+        else:
             return None
-        line, bare = self._say(node_id, reading, reply)
         if bare and node_id not in RE_ASKS_PENDING and node_id != "id_lookup":
             self._pending_line = strip_ack(bare)
             self._asked_as[node_id] = self._pending_line

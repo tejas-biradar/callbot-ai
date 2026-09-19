@@ -90,8 +90,10 @@ class Inventory:
         intents: dict[str, dict] = {}
 
         def add(n: dict, group: str) -> None:
-            intents.setdefault(n["id"], {"id": n["id"], "group": group, "asks": n.get("topic", ""),
-                                         "fills": [], "variants": n["ask"], "tree_nodes": n.get("informs", [])})
+            it = intents.setdefault(n["id"], {"id": n["id"], "group": group, "asks": n.get("topic", ""),
+                                              "fills": [], "variants": [], "tree_nodes": n.get("informs", [])})
+            # a question asked in several branches carries branch-specific wordings: index them ALL
+            it["variants"] += [v for v in n["ask"] if v not in it["variants"]]
             alt = n.get("besides")
             if alt:
                 intents.setdefault(alt["id"], {"id": alt["id"], "group": group, "asks": n.get("topic", ""),
@@ -116,13 +118,16 @@ class Inventory:
         return None
 
     def render(self, intent_id: str, slots: Optional[dict] = None, *, variant: Optional[int] = None,
-               ack: Optional[str] = None, rng: Optional[random.Random] = None) -> str:
+               ack: Optional[str] = None, rng: Optional[random.Random] = None,
+               only: Optional[list[str]] = None) -> str:
         """One approved wording of the intent. A variant whose slots cannot all be filled is
         never chosen - a question with a hole in it is worse than a plainer one."""
         it = self.intents[intent_id]
         slots = {k: v for k, v in (slots or {}).items() if v}
         usable = [i for i, v in enumerate(it.variants)
                   if all(s in slots for s in re.findall(r"\{(\w+)\}", v))]
+        if only:                                  # the wordings of the branch it is being asked in
+            usable = [i for i in usable if it.variants[i] in only] or usable
         if not usable:
             raise KeyError(f"{intent_id}: no variant can be filled from slots {sorted(slots)}")
         if variant is None or variant not in usable:

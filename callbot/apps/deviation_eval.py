@@ -30,6 +30,10 @@ from callbot.debrief.tree import DebriefTree
 
 RAMPING = "He has 4 patients identified and 1 already started on INLEXZO."
 ONE_ON_TREATMENT = "He has one current patient on INLEXZO, and no new patients are being considered right now."
+RAMPING_WITH_BARRIER = ("He has 4 patients identified and 1 already started. The main barrier he raised is that the ASC has no "
+                        "buy-and-bill process yet, so the 3rd patient's prior auth has not been started.")
+NO_PATIENT_WITH_BARRIER = ("He does not have any patient right now. He did say that even when one comes up, cystectomy is still "
+                           "his default and he would need to see more durability data before using INLEXZO.")
 
 # How the rep answers each tree question when nothing is injected (the domain scripts' own lines).
 ANSWERS = {
@@ -101,6 +105,8 @@ def scenarios() -> dict[str, dict]:
     name = "The next one is Mr. John Smith, he is scheduled for the 12th."
     run_ = "Sorry, I have to run - can we finish here?"
     gpo2 = "Also, the clinic is moving to a new building in March."
+    barrier_mid = ("The 2nd patient should be scheduled in about two weeks. By the way, Doctor Kim said the big barrier is that "
+                   "their ASC has no buy-and-bill process set up yet, so nobody has even started the prior auth for the 3rd patient.")
     late = "No other challenges. And on support - none is needed, the team is set."
     return {
         "tangent_unscripted": {"opener": RAMPING, "inject": {"profile_criteria": [gpo]}, "checks": {
@@ -141,6 +147,18 @@ def scenarios() -> dict[str, dict]:
             "the support question was left open": lambda r: r.asked("insertion_support") == 2,
             "and the later remark closes it": lambda r: "insertion_support" not in r.engine.record.unanswered
                                                  and any("team is set" in s for s in r.engine.record.said.get("insertion_support", []))}},
+        # the rep raises a barrier BEFORE the bot gets to it (the old system's 'asked what I already said')
+        "barrier_volunteered_mid_call": {"opener": RAMPING, "inject": {"pipeline_next_status": [barrier_mid]}, "checks": {
+            "the barrier is on record in the rep's words": lambda r: any("buy-and-bill" in s for s in r.engine.record.said.get("pipeline_barriers", [])),
+            "the barriers question is not asked afterwards": lambda r: r.asked("pipeline_barriers") == 0,
+            "the status he ALSO gave is not asked again": lambda r: r.asked("pipeline_next_status") == 1,
+            "what was volunteered is said back": lambda r: r.line_after(barrier_mid).lower().startswith("noted")}},
+        "barrier_in_the_opening_narrative": {"opener": RAMPING_WITH_BARRIER, "inject": {}, "checks": {
+            "the barrier is on record in the rep's words": lambda r: any("buy-and-bill" in s for s in r.engine.record.said.get("pipeline_barriers", [])),
+            "the barriers question is not asked afterwards": lambda r: r.asked("pipeline_barriers") == 0}},
+        "no_patient_with_a_future_barrier_up_front": {"opener": NO_PATIENT_WITH_BARRIER, "inject": {}, "checks": {
+            "a hypothetical 'if one comes up' is not read as patients in mind": lambda r: r.asked("bcg_status_confirm") == 0,
+            "no on-treatment wording in a no-patient call": lambda r: not any("current patient" in b for _n, b, _r in r.turns)}},
         "never_answers": {"opener": RAMPING, "inject": {"insertion_support": [gpo, gpo2]}, "checks": {
             "asked at most twice, then the walk moves on": lambda r: r.asked("insertion_support") == 2 and r.asked("profile_criteria") >= 1,
             "and the gap is on record": lambda r: "insertion_support" in r.engine.record.unanswered}},

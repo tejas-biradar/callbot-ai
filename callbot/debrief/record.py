@@ -72,6 +72,7 @@ class TurnReading(BaseModel):
     identity: Optional[IdentityReading] = None
     filed: list[Filed] = Field(default_factory=list)
     changed_record: bool = False          # a correction that really changed something
+    addresses_asked: bool = True          # the reply speaks to the question that was asked
 
 
 class Identity(BaseModel):

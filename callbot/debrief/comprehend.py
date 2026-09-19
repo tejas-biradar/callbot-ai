@@ -101,7 +101,8 @@ class Comprehender:
         self._reflect_system = (
             "A sales rep just told a note-taking assistant something about a visit. Write the assistant's "
             "acknowledgement: ONE short clause (at most 14 words) that restates the rep's point in plain "
-            "words, starting with 'Noted - '. No question. No advice. No new fact. No medical claim.")
+            "words, starting with 'Noted - '. No question. No advice. No new fact. No medical claim. NEVER "
+            "include any person's name - say 'the doctor', 'a patient', 'the practice'.")
 
     # ---- plumbing ----
     def _call(self, system: str, user: str, model: Type[BaseModel]) -> BaseModel:
@@ -130,8 +131,12 @@ class Comprehender:
         return f"Assistant asked: {question}\nRep replied: \"{reply}\"\n\nReturn the JSON."
 
     # ---- the scoped readings ----
-    def events(self, question: str, reply: str) -> list[str]:
-        got = self._call(self._events_system, self._exchange(question, reply), EventsReading)
+    def events(self, question: str, reply: str, followed_up: tuple[str, ...] = ()) -> list[str]:
+        # a SECOND, different adverse event later in the call must be followed up again
+        note = (f"Already followed up earlier in this call: {', '.join(followed_up)}. Report one of these again ONLY if "
+                f"this reply describes a NEW, different occurrence - not the one already discussed.\n"
+                if followed_up else "")
+        got = self._call(self._events_system, note + self._exchange(question, reply), EventsReading)
         out = [e for e in got.events if e in self.tree.events]
         if "patient_identifier" in out and "[redacted" not in reply.lower():
             quote = got.identifier_quote
@@ -170,16 +175,18 @@ class Comprehender:
         got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
         return got if got in node.outcomes else ""
 
-    def route(self, topics: dict[str, str], reply: str) -> list[Filed]:
+    def route(self, topics: dict[str, str], reply: str, trusted: str = "") -> list[Filed]:
         """Which OTHER topics of the tree the reply speaks to - each with the rep's exact words."""
         if not topics:
             return []
-        system = (_CONTEXT + "The reply says more than it was asked. For each topic below that the reply PLAINLY "
+        system = (_CONTEXT + "For each topic below that the reply PLAINLY "
                   "speaks to, give the topic id and the rep's exact words. The test: if the assistant later "
                   "asked about that topic, would the rep say 'I just told you'? Only then. Never infer.\n"
                   + _lines(topics) + "\nReturn JSON; `filed` is [] when none apply.")
         got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", RouteReading)
-        return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply) and self._makes_pointless(f)]
+        # the question that was actually asked needs no second look; skipping ANOTHER one does
+        return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply)
+                and (f.node == trusted or self._makes_pointless(f))]
 
     def _makes_pointless(self, filed: Filed) -> bool:
         """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
@@ -215,7 +222,8 @@ class Comprehender:
     # ---- one reply ----
     def read(self, node_id: str, question: str, reply: str, record: VisitRecord) -> TurnReading:
         node = self.tree.node(node_id)
-        out = TurnReading(events=self.events(question, reply))
+        followed_up = tuple(e for e in record.events_seen if not self.tree.events[e].control)
+        out = TurnReading(events=self.events(question, reply, followed_up))
         at_opener = node_id in self.tree.placement_at
         if at_opener:
             out.placement = self.placement(question, reply)
@@ -226,11 +234,24 @@ class Comprehender:
         mv = self.move(question, reply, known=record.summary(), topic=node.topic if node is not None else "")
         out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
         walking = "opener_broad" in record.asked and not at_opener
+        if at_opener and out.placement is not None:
+            # The opening narrative is where reps volunteer the most ("...and the main barrier he raised is
+            # X"). It is filed like any other reply, against the branches the narrative itself opens -
+            # each filing held against the exact question it would skip.
+            opened = {c.phase for c in out.placement.cases} | set(out.placement.flags)
+            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], opened), reply)[:3]
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
         if walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
                         or out.move == "correction"):
             out.placement = self.placement(question, reply, known=record.summary())
-        if walking and (out.move == "more_info" or out.also_says_more):
+        if walking and node is not None and node.topic and not node.outcomes and out.move in ("answers", "more_info"):
+            # Which open questions does this reply answer? The question just asked is ONE candidate among
+            # them: "No support needed, team is set" said to "what is the status of the next patients?" was
+            # called an answer, and the support question was then asked anyway.
             still_open = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
-            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], record.present(), still_open), reply)[:3]
+            topics = {node_id: node.topic, **self.tree.open_topics(record.asked + [node_id], record.present(), still_open)}
+            hits = self.route(topics, reply, trusted=node_id)
+            out.filed = [f for f in hits if f.node != node_id][:3]
+            # "answers AND says more" answered it; only a reply filed wholly elsewhere did not
+            out.addresses_asked = any(f.node == node_id for f in hits) or not out.filed or out.also_says_more
         return out
