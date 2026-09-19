@@ -215,6 +215,8 @@ def _repeated(args, tree, inv, comp) -> int:
             if ok < len(runs):
                 print(f"        {ok}/{len(runs)}  {label}")
     print(f"\ndeviation checks, fresh calls x{args.repeats}: {passed}/{total} = {100.0 * passed / max(1, total):.1f}%")
+    from callbot.debrief.comprehend import failure_report
+    print(failure_report(), end="")
     return 0 if passed == total else 1
 
 
@@ -265,6 +267,8 @@ def main() -> int:
             for node, bot, rep in run.turns:
                 print(f"        AI  [{node}] {bot[:210]}\n        REP {rep[:210]}")
     print(f"\ndeviation checks: {passed}/{total} passed")
+    from callbot.debrief.comprehend import failure_report
+    print(failure_report(), end="")
     return 0 if passed == total else 1
 
 

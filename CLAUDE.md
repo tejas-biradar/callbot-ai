@@ -78,6 +78,35 @@ model, sentence-streamed to the client). Loader is `jnj` per `.env` → use rep 
 inject the mock provider via `app.state.settings_override` (`tests/integration/test_api.py`).
 qa_suite/qa_cli use the real OpenAI models from `.env`; pytest forces `mock` (fully offline) via `tests/conftest.py` (overrides .env, since .env sets real CLASSIFIER/INCALL providers).
 
+## The debrief core (`callbot/debrief/`, `DIALOGUE_CORE=debrief`) - tree as the spine
+A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 scripted calls
+(`../feedbacks/generated_os_training_transcripts_14k.xlsx`). It answers the SAME HTTP surface
+(`apps/api.py` delegates every endpoint to `debrief/service.py:DebriefCall` when the setting is
+`debrief`; default in code is `legacy`, pytest pins `legacy`). Design, in one breath:
+- **ONE tree file is the authoring surface** - `fixtures/jnj/debrief/inlexzo_os_tree.json`. Breadth =
+  add a sibling node, depth = add a child with `when`, rich/thin = node `level` vs `richness`. The
+  questions are the domain team's wordings, stored as data; the model never writes a question. The
+  only generated speech is the `Noted - ...` restatement. Wordings marked `draft` are engineering
+  placeholders awaiting domain approval and are only ever a fallback.
+- **State is what is KNOWN, not a position** - `record.py:VisitRecord` (identity, patients placed on
+  phases U/B/C/M/D, the rep's own words per node, volunteered, unscripted, corrections, unanswered).
+  The next question is a pure walk of the tree over that record (`policy.py:next_node`).
+- **Reading a reply = several SMALL scoped readings, generated from the tree, run in two parallel
+  waves** (`comprehend.py`): events | move | the node's own reading | does-it-answer | routing, then
+  second looks / mid-call placement / restatement only when the reply did more than answer. One big
+  prompt with several closed sets degraded with every edit. **Never give a check the labels yes/no**:
+  the model echoes the rep's own "No." - use labels like ANSWERED / OTHER_SUBJECT.
+- **The record IS the call log** - `DebriefCall.end` writes the Interaction (recap, barriers, notes,
+  AE flag) and the Flow NBQ stage derived from the record (`tree.persist`). The rep hears a recap and
+  confirms it before the note closes; a correction lands on the question it corrects.
+- **Gates - always run the script gate AND the off-script gates together**:
+  `python -m callbot.apps.replay_eval --system policy --split dev|heldout` (next-question agreement
+  with the domain scripts, teacher-forced; order-only baseline 72.3%),
+  `python -m callbot.apps.deviation_eval --repeats 3` (hand-written off-script floor) and
+  `python -m callbot.apps.deviation_random --runs 140` (off-script lines written by the large model
+  at random points of held-out scripts, fresh readings). A change that helps one and costs the other
+  is not a fix.
+
 ## Models (per-job roles, all provider-agnostic via `.env`)
 | Role | `.env` | Model | Used for |
 |------|--------|-------|----------|

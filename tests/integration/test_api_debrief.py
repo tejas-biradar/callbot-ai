@@ -1,0 +1,162 @@
+"""Integration: the tree-walk debrief core behind the SAME HTTP surface (DIALOGUE_CORE=debrief).
+
+Offline: what each reply was read as is scripted per tree node, so the test exercises the wiring -
+start / turn / stream / state / end, the roster lookup, the AE route, the recap the rep confirms,
+and the write-back with the stage derived from the visit record.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+import callbot.apps.api as api  # noqa: E402
+from callbot.config import Settings  # noqa: E402
+from callbot.debrief.record import Case, Filed, IdentityReading, PlacementReading, TurnReading  # noqa: E402
+
+
+class ScriptedReadings:
+    """Stands in for the Comprehender: one reading per (tree node, reply)."""
+
+    def __init__(self) -> None:
+        self.seen: list[tuple[str, str]] = []
+
+    def read(self, node_id, question, reply, record) -> TurnReading:
+        self.seen.append((node_id, reply))
+        low = reply.lower()
+        if "spasms" in low:
+            return TurnReading(events=["adverse_event"], move="more_info", also_says_more=True)
+        if node_id == "greet_ready":
+            return TurnReading(outcome="yes")
+        if node_id == "id_who":
+            return TurnReading(identity=IdentityReading(hcp_name="Dr. Matthew Fulton", has_first_and_last_name=True))
+        if node_id == "id_confirm_match":
+            return TurnReading(outcome="yes")
+        if node_id == "opener_broad":
+            return TurnReading(placement=PlacementReading(cases=[Case(who="started", phase="M", count=1),
+                                                                 Case(who="identified", phase="B", count=3)],
+                                                          identified=4, started=1),
+                               filed=[Filed(node="pipeline_barriers", quote="the ASC has no buy-and-bill process yet")])
+        if node_id == "close":
+            return TurnReading(outcome="yes")
+        return TurnReading()
+
+
+@pytest.fixture()
+def client(tmp_path):
+    api.app.state.settings_override = Settings(
+        large_provider="mock", small_provider="mock", extractor_provider="mock", classifier_provider="mock",
+        incall_provider="mock", matcher_impl="lexical", incall_reasoning_enabled=False,
+        rolling_extraction_enabled=False, working_set_loader="jnj", warm_on_startup=False,
+        snapshot_path=str(tmp_path / "snap.json"), dialogue_core="debrief",
+    )
+    with TestClient(api.app) as c:
+        fake = ScriptedReadings()
+        api.app.state.debrief.comprehender = fake
+        c.fake = fake
+        yield c
+    api.app.state.settings_override = None
+
+
+def _walk(c, sid, first, more=()):
+    """Answer until the call closes; returns every turn response."""
+    out, queue = [], [first, *more]
+    for _ in range(40):
+        r = c.post(f"/calls/{sid}/turn", json={"utterance": queue.pop(0) if queue else "Nothing more on that."}).json()
+        out.append(r)
+        if r["closed"]:
+            break
+    return out
+
+
+def test_debrief_core_answers_the_same_http_surface(client):
+    st = client.post("/calls", json={"rep_id": "os_001"}).json()
+    sid = st["session_id"]
+    assert st["core"] == "debrief" and st["greeting"]
+
+    turns = _walk(client, sid, "Yes, ready.", [
+        "I met Dr. Fulton.", "Okay.", "Yes, that's him.",
+        "He has 4 identified and 1 started. The ASC has no buy-and-bill process yet.",
+        "One patient had painful bladder spasms after the last dose."])
+    assert turns[-1]["closed"], "the call never closed"
+    assert turns[-1]["reply"].startswith("Thanks"), "the call ended in silence"
+    for r in turns:
+        assert r["core"] == "debrief" and isinstance(r["reply"], str) and "wall_ms" in r
+        assert "_" not in (r["debrief"]["topic"] or ""), "a node id leaked as a topic"
+
+    # the roster: 'Dr. Fulton' is found among the rep's own HCPs and said back in full
+    assert any("Matthew Fulton" in r["reply"] for r in turns)
+    # the adverse event went to the safety queue on the turn it was heard, and its follow-up was asked
+    ae = next(r for r in turns if r["ae_routed"])
+    assert "adverse_event" in ae["debrief"]["events"] and ae["debrief"]["node"] == "ae_reported"
+    # what the rep volunteered at the opener was filed on the tree, with the Flow NBQ node it informs
+    opener = next(r for r in turns if r["debrief"]["filed"])
+    assert opener["debrief"]["filed"][0]["node"] == "pipeline_barriers"
+    assert any(n.startswith("filed unasked") for n in opener["debrief"]["notes"])
+    # the rep hears a recap before the call closes
+    assert any(r["kind"] == "WRAP_UP" and "recap" in r["reply"].lower() for r in turns)
+
+    state_gone = client.get(f"/calls/{sid}")
+    assert state_gone.status_code == 200 and state_gone.json()["core"] == "debrief"
+
+    end = client.post(f"/calls/{sid}/end").json()
+    assert end["written"] == {"interaction": True, "stage": True}
+    assert end["hcp_id"] == "hcp_uro_fulton" and end["stage"]
+    assert end["interaction"]["adverse_event_flag"] is True
+    assert any("buy-and-bill" in o for o in end["interaction"]["objections"])
+    assert client.get(f"/calls/{sid}").status_code == 404
+
+
+def test_debrief_stage_is_persisted_for_the_next_visit(client):
+    sid = client.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    _walk(client, sid, "Yes, ready.", ["I met Dr. Fulton.", "Okay.", "Yes, that's him.",
+                                       "He has 4 identified and 1 started."])
+    end = client.post(f"/calls/{sid}/end").json()
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    assert end["stage"] and store.get_product_stage("hcp_uro_fulton", end["interaction"]["products_discussed"][0]) == end["stage"]
+    assert f"int_{sid}" in store._interactions and store._interactions[f"int_{sid}"].hcp_id == "hcp_uro_fulton"
+
+
+def test_debrief_turn_stream_is_sse_with_the_full_turn_at_done(client):
+    sid = client.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    with client.stream("POST", f"/calls/{sid}/turn/stream", json={"utterance": "Yes, ready."}) as resp:
+        assert resp.status_code == 200
+        body = "".join(resp.iter_text())
+    events = [b.split("\n")[0].removeprefix("event: ") for b in body.strip().split("\n\n")]
+    assert events[0] == "meta" and events[-1] == "done" and "token" in events
+    done = json.loads(body.strip().split("\n\n")[-1].split("data: ", 1)[1])
+    spoken = "".join(json.loads(b.split("data: ", 1)[1])["text"] for b in body.strip().split("\n\n") if b.startswith("event: token"))
+    assert spoken.strip() == done["reply"].strip()
+
+
+def test_words_that_look_like_an_adverse_event_reach_the_safety_queue_even_when_the_reading_missed_them(client):
+    """Fail-open backstop, as in the legacy core: a human triages; the conversation is not changed."""
+    sid = client.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    for line in ("Yes, ready.", "I met Dr. Fulton.", "Okay.", "Yes, that's him."):
+        client.post(f"/calls/{sid}/turn", json={"utterance": line})
+    # the scripted reading only flags 'spasms'; this is caught by the detector alone
+    r = client.post(f"/calls/{sid}/turn", json={"utterance": "One patient was hospitalized with a severe rash after the dose."}).json()
+    assert r["ae_routed"] is True and "adverse_event" not in r["debrief"]["events"]
+    end = client.post(f"/calls/{sid}/end").json()
+    assert end["interaction"]["adverse_event_flag"] is True
+
+
+def test_a_restatement_that_would_make_a_claim_is_never_spoken():
+    from callbot.compliance import RulesPlusLLMCompliance
+    from callbot.debrief.comprehend import Comprehender
+    from callbot.debrief.tree import DebriefTree
+
+    class Speaker:
+        def __init__(self, text): self.text = text
+        def complete(self, **_): return self.text
+
+    guard = RulesPlusLLMCompliance().guard_output
+    tree = DebriefTree.load()
+    claim = Comprehender(None, tree, cache_path=None, speaker=Speaker("Noted - INLEXZO is clinically proven and cures most patients."), guard=guard)
+    plain = Comprehender(None, tree, cache_path=None, speaker=Speaker("Noted - the ASC has no buy-and-bill process yet."), guard=guard)
+    assert claim.reflect("He said it is clinically proven and cures most patients.") == ""
+    assert plain.reflect("The ASC has no buy-and-bill process yet.") == "Noted - the ASC has no buy-and-bill process yet."

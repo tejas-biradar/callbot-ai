@@ -221,3 +221,100 @@ def test_lower_richness_makes_the_same_tree_thinner(tree):
     full = run(identified([M(1), B(3)]), tree, richness=3)
     thin = run(identified([M(1), B(3)]), tree, richness=1)
     assert thin == ["pipeline_next_status"] and len(full) > len(thin)
+
+
+# ---- the note the rep confirms: corrections land on the question they correct ----
+
+class _Reads:
+    """Stands in for the model: hands fold() one prepared reading."""
+
+    def __init__(self, reading):
+        self.reading = reading
+
+    def read(self, node_id, question, reply, record):
+        return self.reading
+
+
+def test_a_correction_lands_on_the_question_it_corrects_and_the_recap_reads_it_back(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import Filed, TurnReading
+    r = identified([M(1), B(3)])
+    ask(r, "insertion_timing_site", reply="No exact date yet. It will be at the hospital outpatient department.")
+    r.asked.append("close")
+    reading = TurnReading(move="correction", filed=[Filed(node="insertion_timing_site", quote="the insertion will be at the ASC")])
+    out = fold(r, tree, _Reads(reading), "close", "Should I close the note here?", "Actually the insertion will be at the ASC.")
+    assert out.changed_record and r.corrected == ["insertion_timing_site"]
+    assert r.said["insertion_timing_site"][-1] == "the insertion will be at the ASC"
+    assert r.reopen and not r.closed                      # the close is offered again, with the corrected recap
+    recap = r.recap(tree.recap)
+    assert "Timing and site: the insertion will be at the ASC" in recap and "hospital" not in recap
+
+
+def test_a_correction_that_changed_nothing_is_never_claimed(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1)])
+    out = fold(r, tree, _Reads(TurnReading(move="correction")), "challenge_sweep", "Any challenges?", "Actually, never mind.")
+    assert not out.changed_record and r.corrected == []
+
+
+def test_the_recap_keeps_a_short_answer_whole_and_a_long_one_to_its_first_sentences(tree):
+    r = identified([M(1), B(3)])
+    ask(r, "insertion_timing_site", reply="No exact date yet. It will be at the hospital outpatient department.")
+    ask(r, "pipeline_next_status", reply="One sentence here. " + " ".join(["word"] * 40) + ".")
+    recap = r.recap(tree.recap)
+    assert "Timing and site: No exact date yet. It will be at the hospital outpatient department." in recap
+    assert "Next patient: One sentence here." in recap and "word word" not in recap
+
+
+def test_only_the_events_acted_on_are_reported(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = VisitRecord(rep_name="Lauren Reyes", ready=True)
+    r.asked += ["greet_ready", "id_who"]
+    reading = TurnReading(events=["patient_identifier"], identity=IdentityReading(hcp_name="Matthew Fulton", has_first_and_last_name=True))
+    out = fold(r, tree, _Reads(reading), "id_who", "Who did you meet with?", "Matthew Fulton.")
+    assert out.acted == [] and r.identity.hcp_name == "Matthew Fulton"      # a doctor is not a patient identifier
+
+
+def test_the_call_does_not_end_in_silence(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes")
+    assert e.signoff() == "Thanks Lauren. The note is closed."
+
+
+def test_a_wording_that_presupposes_a_situation_is_only_said_when_the_record_can_vouch_for_it(tree, inv):
+    hold = [w for w in tree.node("ae_reported").ask if "put on hold" in w or "treatment hold" in w]
+    assert len(hold) == 2 and all(w in tree.node("ae_reported").situational for w in hold)
+    assert all(inv.match(w)[0] == "ae_reported" for w in hold)          # the domain scripts still match
+    live = tree.wordings("ae_reported", set(), ["adverse_event"])
+    assert live and not set(live) & set(hold)
+    for seed in range(40):
+        line = inv.render("ae_reported", {}, rng=random.Random(seed), only=live)
+        assert "hold" not in line
+    separate = "Was that general AE education separate from the AE you already mentioned?"
+    assert separate not in tree.wordings("ae_education_clarify", set(), [])
+    assert separate in tree.wordings("ae_education_clarify", set(), ["adverse_event"])
+
+
+def test_a_cut_off_reply_still_reaches_its_clarification_though_it_answers_nothing(tree):
+    """The does-it-answer check must not cancel a control event: 'Now,' answers nothing BY DEFINITION."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1)])
+    r.asked.append("challenge_sweep")
+    reading = TurnReading(events=["fragment"], move="answers", addresses_asked=False)
+    out = fold(r, tree, _Reads(reading), "challenge_sweep", "Any challenges that could affect that upcoming dose?", "Now,")
+    assert out.acted == ["fragment"] and "challenge_sweep" not in r.said
+    assert next_node(r, tree) == "truncated_clarify"
+
+
+def test_a_reply_about_another_subject_is_kept_but_the_question_stays_open(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1), B(3)])
+    r.asked.append("insertion_timing_site")
+    reading = TurnReading(move="answers", addresses_asked=False)
+    out = fold(r, tree, _Reads(reading), "insertion_timing_site", "Where and roughly when?", "He goes by the label and NCCN guidance.")
+    assert out.move == "more_info" and r.unscripted == ["He goes by the label and NCCN guidance."]
+    assert "insertion_timing_site" not in r.said and r.reask == "insertion_timing_site"

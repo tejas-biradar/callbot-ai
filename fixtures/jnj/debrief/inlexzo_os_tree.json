@@ -279,7 +279,15 @@
    "informs": [
     "g_anything_notable",
     "c_notable_issue"
-   ]
+   ],
+   "situational": {
+    "Because the treatment hold was tied to an AE concern, has it been reported through the required safety process?": {
+     "needs": "the rep said treatment was put on hold because of the event"
+    },
+    "Since the patient was put on hold due to an AE-type concern, has that been reported through the company process?": {
+     "needs": "the rep said the patient was put on hold because of the event"
+    }
+   }
   },
   {
    "id": "pqc_reported",
@@ -290,7 +298,12 @@
     "Has the possible product complaint been reported through the appropriate company channel?",
     "Since a possible product quality issue came up, has it been reported through the company process?"
    ],
-   "informs": []
+   "informs": [],
+   "situational": {
+    "Because the device or shipment may be compromised, has that been reported through the required product quality process?": {
+     "needs": "the rep said the device or the shipment may be compromised"
+    }
+   }
   },
   {
    "id": "ae_education_clarify",
@@ -303,7 +316,16 @@
     "Was that general AE education separate from the AE you already mentioned?",
     "Was that navigator request for general AE education separate from the AE you already mentioned?"
    ],
-   "informs": []
+   "informs": [],
+   "situational": {
+    "Was that general AE education separate from the AE you already mentioned?": {
+     "needs": "an adverse event earlier in this call",
+     "after_event": "adverse_event"
+    },
+    "Was that navigator request for general AE education separate from the AE you already mentioned?": {
+     "needs": "a navigator request, and an adverse event earlier in this call"
+    }
+   }
   },
   {
    "id": "blocker_step",
@@ -1111,6 +1133,28 @@
    "say": [
     "I can only capture the visit here."
    ]
+  },
+  "recap_close": {
+   "draft": true,
+   "when": "before the close question: the note read back for the rep to confirm",
+   "say": [
+    "To recap: {recap}"
+   ]
+  },
+  "correct_what": {
+   "draft": true,
+   "when": "the rep said the recap is not right, without saying what",
+   "say": [
+    "Okay - what should I correct?"
+   ]
+  },
+  "signoff": {
+   "draft": true,
+   "when": "the rep confirmed the note: the last spoken line of the call",
+   "say": [
+    "Thanks {rep}. The note is closed.",
+    "Thanks. The note is closed."
+   ]
   }
  },
  "moves": {
@@ -1129,5 +1173,46 @@
   "id_confirm_match": [
    "I found {dr_full} in the roster. Is that the HCP you visited?"
   ]
+ },
+ "persist": {
+  "why": "What is written to the HCP x product edge at the end of the call, in Flow NBQ stage ids: the most advanced phase any of the rep's patients is in decides (order below), refined by the decision the rep reported.",
+  "order": [
+   "M",
+   "C",
+   "B",
+   "U"
+  ],
+  "stage_by_phase": {
+   "M": "monitoring",
+   "C": "prescribing_decided",
+   "B": "eligible_identified",
+   "U": "no_patient"
+  },
+  "no_patients": "no_patient",
+  "by_outcome": {
+   "decision_status": {
+    "proceeding": "prescribing_decided",
+    "delaying": "eligible_not_prescribing",
+    "not_starting": "eligible_not_prescribing",
+    "undecided": "eligible_identified"
+   }
+  }
+ },
+ "recap": {
+  "why": "The nodes read back before closing, each as '<Label>: <the rep's latest words on it>' - whole when short, else its first sentences up to max_words. Nothing is generated.",
+  "nodes": {
+   "decision_status": "decision",
+   "access_blocker": "blocker",
+   "pipeline_next_status": "next patient",
+   "insertion_timing_site": "timing and site",
+   "insertion_scheduled": "scheduled",
+   "pipeline_barriers": "barriers",
+   "addl_patient_barrier": "additional patient",
+   "no_candidate_barrier": "why no candidate",
+   "future_barrier": "future barrier",
+   "current_patient_status": "current patient"
+  },
+  "max_items": 4,
+  "max_words": 28
  }
 }

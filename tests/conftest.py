@@ -22,3 +22,7 @@ for _var in (
     "WRITEBACK_PROVIDER",
 ):
     os.environ[_var] = "mock"
+
+# The local `.env` may switch the API to the tree-walk core (DIALOGUE_CORE=debrief). Tests of the
+# legacy pipeline must not inherit that; the debrief API test opts in through its own Settings.
+os.environ["DIALOGUE_CORE"] = "legacy"

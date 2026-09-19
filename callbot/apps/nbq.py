@@ -617,6 +617,23 @@ class Session:
     def _annotate(self, t: dict) -> list[str]:
         """What changed in the tree on this turn, in the domain team's words. Prints it and
         returns the plain-text lines for the export."""
+        if t.get("core") == "debrief":
+            # the tree-walk core explains each turn itself: what it heard, where it filed the rep's words
+            # (with the Flow NBQ node they inform), which patients it placed, and what it asks next
+            d = t.get("debrief") or {}
+            self.debrief = d
+            self.stage = d.get("stage") or self.stage
+            self.asked = d.get("node") or ""
+            shown = []
+            for n in d.get("notes") or []:
+                paint = (S.green if n.startswith(("recorded", "filed")) else S.yellow if n.startswith(("event", "heard", "kept"))
+                         else S.cyan if n.startswith(("patients", "stage", "the record")) else S.dim)
+                shown.append(paint(n))
+            shown.append(S.dim(f"{t.get('wall_ms', 0)} ms"))
+            for n in shown:
+                say("     " + n)
+            say()
+            return [_strip_ansi(n) for n in shown]
         notes: list[str] = []
         new = [p for p in (t.get("qg_path") or []) if p not in self.path]
         volunteered = set(t.get("qg_volunteered") or [])
@@ -692,6 +709,8 @@ class Session:
             say(S.dim("No tree question is pending right now."))
 
     def recorded_lines(self) -> list[str]:
+        if getattr(self, "debrief", None):            # the visit record projected onto Flow NBQ
+            return [f"\"{label}\"  ->  {' / '.join(words)}" for label, words in (self.debrief.get("flow_nbq") or {}).items()]
         out = []
         for entry in self.path:
             nid, _, ans = entry.partition(":")

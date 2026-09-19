@@ -45,6 +45,12 @@ class OutcomeReading(BaseModel):
     outcome: str = Field("", description='one id from the list, or "" when the reply states none of them')
 
 
+class AnswersReading(BaseModel):
+    """Field ORDER matters: the model names what the reply is about BEFORE it labels it."""
+    reply_is_about: str = Field("", description="a few words: the subject the reply speaks to")
+    outcome: str = Field("", description="one of the two labels named in the instruction")
+
+
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
     has_first_and_last_name: bool = False
@@ -64,6 +70,7 @@ class RouteReading(BaseModel):
 class TurnReading(BaseModel):
     """Everything read from one reply (the union of the scoped readings that were needed)."""
     events: list[str] = Field(default_factory=list)
+    acted: list[str] = Field(default_factory=list)   # the events the call ACTED on (a follow-up is asked)
     move: str = "answers"
     also_says_more: bool = False
     about_patients: bool = False
@@ -73,6 +80,9 @@ class TurnReading(BaseModel):
     filed: list[Filed] = Field(default_factory=list)
     changed_record: bool = False          # a correction that really changed something
     addresses_asked: bool = True          # the reply speaks to the question that was asked
+    reflection: str = ""                  # the short restatement, when the reply did more than answer
+    ms_wave1: int = 0
+    ms: int = 0                           # wall-clock of reading this reply
 
 
 class Identity(BaseModel):
@@ -98,6 +108,7 @@ class VisitRecord(BaseModel):
     volunteered: list[str] = Field(default_factory=list)      # nodes the rep spoke to before being asked
     unscripted: list[str] = Field(default_factory=list)       # visit information the tree has no place for
     corrections: list[str] = Field(default_factory=list)
+    corrected: list[str] = Field(default_factory=list)     # nodes whose latest words are a correction
     reask: str = ""                                           # a node asked but not answered: asked once more
     reask_free: bool = False                                  # ...because the rep asked / drifted / corrected, not evaded
     reasked: list[str] = Field(default_factory=list)
@@ -105,6 +116,7 @@ class VisitRecord(BaseModel):
     events_open: list[str] = Field(default_factory=list)
     events_seen: list[str] = Field(default_factory=list)
     wants_to_stop: bool = False
+    reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
 
     def present(self) -> set[str]:
@@ -133,6 +145,39 @@ class VisitRecord(BaseModel):
                 self.flags.append(f)
         self.identified = p.identified if p.identified is not None else self.identified
         self.started = p.started if p.started is not None else self.started
+
+    def stage(self, persist: dict) -> str:
+        """The Flow NBQ stage to persist for this HCP: the most advanced phase any patient is in, refined
+        by the decision the rep reported. Derived from the record - never asked."""
+        phases = {c.phase for c in self.cases}
+        stage = next((persist.get("stage_by_phase", {}).get(ph) for ph in persist.get("order", []) if ph in phases), "")
+        if not stage:
+            return persist.get("no_patients", "") if ("no_current_patients" in self.flags or "prospects" in self.flags) else ""
+        if not phases & {"M", "C"}:                      # an eligible patient: the reported decision refines it
+            for node, by in (persist.get("by_outcome") or {}).items():
+                stage = by.get(self.outcomes.get(node, ""), stage)
+        return stage
+
+    def recap(self, spec: dict) -> str:
+        """What is read back before closing - who, the patients, then a few key answers in the rep's own
+        first sentence. Nothing here is generated."""
+        import re as _re
+        who = " at ".join(x for x in (self.identity.hcp_name, self.identity.account) if x)
+        parts = [x for x in (who, self.summary()) if x]
+        for node, label in list((spec.get("nodes") or {}).items()):
+            if self.said.get(node) and len(parts) < 2 + int(spec.get("max_items", 4)):
+                # the rep's LATEST words on it (a correction replaces what it corrects), whole when short
+                kept: list[str] = []
+                for sentence in _re.split(r"(?<=[.!?])\s+", self.said[node][-1].strip()):
+                    if kept and len(" ".join(kept + [sentence]).split()) > int(spec.get("max_words", 28)):
+                        break
+                    kept.append(sentence)
+                parts.append(f"{label[:1].upper()}{label[1:]}: {' '.join(kept).rstrip('.')}")
+        if "adverse_event" in self.events_seen:
+            parts.append("An adverse event came up" + (f": {self.said['ae_reported'][-1].rstrip('.')}" if self.said.get("ae_reported") else ""))
+        if self.unscripted:
+            parts.append(f"{len(self.unscripted)} other note" + ("s" if len(self.unscripted) > 1 else ""))
+        return ". ".join(parts) + "." if parts else ""
 
     def summary(self) -> str:
         """The patients as recorded, in the rep's words - what a recap reads back."""

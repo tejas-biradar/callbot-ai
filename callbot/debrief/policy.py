@@ -24,6 +24,8 @@ RE_ASKS_PENDING = ("presence_repeat", "truncated_clarify", "no_identifiers")
 class Env:
     """What the world says, as opposed to what the rep says: the roster lookup."""
     roster_match: Optional[bool] = None
+    # live: callable(identity) -> {name, account, location, hcp_id} or None
+    lookup: Optional[object] = None
 
 
 def pending_question(record: VisitRecord) -> str:
@@ -49,7 +51,8 @@ def _identity(record: VisitRecord, env: Env) -> Optional[str]:
         return "id_lookup"
     if env.roster_match is False:
         return next((s for s in ("id_spell_last", "id_city_state", "id_confirm_as_provided") if s not in asked), None)
-    return "id_confirm_match" if "id_confirm_match" not in asked else None
+    # a confirmation that was not given is asked for once more - an unconfirmed identity is not waved through
+    return "id_confirm_match" if asked.count("id_confirm_match") < 2 else None
 
 
 def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: int,
@@ -110,4 +113,6 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
             nxt = _walk(branch.nodes, record, present, richness)
             if nxt:
                 return nxt
-    return "close" if "close" not in asked else None
+    if "close" not in asked or (record.reopen and asked.count("close") < 3):
+        return "close"                               # offered again after the rep corrected the recap
+    return None

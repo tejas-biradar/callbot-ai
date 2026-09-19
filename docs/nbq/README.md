@@ -189,6 +189,27 @@ or jump to another stage — you will not lose a call.
 
 ---
 
+## When the bot runs the debrief tree (`DIALOGUE_CORE=debrief`)
+
+`chat` and `run` work the same way. What is printed under each bot line changes, because this core
+explains every turn itself, in your words:
+
+- `recorded under "<topic>"   [Flow NBQ: <your node text>]` - the rep's words were kept against that
+  question, and which Flow NBQ node(s) they inform.
+- `filed unasked under "<topic>"` - the rep said it before being asked; that question will not be asked.
+- `corrected under "<topic>"` - a correction landed on the question it corrects.
+- `kept word for word as UNSCRIPTED` - the tree has no place for it. A pattern of these is the signal to
+  add a node.
+- `patients placed on the tree: ...`, `event: ...`, `asking AGAIN (it was not answered)`, `stage to persist`.
+
+"Recorded so far" at the end is the visit record projected onto Flow NBQ. `@expect` / `@stage`
+directives in older scripts name nodes of the question-by-question tree, so against this core they report
+as failed - for now use plain scripts (rep lines only) and read the per-turn notes. The
+questions, their order, depth and breadth all come from ONE file you can edit:
+`fixtures/jnj/debrief/inlexzo_os_tree.json` (add a sibling = broader, add a child with `when` = deeper,
+raise a node's `level` = asked only in richer debriefs). Wordings marked `draft` are placeholders
+awaiting your approval.
+
 ## Editing a tree
 
 Trees live in `fixtures/jnj/query_graphs/`, one file per brand (a file can serve several

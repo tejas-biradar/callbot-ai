@@ -122,6 +122,14 @@ class Settings(BaseSettings):
     # state-mutating: off by default, and loopback-only even when on.
     test_endpoints_enabled: bool = False
 
+    # Which dialogue core answers a call. `debrief` = the tree-walk core (callbot/debrief): ONE
+    # domain-authored tree file, a visit record, the domain team's own question wordings.
+    # `legacy` = the phase x intent manager with the query-graph cursor. Brands without a debrief
+    # tree always use `legacy`.
+    dialogue_core: str = "legacy"
+    debrief_tree_path: str = "fixtures/jnj/debrief/inlexzo_os_tree.json"
+    debrief_richness: int = 0            # 0 = the tree's default; 1 essentials .. 3 full debrief
+
     # ---- rolling extraction (§10): background, every N turns, OFF the latency path ----
     # Keeps slot_state / the agenda thread authoritative DURING the call by extracting
     # the structured log incrementally in the background (the structured extractor is

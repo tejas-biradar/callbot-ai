@@ -23,12 +23,14 @@ import hashlib
 import json
 import re
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+from callbot.debrief.record import (AnswersReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
                                     PlacementReading, RouteReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
@@ -36,6 +38,47 @@ _CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a
             "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
 _IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
 _WORD = re.compile(r"[a-z0-9]+")
+
+
+FAILURES = {"n": 0, "first": ""}          # process-wide: model calls that raised (quota, network, bad JSON)
+_FAIL_LOCK = threading.Lock()
+
+
+def _failed(exc: Exception) -> None:
+    with _FAIL_LOCK:
+        FAILURES["n"] += 1
+        FAILURES["first"] = FAILURES["first"] or f"{type(exc).__name__}: {str(exc)[:200]}"
+
+
+def failure_report() -> str:
+    """Empty when every model call was answered. Otherwise the line a gate must print INSTEAD of trusting its
+    number: a failed call reads as an empty reply, which looks like a (wrong) measurement, not like an error."""
+    if not FAILURES["n"]:
+        return ""
+    return (f"\n*** INVALID RUN: {FAILURES['n']} model calls FAILED and were read as empty ({FAILURES['first']}). "
+            "The numbers above are not a measurement. ***")
+
+
+ANSWERS_SYSTEM = (
+    "A note-taking assistant asked a sales rep a question. outcome = \"ANSWERED\" if the reply gives what the "
+    "question asks for - a short answer, 'no', 'none', 'not yet' or 'I don't know' all count, and so does an "
+    "answer that adds detail. outcome = \"OTHER_SUBJECT\" only if the reply is about something else entirely. "
+    "The reply's own yes or no is NOT your outcome. Return JSON.")
+
+
+# Sized on fresh readings (12 hand cases x 8): yes/no labels 74/96 - they echo the rep's own "no support is
+# needed"; SKIP_IT/STILL_ASK 85; this wording 88. Its miss (a bare "The team is set.") costs a repeated question,
+# the safe direction. `apps/answers_eval --reading second_look` measures it on the domain scripts' own pairs.
+SECOND_LOOK_SYSTEM = (
+    "A rep said something BEFORE being asked a question. outcome = \"TOLD_US\" if their words already answer that question - "
+    "'none', 'no ... needed' and 'nothing' ARE answers - so that asking it now would make them say 'I just told you'. "
+    "outcome = \"NOT_TOLD\" if the words are about something else, or only touch the subject. The rep's own yes or no is NOT "
+    "your outcome. Return JSON.")
+
+
+def strip_bridge(question: str) -> str:
+    """The tree question inside a spoken line ('Noted - ... Coming back to my question - <question>')."""
+    return re.split(r"(?:my question|earlier question) - ", question)[-1].strip()
 
 
 def _lines(items: dict[str, str]) -> str:
@@ -53,8 +96,9 @@ class Comprehender:
     domain scripts again costs nothing unless the tree text that built the prompt changed."""
 
     def __init__(self, llm, tree: DebriefTree, cache_path: Optional[str] = ".debrief_cache/readings.jsonl",
-                 speaker=None) -> None:
+                 speaker=None, guard=None) -> None:
         self._llm, self._speaker, self.tree = llm, speaker or llm, tree
+        self._guard = guard            # the compliance output guard: text -> text with claim sentences removed
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
         self._path = Path(cache_path) if cache_path else None
@@ -66,6 +110,7 @@ class Comprehender:
                 except Exception:
                     continue
         self.calls = self.hits = 0
+        self._pool = ThreadPoolExecutor(max_workers=32)        # the readings of one reply run side by side
 
         self._events_system = (
             _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
@@ -98,6 +143,8 @@ class Comprehender:
             _CONTEXT + "Copy who they met: hcp_name, account, location - exactly as said, \"\" when absent. "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
+        self.second_look_system = SECOND_LOOK_SYSTEM
+        self.answers_system = ANSWERS_SYSTEM          # swappable: sized by apps/answers_eval
         self._reflect_system = (
             "A sales rep just told a note-taking assistant something about a visit. Write the assistant's "
             "acknowledgement: ONE short clause (at most 14 words) that restates the rep's point in plain "
@@ -116,7 +163,8 @@ class Comprehender:
         try:
             out = self._llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
             reading = out if isinstance(out, model) else model(**(out if isinstance(out, dict) else json.loads(out)))
-        except Exception:
+        except Exception as exc:
+            _failed(exc)
             return model()                     # unread: the walk simply goes on / asks again
         with self._lock:
             self._cache[key] = reading.model_dump()
@@ -138,6 +186,8 @@ class Comprehender:
                 if followed_up else "")
         got = self._call(self._events_system, note + self._exchange(question, reply), EventsReading)
         out = [e for e in got.events if e in self.tree.events]
+        if "presence_check" in out and not self._is_presence_check(reply):
+            out.remove("presence_check")          # a bare 'Yes.' was taken for 'are you there?'
         if "patient_identifier" in out and "[redacted" not in reply.lower():
             quote = got.identifier_quote
             if not _in_reply(quote, reply) or not self._is_identifier(quote):
@@ -147,10 +197,22 @@ class Comprehender:
     def _is_identifier(self, quote: str) -> bool:
         """A second, tiny look at the quoted words before the bot refuses anything: 'the second patient'
         was being refused as an identifier."""
-        system = ("Answer about the quoted words only. outcome = \"yes\" if they are a PERSON's identifier - a patient's name, "
-                  "initials, date of birth or record number. outcome = \"no\" for an ordinal or count ('the second patient', "
+        system = ("Answer about the quoted words only. outcome = \"IDENTIFIER\" if they are a PERSON's identifier - a patient's name, "
+                  "initials, date of birth or record number. outcome = \"NOT_IDENTIFIER\" for an ordinal or count ('the second patient', "
                   "'3 patients'), a role, a disease status, a date of a visit, a doctor or an account. Return JSON.")
-        return self._call(system, f'Quoted words: "{quote}"', OutcomeReading).outcome.strip().lower() == "yes"
+        return self._call(system, f'Quoted words: "{quote}"', OutcomeReading).outcome.strip().upper() == "IDENTIFIER"
+
+    def answers(self, question: str, reply: str, topic: str = "") -> bool:
+        """Did the reply answer THIS question? Its own reading, not something inferred: a rep one step out
+        of sync had 'He goes by the label and NCCN guidance' recorded as the access blocker."""
+        system = self.answers_system
+        user = (f"The question was about: {topic}\n" if topic else "") + f'Question: "{strip_bridge(question)}"\nReply: "{reply}"'
+        return self._call(system, user, AnswersReading).outcome.strip().upper() != "OTHER_SUBJECT"
+
+    def _is_presence_check(self, reply: str) -> bool:
+        system = ("outcome = \"PRESENCE_CHECK\" only if the words do nothing but check that someone is listening ('hello?', 'are you "
+                  "there?', 'can you hear me?'). A plain 'yes', 'okay' or any answer is \"no\". Return JSON.")
+        return self._call(system, f'Words: "{reply}"', OutcomeReading).outcome.strip().upper() == "PRESENCE_CHECK"
 
     def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
         # the tree's own one-line topic tells the reading what the question was ABOUT
@@ -175,30 +237,22 @@ class Comprehender:
         got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
         return got if got in node.outcomes else ""
 
-    def route(self, topics: dict[str, str], reply: str, trusted: str = "") -> list[Filed]:
-        """Which OTHER topics of the tree the reply speaks to - each with the rep's exact words."""
-        if not topics:
-            return []
-        system = (_CONTEXT + "For each topic below that the reply PLAINLY "
-                  "speaks to, give the topic id and the rep's exact words. The test: if the assistant later "
-                  "asked about that topic, would the rep say 'I just told you'? Only then. Never infer.\n"
-                  + _lines(topics) + "\nReturn JSON; `filed` is [] when none apply.")
-        got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", RouteReading)
-        # the question that was actually asked needs no second look; skipping ANOTHER one does
-        return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply)
-                and (f.node == trusted or self._makes_pointless(f))]
-
     def _makes_pointless(self, filed: Filed) -> bool:
         """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
         question ("It will occur at the ASC" was filed under "support needed"), so the rep's exact
         words are held against the exact question that would be skipped."""
         node = self.tree.node(filed.node)
         question = re.sub(r"\{\w+\}", "the doctor", node.ask[0]) if node is not None else ""
-        system = ("A rep said something BEFORE being asked a question. outcome = \"yes\" only if their words already "
-                  "answer that question, so that asking it now would make them say 'I just told you'. outcome = \"no\" "
-                  "if the words are about something else, or only touch the subject. Return JSON.")
         user = f'The rep said: "{filed.quote}"\nThe question that would be skipped: "{question}"'
-        return self._call(system, user, OutcomeReading).outcome.strip().lower() == "yes"
+        return self._call(self.second_look_system, user, OutcomeReading).outcome.strip().upper() == "TOLD_US"
+
+    def states_barrier(self, text: str) -> bool:
+        """For the call log only (after the call): 'No other challenges.' answers a barrier question and is
+        not a barrier."""
+        system = ("A sales rep answered a question about barriers or challenges. outcome = \"BARRIER\" if their words "
+                  "name any barrier, delay, concern or open issue. outcome = \"NOTHING_RAISED\" if they say there is "
+                  "none, or nothing new. Return JSON.")
+        return self._call(system, f'The rep said: "{text}"', OutcomeReading).outcome.strip().upper() != "NOTHING_RAISED"
 
     def reflect(self, reply: str) -> str:
         """The one place speech is generated: a short restatement. Dropped if it asks or over-runs."""
@@ -209,7 +263,8 @@ class Comprehender:
             try:
                 text = self._speaker.complete(system=self._reflect_system,
                                               messages=[{"role": "user", "content": f"The rep said: \"{reply}\""}])
-            except Exception:
+            except Exception as exc:
+                _failed(exc)
                 text = ""
             hit = {"text": (text or "").strip().strip('"')}
             with self._lock:
@@ -217,41 +272,117 @@ class Comprehender:
         text = hit.get("text", "")
         if not text or "?" in text or len(text.split()) > 20 or not text.lower().startswith("noted"):
             return ""
+        if self._guard is not None and self._guard(text) != text:
+            return ""                  # restating a rep's claim would be the BOT making it: say the plain line
         return text if text.endswith(".") else text + "."
 
     # ---- one reply ----
+    def _route_raw(self, topics: dict[str, str], reply: str) -> list[Filed]:
+        """The routing reading alone (the rep's exact words checked, no second look yet)."""
+        if not topics:
+            return []
+        system = (_CONTEXT + "For each topic below that the reply PLAINLY "
+                  "speaks to, give the topic id and the rep's exact words - ONLY the sentence or clause that speaks to "
+                  "that topic, never the whole reply when only part of it does. The test: if the assistant later "
+                  "asked about that topic, would the rep say 'I just told you'? Only then. Never infer.\n"
+                  + _lines(topics) + "\nReturn JSON; `filed` is [] when none apply.")
+        got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", RouteReading)
+        return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply)]
+
     def read(self, node_id: str, question: str, reply: str, record: VisitRecord) -> TurnReading:
+        """Everything read from one reply, in two PARALLEL waves - a turn costs about two model calls
+        of wall-clock, however many small readings it needs.
+
+          wave 1   events | move | the node's own reading (placement / outcome / identity) | routing
+          wave 2   only if something was volunteered, a new patient came up, or the rep left the
+                   question:   second looks | mid-call placement | the restatement
+        """
+        t0 = time.perf_counter()
         node = self.tree.node(node_id)
-        followed_up = tuple(e for e in record.events_seen if not self.tree.events[e].control)
-        out = TurnReading(events=self.events(question, reply, followed_up))
+        topic = node.topic if node is not None else ""
         at_opener = node_id in self.tree.placement_at
-        if at_opener:
-            out.placement = self.placement(question, reply)
-        elif node is not None and node.outcomes:
-            out.outcome = self.outcome(node, question, reply)
-        elif node_id in _IDENTITY_INTAKE:
-            out.identity = self.identity(question, reply)
-        mv = self.move(question, reply, known=record.summary(), topic=node.topic if node is not None else "")
-        out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
         walking = "opener_broad" in record.asked and not at_opener
-        if at_opener and out.placement is not None:
-            # The opening narrative is where reps volunteer the most ("...and the main barrier he raised is
-            # X"). It is filed like any other reply, against the branches the narrative itself opens -
-            # each filing held against the exact question it would skip.
-            opened = {c.phase for c in out.placement.cases} | set(out.placement.flags)
-            out.filed = self.route(self.tree.open_topics(record.asked + [node_id], opened), reply)[:3]
-        known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
-        if walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
-                        or out.move == "correction"):
-            out.placement = self.placement(question, reply, known=record.summary())
-        if walking and node is not None and node.topic and not node.outcomes and out.move in ("answers", "more_info"):
+        open_question = walking and node is not None and bool(node.topic) and not node.outcomes
+        followed_up = tuple(e for e in record.events_seen if not self.tree.events[e].control)
+        pool = self._pool
+
+        f_events = pool.submit(self.events, question, reply, followed_up)
+        f_move = pool.submit(self.move, question, reply, record.summary(), topic)
+        f_scoped = None
+        if at_opener:
+            f_scoped = pool.submit(self.placement, question, reply)
+        elif node is not None and node.outcomes:
+            f_scoped = pool.submit(self.outcome, node, question, reply)
+        elif node_id in _IDENTITY_INTAKE:
+            f_scoped = pool.submit(self.identity, question, reply)
+        f_answers = pool.submit(self.answers, question, reply, topic) if open_question else None
+        f_spoken = pool.submit(self.reflect, reply) if walking and len(reply.split()) >= 5 else None
+
+        def restate(text: str):
+            return f_spoken if (text == reply and f_spoken is not None) else pool.submit(self.reflect, text)
+
+        f_route = None
+        if open_question:
             # Which open questions does this reply answer? The question just asked is ONE candidate among
             # them: "No support needed, team is set" said to "what is the status of the next patients?" was
             # called an answer, and the support question was then asked anyway.
             still_open = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
-            topics = {node_id: node.topic, **self.tree.open_topics(record.asked + [node_id], record.present(), still_open)}
-            hits = self.route(topics, reply, trusted=node_id)
-            out.filed = [f for f in hits if f.node != node_id][:3]
-            # "answers AND says more" answered it; only a reply filed wholly elsewhere did not
-            out.addresses_asked = any(f.node == node_id for f in hits) or not out.filed or out.also_says_more
+            topics = {node_id: topic, **self.tree.open_topics(record.asked + [node_id], record.present(), still_open)}
+            f_route = pool.submit(self._route_raw, topics, reply)
+
+        out = TurnReading(events=f_events.result())
+        mv = f_move.result()
+        out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
+        scoped = f_scoped.result() if f_scoped is not None else None
+        if at_opener:
+            out.placement = scoped
+        elif isinstance(scoped, str):
+            out.outcome = scoped
+        elif scoped is not None:
+            out.identity = scoped
+        hits = f_route.result() if f_route is not None else []
+        out.ms_wave1 = int((time.perf_counter() - t0) * 1000)
+
+        # ---- wave 2: only when the reply did more than answer ----
+        if at_opener and out.placement is not None:
+            # The opening narrative is where reps volunteer the most ("...and the main barrier he raised is
+            # X"): filed against the branches the narrative itself opens.
+            opened = {c.phase for c in out.placement.cases} | set(out.placement.flags)
+            hits = self._route_raw(self.tree.open_topics(record.asked + [node_id], opened), reply)
+        elif out.move not in ("answers", "more_info"):
+            hits = []
+        others = [f for f in hits if f.node != node_id][:3]
+        known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
+        replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
+                               or out.move == "correction")
+        f_checks = [pool.submit(self._makes_pointless, f) for f in others]        # skipping a question: a second look
+        f_place = pool.submit(self.placement, question, reply, record.summary()) if replace else None
+        # A correction is filed against the question it CORRECTS, so the note (and the recap read back before
+        # closing) carries the corrected words - "I've corrected that" with the old site still in the recap.
+        f_fix = None
+        if out.move == "correction" and walking:
+            recorded = {nid: self.tree.node(nid).topic for nid in record.said
+                        if nid not in self.tree.frame and self.tree.node(nid) is not None and self.tree.node(nid).topic}
+            f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None
+        say_back = " ".join(f.quote for f in others) or (reply if out.move in ("more_info", "correction") else "")
+        f_reflect = restate(say_back) if say_back else None
+        out.filed = [f for f, ok in zip(others, f_checks) if ok.result()]
+        if f_fix is not None:
+            out.filed = f_fix.result()[:2]
+        if f_place is not None:
+            out.placement = f_place.result()
+        if f_reflect is not None:
+            if others and len(out.filed) != len(others):                          # say back only what was KEPT
+                kept = " ".join(f.quote for f in out.filed) or (reply if out.move in ("more_info", "correction") else "")
+                out.reflection = restate(kept).result() if kept else ""
+            else:
+                out.reflection = f_reflect.result()
+        if open_question:
+            out.addresses_asked = f_answers.result()
+            # `move` is left as it was READ: fold() decides what an unanswered question means, and a cut-off
+            # reply ("Now,") must still reach its clarification - it answers nothing by definition.
+            if not out.addresses_asked and out.move == "answers":
+                if not out.reflection:
+                    out.reflection = restate(" ".join(f.quote for f in out.filed) or reply).result()
+        out.ms = int((time.perf_counter() - t0) * 1000)
         return out

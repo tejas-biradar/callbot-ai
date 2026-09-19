@@ -30,6 +30,7 @@ class Node:
     unless_flags: list[str] = field(default_factory=list)
     again: bool = False                                       # may be asked a second time (roster check)
     ask_always: bool = False                                  # a catch-all: never counted as already volunteered
+    situational: dict = field(default_factory=dict)            # wording -> {needs, after_event?}: presupposes a situation
     describes_patients: bool = False                          # its replies describe patients already on record
     besides: Optional[dict] = None                            # alternative wording once other nodes were asked
 
@@ -41,7 +42,7 @@ class Node:
                    children=[cls.parse(c) for c in raw.get("children") or []],
                    when=list(raw.get("when") or []), when_flags=list(raw.get("when_flags") or []),
                    unless_flags=list(raw.get("unless_flags") or []), again=bool(raw.get("again")),
-                   ask_always=bool(raw.get("ask_always")), describes_patients=bool(raw.get("describes_patients")),
+                   ask_always=bool(raw.get("ask_always")), situational=dict(raw.get("situational") or {}), describes_patients=bool(raw.get("describes_patients")),
                    besides=raw.get("besides"))
 
     def walk(self) -> Iterator["Node"]:
@@ -81,6 +82,8 @@ class DebriefTree:
     acks: list[str]
     richness: int
     moves: dict[str, str] = field(default_factory=dict)       # what a reply can DO, conversationally
+    persist: dict = field(default_factory=dict)               # record -> the Flow NBQ stage written back
+    recap: dict = field(default_factory=dict)                 # what is read back before closing
     bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
 
     @classmethod
@@ -96,7 +99,8 @@ class DebriefTree:
                    branches=[Branch(id=b["id"], title=b.get("title", ""), applies=b.get("applies") or {},
                                     nodes=[Node.parse(n) for n in b["nodes"]]) for b in d["branches"]],
                    acks=list(d.get("acks") or []), richness=int((d.get("richness") or {}).get("default", 3)),
-                   moves=dict(d.get("moves") or {}), bridges=dict(d.get("bridges") or {}))
+                   moves=dict(d.get("moves") or {}), bridges=dict(d.get("bridges") or {}),
+                   persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}))
 
     def nodes(self) -> Iterator[Node]:
         yield from self.frame.values()
@@ -108,16 +112,26 @@ class DebriefTree:
         """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""
         return next((n for n in self.nodes() if n.id == nid or (n.besides or {}).get("id") == nid), None)
 
-    def wordings(self, nid: str, present: set[str]) -> list[str]:
-        """How this question is worded in the first branch that applies and contains it."""
+    def wordings(self, nid: str, present: set[str], events_seen: tuple[str, ...] | list[str] = ()) -> list[str]:
+        """How this question is worded in the first branch that applies and contains it - minus any
+        SITUATIONAL wording ("Since the patient was put on hold due to an AE-type concern, ...") whose
+        situation the record cannot vouch for. Those stay on the node (the domain scripts use them); live
+        they are only said when `after_event` names an event this call has seen."""
         from callbot.debrief.policy import applies
+        found = None
         for b in self.branches:
             if applies(b.applies, present):
-                for top in b.nodes:
-                    for n in top.walk():
-                        if n.id == nid:
-                            return list(n.ask)
-        return []
+                found = next((n for top in b.nodes for n in top.walk() if n.id == nid), None)
+                if found is not None:
+                    break
+        found = found or self.frame.get(nid)
+        if found is None:
+            return []
+        if not found.situational:
+            return list(found.ask) if found.id not in self.frame else []
+        plain = [w for w in found.ask
+                 if w not in found.situational or found.situational[w].get("after_event") in events_seen]
+        return plain or list(found.ask)
 
     def branch_node_ids(self) -> set[str]:
         return {n.id for b in self.branches for top in b.nodes for n in top.walk()}

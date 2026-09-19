@@ -228,6 +228,32 @@ curl -s -X POST localhost:8000/calls/$SID/end
 
 ---
 
+### The debrief core over the same endpoints (`DIALOGUE_CORE=debrief`)
+
+With `DIALOGUE_CORE=debrief` in `.env` every endpoint above is answered by the tree-walk core
+(`callbot/debrief/`, one domain-authored tree file: `fixtures/jnj/debrief/inlexzo_os_tree.json`).
+The paths and the lifecycle are unchanged; the payloads carry the visit record instead of slots:
+
+- `POST /calls` -> `{"session_id", "greeting", "core": "debrief", ...}` (no agenda generation, no background lanes).
+- `POST /calls/{id}/turn` -> `{"reply", "core": "debrief", "kind": "ASK" | "WRAP_UP" | "CLOSED", "closed",
+  "ae_routed", "wall_ms", "read_ms", "read_wave1_ms", "debrief": {...}}`. `debrief` explains the turn in the
+  domain team's words: `node` / `topic` now asked, `informs` (the Flow NBQ nodes it feeds), `move` (what the
+  reply did), `events` acted on, `filed` (words the rep volunteered, filed where they belong), `cases` /
+  `flags` (patients placed on the tree), `stage` (what would be persisted), `notes` (one line per thing that
+  happened) and `flow_nbq` (the record projected onto Flow NBQ). The last turn of a call carries a spoken
+  sign-off in `reply` with `closed: true`.
+- `POST /calls/{id}/turn/stream` -> the same turn as SSE: `meta`, one `token` per sentence (the wording is
+  the domain team's, ready the moment the reply has been read), then `done` with the full turn JSON.
+- `GET /calls/{id}` -> `{"core": "debrief", "record", "stage", "flow_nbq", "transcript"}`.
+- `POST /calls/{id}/end` -> the visit record written as the call log: an `Interaction` (`key_points` = the
+  recap the rep confirmed, `objections` = barriers actually raised, `notes` = the rep's own words per
+  question with corrections marked, `adverse_event_flag`), the Flow NBQ `stage` derived from the record
+  and persisted for the next visit, `written`, and `latency_ms`.
+
+Before the note closes the rep hears a recap and confirms it; a correction lands on the question it
+corrects and the recap is read back again. An adverse event goes to the safety queue on the turn it is
+heard (and words that merely look like one go there too - fail-open, a human triages).
+
 ## Other entry points
 
 ```bash

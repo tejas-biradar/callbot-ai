@@ -106,6 +106,7 @@ class _Sess:
     spec_hits: int = 0                       # speculative phrasing reused (fast path hit)
     spec_cands: int = 0                      # total speculative phrasings issued (token cost)
     slots_seen: set = field(default_factory=set)  # slots already reported filled (for trace diff)
+    debrief: object = None                   # a DebriefCall when DIALOGUE_CORE=debrief answers this call
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +138,10 @@ async def lifespan(app: FastAPI):
     app.state.executor = ThreadPoolExecutor(max_workers=12)
     app.state.sessions = {}
     app.state.store_baselines = {}   # rep_id -> snapshot, for POST /test/reset
+    app.state.debrief = None
+    if str(getattr(st, "dialogue_core", "legacy")).lower() == "debrief":
+        from callbot.debrief.service import DebriefRuntime
+        app.state.debrief = DebriefRuntime(st, tree_path=st.debrief_tree_path, compliance=s.compliance)
     try:
         yield
     finally:
@@ -236,6 +241,18 @@ def start_call(req: StartReq):
     # Create the session id up-front so the (one-time, slow) agenda generation on the
     # large model is attributed to this session in the trace (the "oneshot" lane).
     sid = uuid.uuid4().hex[:12]
+    if app.state.debrief is not None:
+        # The tree-walk core: no agenda generation, no background lanes - the tree decides what is
+        # asked and the visit record is the state.
+        from callbot.debrief.service import DebriefCall
+        call = DebriefCall(app.state.debrief, sid, req.rep_id, hcp_id, store, ae_sink=s.ae_sink,
+                           richness=int(getattr(s.settings, "debrief_richness", 0)) or None)
+        sess = CallSession(id=sid, hcp_id=hcp_id, rep_id=req.rep_id, slot_state=SlotState.fresh(), agenda=[])
+        app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call)
+        return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": call.open(),
+                "core": "debrief", "specialty": getattr(ctx.hcp, "specialty", ""),
+                "account_barriers": [], "account_insights": [], "agenda": [], "agenda_gen_ms": 0,
+                "background_lanes": {"incall_4a": False, "rolling_extraction": False}}
     agenda = store.get_cached_agenda(hcp_id)
     agenda_ms = 0.0
     if not agenda:
@@ -567,6 +584,11 @@ def turn(sid: str, req: TurnReq):
     utt = (req.utterance or "").strip()
     if not utt:
         raise HTTPException(400, "empty utterance")
+    if cs.debrief is not None:
+        with trace.session_scope(sid):
+            out = cs.debrief.turn(utt)
+        out["wall_ms"] = round((time.perf_counter() - t_wall) * 1000.0)
+        return out
     with trace.session_scope(sid):  # attribute classifier + phrasing calls to this session
         # Take the classifier OFF the blocking path: phrase the LLM-free phase-default
         # action in a parallel thread WHILE the real classifier runs. If the real route
@@ -664,6 +686,21 @@ def turn_stream(sid: str, req: TurnReq):
     utt = (req.utterance or "").strip()
     if not utt:
         raise HTTPException(400, "empty utterance")
+    if cs.debrief is not None:
+        # The wording is the domain team's, ready the moment the reply has been read: stream it a
+        # sentence at a time so TTS can start on the acknowledgement.
+        t_wall = time.perf_counter()
+        with trace.session_scope(sid):
+            out = cs.debrief.turn(utt)
+        out["wall_ms"] = round((time.perf_counter() - t_wall) * 1000.0)
+
+        def _ready():
+            yield f"event: meta\ndata: {json.dumps({'kind': out['kind'], 'core': 'debrief'})}\n\n"
+            for sent in re.split(r"(?<=[.!?])\s+", out["reply"]):
+                if sent:
+                    yield f"event: token\ndata: {json.dumps({'text': sent + ' '})}\n\n"
+            yield f"event: done\ndata: {json.dumps(out)}\n\n"
+        return StreamingResponse(_ready(), media_type="text/event-stream")
     with trace.session_scope(sid):  # classifier runs here (sync, on the latency path)
         a, sysp, userp, used_4a, rolled = _prepare_turn(s, cs, sid, utt)
 
@@ -730,6 +767,8 @@ def get_call(sid: str):
     if cs is None:
         raise HTTPException(404, "session not found")
     sess = cs.session
+    if cs.debrief is not None:
+        return {"session_id": sid, "rep_id": sess.rep_id, "hcp_id": sess.hcp_id, **cs.debrief.state()}
     return {
         "session_id": sid,
         "rep_id": sess.rep_id,
@@ -827,6 +866,12 @@ def end_call(sid: str):
     if cs is None:
         raise HTTPException(404, "session not found")
     sess = cs.session
+    if cs.debrief is not None:
+        # the visit record IS the call log; the Flow NBQ stage for the next visit is derived from it
+        result = cs.debrief.end()
+        app.state.sessions.pop(sid, None)
+        forensics.drop(sid)
+        return result
     trace.recorder.event(kind="graph", lane="event", label="end call → writeback (slow path)",
                          session_id=sid)
     with trace.session_scope(sid):  # attribute writeback extract + agenda regen (slow path)

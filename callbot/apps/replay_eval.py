@@ -125,6 +125,9 @@ def main() -> int:
             history.append((want, t.ai, t.user))
     total = sum(v[1] for v in by_intent.values())
     right = sum(v[0] for v in by_intent.values())
+    from callbot.debrief.comprehend import failure_report
+    if failure_report():
+        print(failure_report())
     print(f"\n{args.system} on {args.split}: {len(pool)} scripts, next-question agreement "
           f"{right}/{total} = {100.0 * right / max(1, total):.1f}%")
     groups: dict[str, list[int]] = collections.defaultdict(lambda: [0, 0])

@@ -203,6 +203,8 @@ def main() -> int:
             failures.append((run, res))
     total = sum(v[1] for v in by_kind.values())
     good = sum(v[0] for v in by_kind.values())
+    from callbot.debrief.comprehend import failure_report
+    print(failure_report(), end="")
     print(f"random off-script runs: {good}/{total} fully clean = {100.0 * good / max(1, total):.1f}%   "
           f"(deviation lines by the LARGE model, random question, held-out domain scripts, fresh readings)\n")
     for kind in kinds:

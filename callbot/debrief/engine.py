@@ -34,6 +34,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     """One exchange into the record: the node that was asked, then what the rep said."""
     record.asked.append(asked)
     record.events_open.clear()            # an event is followed up on the reply just heard, or not at all
+    if asked == "close":
+        record.reopen = False
     if asked == record.reask:
         if not record.reask_free:
             record.reasked.append(asked)      # only an evasion uses up the one re-ask
@@ -67,12 +69,17 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
             continue
         events.append(e)
     record.events_open = events
+    reading.acted = list(events)
     record.events_seen += [e for e in events if e not in record.events_seen]
     if any(tree.events[e].control for e in events):
         return reading                                         # not an answer - and an identifier is never stored
 
     # ---- what the reply DID ----
+    if reading.move == "answers" and not reading.addresses_asked:
+        reading.move = "more_info"                             # relevant, but not an answer to what was asked
     move = reading.move
+    if node_id == "close" and reading.outcome != "yes" and move != "stop":
+        record.reopen = True                                   # the recap was not confirmed: correct, then offer again
     if move == "stop" and node_id != "greet_ready":
         record.wants_to_stop = True
         return reading
@@ -95,6 +102,10 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
             record.unanswered.remove(f.node)
         if f.node == record.reask:
             record.reask, record.reask_free = "", False
+        if move == "correction":                               # the rep's latest words on that question
+            reading.changed_record = True
+            if f.node not in record.corrected:
+                record.corrected.append(f.node)
     # A reply that ANSWERED is already kept, verbatim, against its question. Only a reply that did not
     # answer, and that the tree has no place for, is 'unscripted'.
     if move == "more_info" and not at_opener and not reading.filed and reading.placement is None:
@@ -150,6 +161,9 @@ class DebriefEngine:
         self._pending_line = ""
         self._asked_as: dict[str, str] = {}             # node -> the exact wording it was asked in
         self.pronouns: tuple[str, str] = ("", "")      # ("she", "her") from the roster, when it has them
+        self.recap_on_close = True                     # read the note back before the close question
+        self.roster_hit: Optional[dict] = None
+        self.turn_ms = 0
 
     def _slots(self) -> dict:
         r, ident = self.record, self.record.identity
@@ -186,11 +200,10 @@ class DebriefEngine:
         if reading.move == "off_topic":
             return self._bridge("steer_back")
         if reading.move == "correction":                      # never claim a correction that changed nothing
-            return self._bridge("corrected") if reading.changed_record else self._bridge("noted", reflection=self.comprehender.reflect(reply))
-        if reading.filed:            # say back WHAT WAS VOLUNTEERED - that is the part that skips a question
-            return self._bridge("noted", reflection=self.comprehender.reflect(" ".join(f.quote for f in reading.filed)))
-        if reading.move == "more_info":
-            return self._bridge("noted", reflection=self.comprehender.reflect(reply))
+            return self._bridge("corrected") if reading.changed_record else self._bridge("noted", reflection=reading.reflection)
+        if reading.filed or reading.move == "more_info":
+            # say back WHAT WAS VOLUNTEERED - the part that skips a question (restated in wave 2)
+            return self._bridge("noted", reflection=reading.reflection)
         return ""
 
     def _say(self, node_id: str, reading: Optional[TurnReading] = None, reply: str = "") -> tuple[str, str]:
@@ -202,7 +215,12 @@ class DebriefEngine:
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
             return f"{prefix} {again}".strip(), ""
-        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present()))
+        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present(), self.record.events_seen))
+        if node_id == "close":
+            if reading is not None and reading.outcome == "no" and not prefix:
+                return self._bridge("correct_what"), ""         # the pending question stays the close
+            if self.recap_on_close and not self.record.wants_to_stop:
+                prefix = " ".join(x for x in (prefix, self._bridge("recap_close", recap=self.record.recap(self.tree.recap))) if x)
         ack = None if (prefix or node_id in ("greet_ready", "pause")) else self._rng.choice(self.inv.acks + [None, None])
         return " ".join(x for x in (prefix, ack, bare) if x), bare
 
@@ -225,14 +243,29 @@ class DebriefEngine:
             self._pending_line = strip_ack(bare)
             self._asked_as[node_id] = self._pending_line
         self._last = (node_id, line)
+        if node_id == "id_lookup" and callable(self.env.lookup) and self.record.asked.count("id_lookup") == 0:
+            hit = self.env.lookup(self.record.identity)
+            self.env.roster_match, self.roster_hit = hit is not None, hit
+            if hit:                                    # what is said back is the ROSTER's record, in full
+                ident = self.record.identity
+                ident.hcp_name, ident.account = hit.get("name") or ident.hcp_name, hit.get("account") or ident.account
+                ident.location, ident.has_first_and_last_name = hit.get("location") or ident.location, True
+            self.record.asked.append("id_lookup")
+            after = self._next()
+            return f"{line} {strip_ack(after)}" if after else line
         return line
 
     def open(self) -> Optional[str]:
         return self._next()
 
+    def signoff(self) -> str:
+        """The last spoken line once the rep has confirmed the note (a voice call must not end in silence)."""
+        return self._bridge("signoff", rep=self._slots()["rep"])
+
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last
         reading = fold(self.record, self.tree, self.comprehender, asked, question, reply)
+        self.last_reading, self.turn_ms = reading, reading.ms
         return self._next(reading, reply)
 
 

@@ -106,7 +106,9 @@ class Inventory:
         for b in data["branches"]:
             for n in b["nodes"]:
                 add(n, b["id"])
-        return cls({"acks": data.get("acks") or [], "intents": list(intents.values())})
+        inv = cls({"acks": data.get("acks") or [], "intents": list(intents.values())})
+        inv.drafts = {w for ws in (data.get("draft_wordings") or {}).values() if isinstance(ws, list) for w in ws}
+        return inv
 
     def match(self, line: str) -> Optional[tuple[str, int, dict]]:
         """(intent id, variant index, slot values) for a spoken line, or None."""
@@ -126,6 +128,8 @@ class Inventory:
         slots = {k: v for k, v in (slots or {}).items() if v}
         usable = [i for i, v in enumerate(it.variants)
                   if all(s in slots for s in re.findall(r"\{(\w+)\}", v))]
+        approved = [i for i in usable if it.variants[i] not in getattr(self, "drafts", set())]
+        usable = approved or usable               # an engineering draft is only ever a fallback
         if only:                                  # the wordings of the branch it is being asked in
             usable = [i for i in usable if it.variants[i] in only] or usable
         if not usable:
