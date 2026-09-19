@@ -117,6 +117,23 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   failures were the QUESTION, not its wording - the fix is answer-dependence in the tree, which is also what makes a
   richer tree safe to grow. `tests/unit/test_debrief_core.py` holds the authoring check (every question can be asked
   without assuming anything; every condition names something that exists); `apps/wording_audit` is the authoring aid.
+- **Understand the MEANING of a reply; never flatten it into one slot, never decide it with a word or length rule**
+  (user directive 2026-09-19: "should understand the meaning and not blindly fill the slot like a robot ... semantic and
+  contextual meaning is important, not the word regex"). "Yes, just a moment" is ready AND wait: event `hold_on` is read
+  on every reply, the domain's pause line is said, the call stays open, and the question left hanging is asked again
+  (move `resume` = "okay, go ahead"; after a pause the reply is read against the open question, or against the one that
+  comes next - "okay, I met Dr. Fulton" answers it before it is asked). A CLOSED question still hears the rest of the
+  reply (`says_more`: routed, kept, said back) and a note is NOT closed on "yes, and also ..."; a yes that names another
+  account is not a confirmation. A spelled name is understood by the identity reading ('F as in Frank, U, L, T, O, N'),
+  not by a letter pattern; "Okay." after a line that asked nothing is READ, not dropped by a word count. The only
+  pattern/length rules left compare names as names, check the bot's own generated text, or trigger latency speculation.
+- **The recap restates a long answer for what matters** (`Comprehender.summarise`, prepared BETWEEN turns by the stronger
+  reading model): cutting at 28 words read back "He initially talked about 3 patients ..." and dropped "the remaining 3
+  are not scheduled yet". Generated text in a clinical log, so: compliance guard + a faithfulness check with its OWN
+  schema (`FaithReading`: what differs, '' is normal - reusing another reading's schema made it reject the rep's own
+  words) that also refuses uncertainty turned into fact ("I believe he has one coming" -> "he has one coming"). A failed
+  check = the rep's own words are read back. `apps/recap_eval`: 0 unfaithful on dev and held-out, ~70% of long answers
+  restated, the rest fall back. Short answers are never restated.
 - **Identity: the rep's word wins.** The roster is a lookup aid. A rejected match ("no, account is Boston Medical
   Center") takes the domain's own 'as provided' path, is never asked twice, and the log keeps both versions. A doctor
   the roster does not have is written as an UNMATCHED visit: no HCP record and no stage is touched (it used to fall

@@ -51,6 +51,12 @@ class AnswersReading(BaseModel):
     outcome: str = Field("", description="one of the two labels named in the instruction")
 
 
+class FaithReading(BaseModel):
+    """Field ORDER matters: what differs is written BEFORE the label, and '' is a normal answer."""
+    differs: str = Field("", description="what the summary says that the rep did NOT say, or says differently; '' when nothing does")
+    outcome: str = Field("", description="FAITHFUL or CHANGES_OR_ADDS")
+
+
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
     last_name: str = Field("", description="the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''")
@@ -87,6 +93,7 @@ class TurnReading(BaseModel):
     placement: Optional[PlacementReading] = None
     outcome: str = ""
     tells: str = ""                       # an OPEN question's answer, also read against the node's `tells`
+    says_more: bool = False               # a CLOSED question's reply that says more than its answer
     identity: Optional[IdentityReading] = None
     filed: list[Filed] = Field(default_factory=list)
     said: list[SaidFact] = Field(default_factory=list)   # facts the reply states, each with the rep's words as proof
@@ -195,7 +202,13 @@ class VisitRecord(BaseModel):
                 stage = by.get(self.outcomes.get(node, ""), stage)
         return stage
 
-    def recap(self, spec: dict) -> str:
+    def recap_words(self, node: str) -> str:
+        """What the rep said on that question, for the recap: a CORRECTION replaces what it corrects; otherwise the first
+        thing they said on it stands."""
+        said = self.said.get(node) or [""]
+        return said[-1] if node in self.corrected else said[0]
+
+    def recap(self, spec: dict, summaries: Optional[dict] = None) -> str:
         """What is read back before closing - who, the patients, then a few key answers in the rep's own
         first sentence. Nothing here is generated."""
         import re as _re
@@ -205,7 +218,10 @@ class VisitRecord(BaseModel):
             if self.said.get(node) and len(parts) < 2 + int(spec.get("max_items", 4)):
                 # a CORRECTION replaces what it corrects; otherwise the first thing the rep said on it stands
                 kept: list[str] = []
-                words = self.said[node][-1] if node in self.corrected else self.said[node][0]
+                words = self.recap_words(node)
+                if (summaries or {}).get(node):                 # a long answer, restated faithfully (engine.summaries)
+                    parts.append(f"{label[:1].upper()}{label[1:]}: {summaries[node]}")
+                    continue
                 for sentence in _re.split(r"(?<=[.!?])\s+", words.strip()):
                     if kept and len(" ".join(kept + [sentence]).split()) > int(spec.get("max_words", 28)):
                         break

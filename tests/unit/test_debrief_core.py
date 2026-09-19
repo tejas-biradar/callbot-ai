@@ -459,7 +459,8 @@ def test_a_spelled_last_name_settles_how_the_doctor_is_addressed(tree, inv):
     r = e.record
     r.asked += ["greet_ready", "id_who", "id_name", "id_lookup"]
     r.identity.hcp_name, r.identity.last_name = "shah gouse", "shah"          # 'I met dr shah', then 'shah gouse'
-    fold(r, tree, _Reads(TurnReading(identity=IdentityReading())), "id_spell_last", "Can you spell the last name?", "s-h-a-h")
+    # the READING understands a spelled name ('s-h-a-h', 'F as in Frank, U, L, T, O, N'); no letter pattern does
+    fold(r, tree, _Reads(TurnReading(identity=IdentityReading(last_name="Shah"))), "id_spell_last", "Can you spell the last name?", "s-h-a-h")
     assert r.identity.last_name == "Shah"
     assert e._slots()["dr"] == "Doctor Shah" and e._slots()["dr_full"] == "Dr. Shah Gouse"
 
@@ -471,3 +472,166 @@ def test_the_recap_reads_back_what_the_rep_first_said_unless_it_was_corrected(tr
     assert "Barriers: The main barrier is that the ASC has no buy-and-bill process yet" in r.recap(tree.recap)
     r.corrected.append("pipeline_barriers")
     assert "Barriers: No other challenges" in r.recap(tree.recap)
+
+
+
+# ---- understand the MEANING of a reply; never flatten it into one slot ----
+# (domain review 2026-09-19: "yes just a moment" was heard as a yes and the bot went straight on)
+
+def _greeted() -> VisitRecord:
+    return VisitRecord(rep_name="Lauren Reyes")
+
+
+def test_yes_just_a_moment_is_ready_AND_wait(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = _greeted()
+    fold(r, tree, _Reads(TurnReading(events=["hold_on"], outcome="yes")), "greet_ready", "Ready to capture the call notes?", "yes just a moment")
+    assert r.ready is True                                       # the yes was heard ...
+    assert next_node(r, tree) == "pause"                         # ... and so was the wait
+    fold(r, tree, _Reads(TurnReading(move="resume")), "pause", "No problem. Let me know when you are ready.", "okay go ahead")
+    assert next_node(r, tree) == "id_who" and not r.closed       # the call goes on where it was
+
+
+def test_what_the_rep_says_after_a_pause_is_read_against_the_question_that_comes_next(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = _greeted()
+    fold(r, tree, _Reads(TurnReading(events=["hold_on"], outcome="yes")), "greet_ready", "Ready?", "yes just a moment")
+    told = TurnReading(identity=IdentityReading(hcp_name="Dr. Matthew Fulton", last_name="Fulton", has_first_and_last_name=True))
+    fold(r, tree, _Reads(told), "pause", "No problem. Let me know when you are ready.", "okay - I met Dr. Matthew Fulton")
+    assert r.identity.hcp_name == "Dr. Matthew Fulton" and "id_who" in r.asked
+    assert next_node(r, tree) == "id_lookup"                     # 'who did you meet?' is NOT asked: he just said
+
+
+def test_hold_on_in_the_middle_of_the_call_keeps_the_question_open(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1), B(3)])
+    fold(r, tree, _Reads(TurnReading(events=["hold_on"], move="off_topic")), "pipeline_next_status", "What is the status of the next patients?", "hold on, let me check my notes")
+    assert not r.wants_to_stop and "pipeline_next_status" not in r.said and r.unscripted == []
+    assert next_node(r, tree) == "pause"
+    fold(r, tree, _Reads(TurnReading(move="resume")), "pause", "We can pause here. Tell me when you are ready.", "ok I'm back")
+    assert next_node(r, tree) == "pipeline_next_status" and "pipeline_next_status" not in r.reasked    # asked again, no re-ask used up
+    assert tree.wordings("pause", r.present(), r) == ["We can pause here. Tell me when you are ready."]
+
+
+def test_not_ready_still_ends_the_call_as_in_the_scripts(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = _greeted()
+    fold(r, tree, _Reads(TurnReading(outcome="no")), "greet_ready", "Ready?", "No, not right now.")
+    assert next_node(r, tree) == "pause"
+    r.asked.append("pause")
+    assert next_node(r, tree) is None
+
+
+def test_okay_after_a_line_that_asked_nothing_records_nothing_and_re_asks_nothing(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = VisitRecord(rep_name="Lauren Reyes", ready=True)
+    ask(r, "greet_ready", "yes")
+    ask(r, "id_who", reply="Dr. Lawrence Kim at Temple Urology")
+    before = {k: list(v) for k, v in r.said.items()}
+    for move in ("answers", "resume"):
+        fold(r, tree, _Reads(TurnReading(move=move)), "id_lookup", "Give me a second to check the roster.", "Okay.")
+    assert r.said == before and r.reask == "" and r.unanswered == []
+
+
+def test_a_yes_that_adds_something_does_not_close_the_note(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1)])
+    run(r, tree)                                                 # every question of the walk has been asked
+    assert next_node(r, tree) == "close"
+    words = "Yes - and he also asked for the reimbursement guide."
+    fold(r, tree, _Reads(TurnReading(outcome="yes", says_more=True, reflection="Noted - he asked for the reimbursement guide.")),
+         "close", "Should I close the note here?", words)
+    assert not r.closed and r.reopen and r.unscripted == [words]            # kept word for word, and the close is offered again
+    assert next_node(r, tree) == "close"
+    fold(r, tree, _Reads(TurnReading(outcome="yes")), "close", "Should I close the note here?", "Yes.")
+    assert r.closed
+
+
+def test_a_yes_that_names_another_account_is_not_a_confirmation(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = _at_the_roster_match()
+    reading = TurnReading(outcome="yes", identity=IdentityReading(account="Boston Medical Center"))
+    fold(r, tree, _Reads(reading), "id_confirm_match", "I found Dr. Matthew Fulton ...", "yes that's him but he is at Boston Medical Center now")
+    assert r.identity.match_rejected and not r.identity.confirmed and r.identity.account == "Boston Medical Center"
+    same = _at_the_roster_match()
+    fold(same, tree, _Reads(TurnReading(outcome="yes", identity=IdentityReading(account="the uro group"))), "id_confirm_match", "I found ...", "yes, the Uro Group")
+    assert same.identity.confirmed and not same.identity.match_rejected
+
+
+def test_a_cut_off_reply_read_as_resume_still_reaches_its_clarification(tree):
+    """'Now,' was read as the new `resume` move and the rule that keeps a cut-off event only knew the older moves."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1)])
+    out = fold(r, tree, _Reads(TurnReading(events=["fragment"], move="resume")), "challenge_sweep", "Any challenges?", "Now,")
+    assert out.acted == ["fragment"] and next_node(r, tree) == "truncated_clarify"
+
+
+# ---- the recap: a long answer is RESTATED for what matters, never cut at N words ----
+
+class _Restates:
+    """Stands in for the model: a restatement per long answer, or "" when it failed its faithfulness checks."""
+
+    def __init__(self, text):
+        from concurrent.futures import ThreadPoolExecutor
+        self._pool, self.text, self.calls = ThreadPoolExecutor(2), text, []
+
+    def summarise(self, topic, words):
+        self.calls.append(words)
+        return self.text
+
+
+LONG = ("He initially talked about 3 patients, then added that there is one more patient his team recently identified. So it is "
+        "4 total now. One patient has already started INLEXZO, and the remaining 3 are not scheduled yet.")
+
+
+def test_a_long_answer_is_read_back_as_a_faithful_restatement_and_a_short_one_in_the_reps_own_words(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Restates("One patient has started INLEXZO and the remaining 3 are not scheduled yet"), rep_name="Carlos Diaz")
+    e.record = identified([M(1), B(3)])
+    ask(e.record, "pipeline_next_status", reply=LONG)
+    ask(e.record, "insertion_timing_site", reply="No exact date yet. It will be at the ASC.")
+    e._prepare_recap()
+    recap = e.record.recap(tree.recap, e.summaries())
+    assert "Next patient: One patient has started INLEXZO and the remaining 3 are not scheduled yet" in recap
+    assert "He initially talked" not in recap                                  # not the first 28 words
+    assert "Timing and site: No exact date yet. It will be at the ASC" in recap   # short: the rep's own words, never restated
+    assert e.comprehender.calls == [LONG]
+
+
+def test_a_restatement_that_failed_its_checks_is_never_read_back(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Restates(""), rep_name="Carlos Diaz")
+    e.record = identified([M(1), B(3)])
+    ask(e.record, "pipeline_next_status", reply=LONG)
+    e._prepare_recap()
+    assert e.summaries() == {} and "Next patient: He initially talked about 3 patients" in e.record.recap(tree.recap, e.summaries())
+
+
+def test_a_correction_is_never_covered_by_the_restatement_of_what_it_corrected(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Restates("One patient has started INLEXZO and the remaining 3 are not scheduled yet"), rep_name="Carlos Diaz")
+    e.record = identified([M(1), B(3)])
+    ask(e.record, "pipeline_next_status", reply=LONG)
+    e._prepare_recap()
+    e.record.said["pipeline_next_status"].append("Actually two of the three are now scheduled.")
+    e.record.corrected.append("pipeline_next_status")
+    assert e.summaries() == {}                                                 # the old restatement is for the old words
+    assert "Next patient: Actually two of the three are now scheduled" in e.record.recap(tree.recap, e.summaries())
+
+
+def test_having_to_go_ends_the_call_even_when_the_words_sound_like_wait_a_minute(tree):
+    """'Let me end the note there, I have another meeting starting in a minute' was heard as 'wait a minute'."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1), B(3)])
+    out = fold(r, tree, _Reads(TurnReading(events=["hold_on"], move="stop")), "pipeline_next_status", "What is the status?",
+               "Let me end the note there because I've got another meeting starting in a minute.")
+    assert r.wants_to_stop and out.acted == [] and next_node(r, tree) == "close"

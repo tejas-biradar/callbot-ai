@@ -30,7 +30,7 @@ from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (AnswersReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+from callbot.debrief.record import (AnswersReading, FaithReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
                                     PlacementReading, RouteReading, SaidFact, SaidReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
@@ -156,7 +156,8 @@ class Comprehender:
             "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
-            _CONTEXT + "Copy who they met: hcp_name, last_name, account, location - exactly as said, \"\" when absent. "
+            _CONTEXT + "Copy who they met: hcp_name, last_name, account, location - exactly as said, \"\" when absent. When the "
+            "rep SPELLS a name letter by letter, write the name those letters make ('s-h-a-h' -> Shah). "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
         self.second_look_system = SECOND_LOOK_SYSTEM
@@ -319,6 +320,51 @@ class Comprehender:
             return ""                  # restating a rep's claim would be the BOT making it: say the plain line
         return text if text.endswith(".") else text + "."
 
+    def summarise(self, topic: str, words: str) -> str:
+        """A LONG answer restated in one sentence for the recap the rep confirms - or "" (the caller then reads back the
+        rep's own words). Cutting a long answer at N words is a blind rule: the first review call's recap read back
+        'He initially talked about 3 patients, then added ...' and dropped 'the remaining 3 are not scheduled yet'.
+        Generated speech, so it is held to what `reflect` is held to (no question, no name, the compliance guard) AND
+        to a faithfulness check: every statement must be in the rep's words, no number, place or negation changed."""
+        system = (f"A sales rep told a note-taking assistant the words below about: {topic}. Restate them in ONE sentence of at "
+                  "most 20 words, to be read back to the rep. Keep ONLY the one or two points that matter most for that subject "
+                  "and drop the rest. Use the rep's own verbs and keep their uncertainty: 'wants' stays 'wants', 'I believe' and "
+                  "'may' stay. Every number, date, place and named step you keep must be exactly as said. If the rep corrected "
+                  "themselves, give only the final version. Plain words. No person's name - say 'the doctor', 'a patient'. Add "
+                  "nothing and judge nothing. Reply with the sentence only.")
+        for attempt in range(2):                   # off the latency path: a second try is cheap, a bad recap is not
+            key = hashlib.sha1((f"summarise{attempt}\n" + system + words).encode("utf-8")).hexdigest()
+            with self._lock:
+                hit = self._cache.get(key)
+            if hit is None:
+                try:
+                    # prepared BETWEEN turns, so the stronger reading model writes it: the phrasing model rewrote
+                    # instead of compressing (13 of 40 came out longer than allowed)
+                    text = self._llm.complete(system=system, messages=[{"role": "user", "content": f"The rep said: \"{words}\""}])
+                except Exception as exc:
+                    _failed(exc)
+                    text = ""
+                hit = {"text": (text or "").strip().strip('"')}
+                with self._lock:
+                    self._cache[key] = hit
+            text = hit.get("text", "")
+            if not text or "?" in text or len(text.split()) > 30:
+                continue
+            if self._guard is not None and self._guard(text) != text:
+                continue
+            if self._faithful(words, text):
+                return text.rstrip(".")
+        return ""
+
+    def _faithful(self, words: str, summary: str) -> bool:
+        system = ("A summary of what a sales rep said will be read back to them and stored in a call log. First write what, if "
+                  "anything, the summary says that the rep did NOT say, or says differently: a number, a date, a place, a name, a "
+                  "'not', who did what - or the rep's UNCERTAINTY turned into a fact ('I believe he has one coming' restated as "
+                  "'he has one coming'; 'wants to' restated as 'plans to' or 'will'). outcome = \"FAITHFUL\" if there is nothing "
+                  "of the kind - leaving details out is fine. outcome = \"CHANGES_OR_ADDS\" otherwise. Return JSON.")
+        user = f'The rep said: "{words}"\nThe summary: "{summary}"'
+        return self._call(system, user, FaithReading).outcome.strip().upper() == "FAITHFUL"
+
     # ---- one reply ----
     def _route_raw(self, topics: dict[str, str], reply: str) -> list[Filed]:
         """The routing reading alone (the rep's exact words checked, no second look yet)."""
@@ -406,6 +452,14 @@ class Comprehender:
             hits = self._route_raw(self.tree.open_topics(record.asked + [node_id], opened), reply)
         elif out.move not in ("answers", "more_info"):
             hits = []
+        # A CLOSED question (yes / no, proceeding / delaying ...) still hears the REST of the reply: 'yes, and he also asked
+        # for samples' said to 'shall I close the note?' was a yes - and the samples were lost.
+        if (walking and not open_question and node is not None and node.outcomes and mv.also_says_more
+                and out.move == "answers"):
+            settled = record.asked + [node_id] + record.volunteered
+            still = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
+            hits = self._route_raw(self.tree.open_topics(settled, record.present(), still), reply)
+            out.says_more = True
         others = [f for f in hits if f.node != node_id][:3]
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
         replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
@@ -419,7 +473,7 @@ class Comprehender:
             recorded = {nid: self.tree.node(nid).topic for nid in record.said
                         if nid not in self.tree.frame and self.tree.node(nid) is not None and self.tree.node(nid).topic}
             f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None
-        say_back = " ".join(f.quote for f in others) or (reply if out.move in ("more_info", "correction") else "")
+        say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more) else "")
         f_reflect = restate(say_back) if say_back else None
         out.filed = [f for f, ok in zip(others, f_checks) if ok.result()]
         if f_fix is not None:

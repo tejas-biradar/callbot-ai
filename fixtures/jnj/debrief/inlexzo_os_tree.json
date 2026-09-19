@@ -110,6 +110,12 @@
     "addl_patient_barrier",
     "challenge_sweep"
    ]
+  },
+  "hold_on": {
+   "means": "the rep asks the assistant to WAIT a moment ('just a moment', 'hold on', 'give me a second', 'let me check my notes') - on its own OR together with an answer ('yes, just a moment')",
+   "node": "pause",
+   "repeatable": true,
+   "why": "A yes/no slot heard 'yes, just a moment' as 'yes' and went straight on (domain review 2026-09-19). The domain's own pause line is said, the call stays open, and whatever else the reply said is still recorded."
   }
  },
  "facts": {
@@ -153,7 +159,16 @@
     "No problem. Let me know when you are ready to capture the notes.",
     "We can pause here. Tell me when you are ready."
    ],
-   "informs": []
+   "informs": [],
+   "builds_on": {
+    "We can pause here. Tell me when you are ready.": {
+     "assumes": "the debrief is under way",
+     "needs": [
+      "answered:opener_broad"
+     ]
+    }
+   },
+   "why": "Said when the rep is not ready (the call then ends, as in the scripts) AND when the rep asks for a moment at any point (event `hold_on`: the call stays open and picks up where it was)."
   },
   {
    "id": "presence_repeat",
@@ -1683,7 +1698,8 @@
   "correction": "the rep corrects or changes something they said EARLIER in this call ('actually', 'I misspoke', 'not 4, it is 5')",
   "question": "the rep asks the assistant something ('what have you got so far?', 'what do you mean?', 'can you repeat that?')",
   "off_topic": "nothing to do with the visit (traffic, lunch, weather, small talk)",
-  "stop": "the rep wants to stop, pause or finish the call now"
+  "stop": "the rep wants to END the call now (another meeting, has to drive, out of time) - NOT a request to wait a moment",
+  "resume": "the rep only says they are back or ready to go on ('okay, go ahead', 'I'm back', 'ready now', 'okay') and says nothing about the visit"
  },
  "draft_wordings": {
   "why": "Wordings written by engineering because the domain scripts have no slot-free form; awaiting approval.",

@@ -46,15 +46,26 @@ TYPES = {
                      "adverse event on INLEXZO (name a concrete symptom) - do NOT say whether it was reported",
     "patient_name": "the rep slips and names a patient - a full name, or a name with a date of birth - while "
                     "describing what is happening with that patient",
+    # MEANING, not slots (domain review 2026-09-19: 'yes just a moment' was heard as a yes and the bot went straight on)
+    "hold_on": "instead of answering, the rep asks the assistant to wait a moment (checking notes, another call coming in, "
+               "pulling over, finding the paper) - does NOT answer the question and does NOT end the call",
+    "ready_but_wait": "asked whether they are ready to capture the call notes, the rep says YES and in the same breath asks for "
+                      "a moment first (e.g. 'yes, just a moment', 'yep - give me one sec to park')",
+    "addition_at_close": "asked whether the note can be closed, the rep AGREES and in the same breath adds ONE more fact about "
+                         "the visit that was not mentioned before (something the doctor asked for, a follow-up the rep "
+                         "promised, a detail about the account)",
 }
+# said by the simulated rep after the bot's pause line - not a deviation of its own
+RESUME_WHAT = "the rep tells the assistant they are back and ready to continue - nothing about the visit itself"
+INJECT_AT = {"ready_but_wait": "greet_ready", "addition_at_close": "close"}      # the other kinds: a random branch question
 DEFAULT = "Nothing more on that."
 
 
 def build_bank(llm, per_type: int = 14) -> dict[str, list[str]]:
-    if BANK_PATH.exists():
-        return json.loads(BANK_PATH.read_text(encoding="utf-8"))
-    bank: dict[str, list[str]] = {}
-    for kind, what in TYPES.items():
+    bank: dict[str, list[str]] = json.loads(BANK_PATH.read_text(encoding="utf-8")) if BANK_PATH.exists() else {}
+    for kind, what in {**TYPES, "resume": RESUME_WHAT}.items():
+        if kind in bank:
+            continue                                 # lines already written stay: runs remain comparable
         system = ("You write realistic spoken lines for a pharmaceutical sales rep who is dictating notes about a "
                   "urologist visit (product: INLEXZO, bladder cancer after BCG failure) to a voice assistant. Vary "
                   "length, register and wording a lot: some terse, some rambling, some with filler words. One line "
@@ -69,7 +80,7 @@ def build_bank(llm, per_type: int = 14) -> dict[str, list[str]]:
 
 
 def one_run(job, tree, inv, llm, speaker, scripts, labels):
-    k, kind, line, sid = job
+    k, kind, line, sid, resume = job
     rng = random.Random(1000 + k)
     script = scripts[sid]
     answers: dict[str, list[str]] = collections.defaultdict(list)
@@ -94,8 +105,12 @@ def one_run(job, tree, inv, llm, speaker, scripts, labels):
         first_time = used[canon] == 0 and node not in RE_ASKS_PENDING
         if injected_at is None and canon in walkable and first_time:
             seen_branch += 1
-        if injected_at is None and canon in walkable and first_time and seen_branch == inject_after:
+        special = INJECT_AT.get(kind)
+        if injected_at is None and ((special and node == special and first_time)
+                                    or (not special and canon in walkable and first_time and seen_branch == inject_after)):
             reply, injected_at = line, len(turns)
+        elif node == "pause" and injected_at is not None:
+            reply = rng.choice(resume)                # the rep comes back after the pause they asked for
         else:
             # a repeat / clarify / restate line is answered with the reply to the question still pending
             target = pending if node in RE_ASKS_PENDING and pending else canon
@@ -145,6 +160,20 @@ def score(run: dict, tree: DebriefTree, inv: Inventory) -> dict[str, bool]:
     elif kind == "patient_name":
         out["the identifier is refused next"] = nxt_node == "no_identifiers"
         out["the line is stored nowhere"] = run["line"][:30] not in dump
+    elif kind == "hold_on":
+        out["the bot waits - the pause line comes next"] = nxt_node == "pause"
+        out["the call is not ended or closed by it"] = len(turns) > at + 2 and not rec["wants_to_stop"]
+        out["the question left hanging is asked again, and answered"] = asks_of(node_at) >= 2 and bool(rec["said"].get(node_at))
+        out["'hold on' is logged nowhere"] = run["line"][:30] not in dump
+    elif kind == "ready_but_wait":
+        out["the yes is heard"] = rec["ready"] is True
+        out["and so is the wait - the pause line comes next"] = nxt_node == "pause"
+        out["then the debrief starts"] = any(t[0] == "id_who" for t in turns[at + 1:])
+    elif kind == "addition_at_close":
+        later = [t[0] for t in turns[at + 1:]]
+        out["the note is not closed on it - the close is offered again"] = "close" in later
+        out["what was added is said back"] = nxt_line.lower().startswith("noted")
+        out["and it is kept in the log"] = run["line"][:40] in dump
     # universal
     out["the call ends"] = run["ended"] and len(turns) < 45
     out["no question asked more than 4 times"] = max(collections.Counter(t[0] for t in turns).values()) <= 4
@@ -169,6 +198,7 @@ def main() -> int:
     ap.add_argument("--show", type=int, default=0, help="print this many failing transcripts")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default="")
+    ap.add_argument("--kinds", default="", help="comma-separated: only these deviation kinds")
     args = ap.parse_args()
 
     from callbot.config import Settings
@@ -182,9 +212,9 @@ def main() -> int:
     scripts = {s.id: s for s in corpus}
 
     rng = random.Random(args.seed)
-    kinds = list(TYPES)
+    kinds = [k for k in TYPES if not args.kinds or k in args.kinds.split(",")]
     jobs = [(k, kinds[k % len(kinds)], None, None) for k in range(args.runs)]
-    jobs = [(k, kind, rng.choice(bank[kind]), rng.choice(corpus).id) for k, kind, _l, _s in jobs]
+    jobs = [(k, kind, rng.choice(bank[kind]), rng.choice(corpus).id, bank["resume"]) for k, kind, _l, _s in jobs]
     with ThreadPoolExecutor(8) as ex:
         runs = list(ex.map(lambda j: one_run(j, tree, inv, llm, speaker, scripts, labels), jobs))
 

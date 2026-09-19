@@ -247,7 +247,7 @@ class DebriefCall:
         notes += [f"not answered: {tree.node(n).topic}" for n in rec.unanswered if tree.node(n) is not None]
         inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id or f"unmatched:{ident.who()}", rep_id=self.rep_id, date=date.today().isoformat(),
                             products_discussed=[self.rt.product_id] if self.rt.product_id else [],
-                            key_points=rec.recap(tree.recap), objections=barriers, notes=notes,
+                            key_points=rec.recap(tree.recap, self.engine.summaries()), objections=barriers, notes=notes,
                             adverse_event_flag="adverse_event" in rec.events_seen or getattr(self, "ae_flag", False),
                             raw_transcript="\n".join(f"{s}: {t}" for s, t in self.transcript))
         stage = rec.stage(tree.persist)

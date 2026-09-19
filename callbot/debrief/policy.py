@@ -31,7 +31,7 @@ class Env:
 
 def pending_question(record: VisitRecord) -> str:
     """The last real question asked - what a presence check or a cut-off reply left hanging."""
-    return next((i for i in reversed(record.asked) if i not in RE_ASKS_PENDING and i != "id_lookup"), "")
+    return next((i for i in reversed(record.asked) if i not in RE_ASKS_PENDING and i not in ("id_lookup", "pause")), "")
 
 
 def applies(rule: dict, present: set[str]) -> bool:
@@ -103,8 +103,8 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     asked = record.asked
     if not asked:
         return "greet_ready"
-    if "pause" in asked or record.closed:
-        return None
+    if record.closed or (record.ready is False and "pause" in asked):
+        return None                                  # not ready: the pause line ends the call, as in the scripts
 
     for ev in tree.events.values():                  # file order is the priority
         if ev.id in record.events_open and (ev.repeatable or ev.node not in asked):
