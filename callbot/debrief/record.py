@@ -57,6 +57,12 @@ class FaithReading(BaseModel):
     outcome: str = Field("", description="FAITHFUL or CHANGES_OR_ADDS")
 
 
+class StatedReading(BaseModel):
+    """Field ORDER matters: the words that state it come BEFORE the label, and '' is a normal answer."""
+    quote: str = Field("", description="the rep's exact words that STATE it; '' when the reply states none of them")
+    outcome: str = Field("", description='one id from the list, or "" when the reply states none of them')
+
+
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
     last_name: str = Field("", description="the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''")

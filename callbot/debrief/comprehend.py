@@ -30,7 +30,7 @@ from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (AnswersReading, FaithReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+from callbot.debrief.record import (AnswersReading, FaithReading, StatedReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
                                     PlacementReading, RouteReading, SaidFact, SaidReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
@@ -268,18 +268,40 @@ class Comprehender:
 
     def placement(self, question: str, reply: str, known: str = "") -> PlacementReading:
         user = (f"Already recorded: {known}\n" if known else "") + self._exchange(question, reply)
-        return self._call(self._placement_system, user, PlacementReading)
+        got = self._call(self._placement_system, user, PlacementReading)
+        # A patient 'under evaluation' licenses "For that additional patient, ..." - so it needs a second look: "any other
+        # possible patients are not confirmed candidates yet" names NOBODY (the scripts go on with the current patient).
+        # Tightening the phase definition instead cost 0.9 point on the script gate (real patients stopped being placed).
+        if any(c.phase == "U" for c in got.cases) and not self._speaks_of_a_patient(reply):
+            got.cases = [c for c in got.cases if c.phase != "U"]
+        return got
+
+    def _speaks_of_a_patient(self, reply: str) -> bool:
+        system = ("A sales rep describes a doctor's patients. outcome = \"A_PATIENT\" if the rep speaks of a PARTICULAR patient, or "
+                  "a counted group of patients, besides any patient already on treatment - someone being evaluated, watched, or "
+                  "not yet confirmed as eligible. outcome = \"NOBODY_IN_PARTICULAR\" if the rep only says that other or possible "
+                  "patients are not confirmed, not there yet, or that there are none ('any other possible patients are not "
+                  "confirmed candidates yet', 'no other candidates right now'). Return JSON.")
+        return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() != "NOBODY_IN_PARTICULAR"
 
     def identity(self, question: str, reply: str) -> IdentityReading:
         return self._call(self._identity_system, self._exchange(question, reply), IdentityReading)
 
     def outcome(self, node: Node, question: str, reply: str, options: Optional[dict] = None) -> str:
+        """Which ONE of a question's outcomes the reply STATES. The label licenses what is said next ('where will that
+        take place?' after `scheduled`), so it needs PROOF - the rep's words that state it - and it is the FINAL state
+        that counts. Sized by `apps/outcome_eval` on replies the large model wrote (hypotheticals, reversals, someone
+        else's situation): without proof 6.5% invented on the dev bank."""
         options = options or node.outcomes
         system = (_CONTEXT + f"The assistant's question was about: {node.topic}.\n"
-                  "Which ONE of these does the reply state?\n" + _lines(options)
-                  + "\nReturn that id as `outcome`, or \"\" when the reply states none of them clearly. Never guess.")
-        got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome
-        return got if got in options else ""
+                  "Which ONE of these does the reply STATE as how things stand NOW?\n" + _lines(options)
+                  + "\nJudge the FINAL situation: something planned and then cancelled, or decided and then reversed, counts as "
+                  "where it ENDED. A hypothetical ('if ...', 'would', 'might', 'once they ...') states NONE of them, and neither "
+                  "does the situation of a different doctor, account or patient. First copy the rep's exact words that state it "
+                  "(`quote`), then give its id (`outcome`). Return \"\" for both when the reply states none of them clearly. "
+                  "Never guess.")
+        got = self._call(system, self._exchange(question, reply), StatedReading)
+        return got.outcome if got.outcome in options and _in_reply(got.quote, reply) else ""
 
     def _makes_pointless(self, filed: Filed) -> bool:
         """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
