@@ -85,6 +85,9 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     record.events_open = events
     reading.acted = list(events)
     record.events_seen += [e for e in events if e not in record.events_seen]
+    for e in events:
+        if tree.events[e].repeatable and not tree.events[e].control:
+            record.event_words.setdefault(e, []).append(reply)
     if any(tree.events[e].control for e in events):
         return reading                                         # not an answer - and an identifier is never stored
 
@@ -115,7 +118,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         return reading
     # filed under another question and NOT under the one asked: it did not answer the one asked
     answered = has_content or (move == "answers" and reading.addresses_asked)
-    if move == "correction":
+    if move == "correction" or (node_id == "close" and reading.outcome != "yes" and reading.filed):
+        move = reading.move = "correction"                     # a change to the note at the close IS a correction
         record.corrections.append(reply)
     if reading.placement is not None:                          # patients can change at ANY point in the call
         before = (record.identified, record.started, [c.phase for c in record.cases], list(record.flags))
@@ -174,10 +178,9 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if reading.says_more and not reading.filed and node_id in tree.frame and reply not in record.unscripted:
         record.unscripted.append(reply)                        # 'yes, and also ...': the 'also' is kept word for word
     if node_id == "close" and reading.outcome == "yes":
-        if reading.says_more or reading.filed:
-            record.reopen = True                               # something was ADDED: said back, and the close is offered again
-        else:
-            record.closed = True
+        # 'yes, close it - and no training is needed': the rep SAID yes. What they added is kept and said back, and the
+        # note is closed; reading the whole recap out again (live gate) was the robot, not the listener.
+        record.closed = True
     return reading
 
 
@@ -371,8 +374,11 @@ class DebriefEngine:
         return out
 
     def signoff(self) -> str:
-        """The last spoken line once the rep has confirmed the note (a voice call must not end in silence)."""
-        return self._bridge("signoff", rep=self._slots()["rep"])
+        """The last spoken line once the rep has confirmed the note (a voice call must not end in silence). What the rep
+        ADDED while confirming ('yes - and no training is needed') is said back first, so they hear it was captured."""
+        last = getattr(self, "last_reading", None)
+        noted = self._bridge("noted", reflection=last.reflection) if (last is not None and last.says_more) else ""
+        return " ".join(x for x in (noted, self._bridge("signoff", rep=self._slots()["rep"])) if x)
 
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last

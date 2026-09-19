@@ -154,6 +154,7 @@ class Comprehender:
             "nothing says they are BCG-unresponsive yet.\nflags - ids that hold:\n" + _lines(tree.flags)
             + "\n  Vague possible or future patients are the `prospects` flag, never a case.\n"
             "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
+            "count_retracted: true when the rep says a count given earlier was WRONG without giving a new number.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
             _CONTEXT + "Copy who they met: hcp_name, last_name, account, location - exactly as said, \"\" when absent. When the "
@@ -182,7 +183,12 @@ class Comprehender:
             FAILURES["calls"] += 1
         try:
             out = self._llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
-            reading = out if isinstance(out, model) else model(**(out if isinstance(out, dict) else json.loads(out)))
+            if isinstance(out, str):
+                out = json.loads(out)
+            if isinstance(out, list):                  # a bare JSON list for a reading whose only list is its payload
+                lists = [k for k, f in model.model_fields.items() if "list" in str(f.annotation).lower()]
+                out = {lists[0]: out} if lists else {}
+            reading = out if isinstance(out, model) else model(**out)
         except Exception as exc:
             _failed(exc)
             return model()                     # unread: the walk simply goes on / asks again
@@ -199,13 +205,16 @@ class Comprehender:
         return f"Assistant asked: {question}\nRep replied: \"{reply}\"\n\nReturn the JSON."
 
     # ---- the scoped readings ----
-    def events(self, question: str, reply: str, followed_up: tuple[str, ...] = ()) -> list[str]:
+    def events(self, question: str, reply: str, followed_up: tuple[str, ...] = (), earlier: Optional[dict] = None) -> list[str]:
         # a SECOND, different adverse event later in the call must be followed up again
         note = (f"Already followed up earlier in this call: {', '.join(followed_up)}. Report one of these again ONLY if "
                 f"this reply describes a NEW, different occurrence - not the one already discussed.\n"
                 if followed_up else "")
         got = self._call(self._events_system, note + self._exchange(question, reply), EventsReading)
         out = [e for e in got.events if e in self.tree.events and self.tree.events[e].read_by == "events"]
+        for e in [e for e in out if e in (earlier or {}) and earlier[e]]:
+            if not self._is_new_occurrence(reply, earlier[e]):
+                out.remove(e)                     # the SAME adverse event mentioned again is not asked about a second time
         if "presence_check" in out and not self._is_presence_check(reply):
             out.remove("presence_check")          # a bare 'Yes.' was taken for 'are you there?'
         if "patient_identifier" in out and "[redacted" not in reply.lower():
@@ -228,6 +237,15 @@ class Comprehender:
         system = self.answers_system
         user = (f"The question was about: {topic}\n" if topic else "") + f'Question: "{strip_bridge(question)}"\nReply: "{reply}"'
         return self._call(system, user, AnswersReading).outcome.strip().upper() != "OTHER_SUBJECT"
+
+    def _is_new_occurrence(self, reply: str, before: list[str]) -> bool:
+        """A repeatable event (an adverse event, a product complaint) was already followed up: is this a DIFFERENT one?
+        (Live, 'has it been reported?' was asked three times because the rep mentioned the same infection again.)"""
+        system = ("Earlier in this call a sales rep reported something and the assistant followed it up. outcome = \"NEW_ONE\" "
+                  "only if the rep NOW describes a DIFFERENT occurrence - another patient, another symptom or problem, another "
+                  "time. outcome = \"SAME_AGAIN\" if they refer to the same one again, or to none. Return JSON.")
+        user = "Reported earlier:\n" + "\n".join(f'- "{b}"' for b in before[-3:]) + f'\nThe rep now said: "{reply}"'
+        return self._call(system, user, OutcomeReading).outcome.strip().upper() == "NEW_ONE"
 
     def _is_presence_check(self, reply: str) -> bool:
         system = ("outcome = \"PRESENCE_CHECK\" only if the words do nothing but check that someone is listening ('hello?', 'are you "
@@ -379,6 +397,10 @@ class Comprehender:
             return ""
         if self._guard is not None and self._guard(text) != text:
             return ""                  # restating a rep's claim would be the BOT making it: say the plain line
+        # the same faithfulness check the recap has: live, "For the approved patient, he's proceeding ..." was said back
+        # as "Noted - the visit is for the approved patient." An unfaithful restatement is dropped for the plain line.
+        if not self._faithful(reply, text):
+            return ""
         return text if text.endswith(".") else text + "."
 
     def summarise(self, topic: str, words: str) -> str:
@@ -456,7 +478,7 @@ class Comprehender:
         followed_up = tuple(e for e in record.events_seen if not self.tree.events[e].control)
         pool = self._pool
 
-        f_events = pool.submit(self.events, question, reply, followed_up)
+        f_events = pool.submit(self.events, question, reply, followed_up, dict(record.event_words))
         f_move = pool.submit(self.move, question, reply, record.summary(), topic)
         f_said = pool.submit(self.said, reply, tuple(record.facts)) if (walking or at_opener) else None
         f_waits = pool.submit(self.waits, reply)
@@ -536,13 +558,14 @@ class Comprehender:
         others = [f for f in hits if f.node != node_id][:3]
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
         replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
-                               or out.move == "correction")
+                               or out.move == "correction" or (node_id == "close" and out.outcome != "yes"))
         f_checks = [pool.submit(self._makes_pointless, f) for f in others]        # skipping a question: a second look
         f_place = pool.submit(self.placement, question, reply, record.summary()) if replace else None
         # A correction is filed against the question it CORRECTS, so the note (and the recap read back before
         # closing) carries the corrected words - "I've corrected that" with the old site still in the recap.
         f_fix = None
-        if out.move == "correction" and walking:
+        amends = node_id == "close" and out.outcome != "yes" and out.move in ("answers", "more_info")
+        if (out.move == "correction" or amends) and walking:
             recorded = {nid: self.tree.node(nid).topic for nid in record.said
                         if nid not in self.tree.frame and self.tree.node(nid) is not None and self.tree.node(nid).topic}
             f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None

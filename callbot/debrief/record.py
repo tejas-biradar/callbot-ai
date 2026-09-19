@@ -39,6 +39,7 @@ class PlacementReading(BaseModel):
     flags: list[str] = Field(default_factory=list, description="ids from the flag list")
     identified: Optional[int] = Field(None, description="patients identified, when a count is stated (the corrected number)")
     started: Optional[int] = Field(None, description="patients already started, when a count is stated")
+    count_retracted: bool = Field(False, description="the rep says a patient COUNT given earlier was WRONG, without giving a new number")
 
 
 class OutcomeReading(BaseModel):
@@ -185,6 +186,7 @@ class VisitRecord(BaseModel):
     others: list[dict] = Field(default_factory=list)          # other physicians the rep named: {name, matched (None = not looked up)}
     events_open: list[str] = Field(default_factory=list)
     events_seen: list[str] = Field(default_factory=list)
+    event_words: dict[str, list[str]] = Field(default_factory=dict)   # event -> the replies that raised it (same one again?)
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
@@ -213,6 +215,8 @@ class VisitRecord(BaseModel):
         for f in p.flags:
             if f in known_flags and f not in self.flags:
                 self.flags.append(f)
+        if p.count_retracted and p.identified is None:
+            self.identified = None                   # 'not 2 identified' with no new number: the old count is not read back
         self.identified = p.identified if p.identified is not None else self.identified
         self.started = p.started if p.started is not None else self.started
 
@@ -256,7 +260,8 @@ class VisitRecord(BaseModel):
         if "adverse_event" in self.events_seen:
             parts.append("An adverse event came up" + (f": {self.said['ae_reported'][-1].rstrip('.')}" if self.said.get("ae_reported") else ""))
         if self.unscripted:
-            parts.append(f"{len(self.unscripted)} other note" + ("s" if len(self.unscripted) > 1 else ""))
+            n = len(self.unscripted)
+            parts.append(f"I also noted {n} other point{'s' if n > 1 else ''} you mentioned")
         return ". ".join(parts) + "." if parts else ""
 
     def summary(self) -> str:

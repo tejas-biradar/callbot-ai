@@ -82,12 +82,14 @@
   "adverse_event": {
    "means": "a specific patient adverse event, side effect or tolerability problem, or a treatment hold / break because of one",
    "node": "ae_reported",
-   "repeatable": true
+   "repeatable": true,
+   "same_again": "a repeatable event is followed up again only for a NEW occurrence: the rep mentioning the same one again is checked by a second look against what they said before"
   },
   "product_quality": {
    "means": "a possible product quality problem: damaged shipment or box, device possibly compromised",
    "node": "pqc_reported",
-   "repeatable": true
+   "repeatable": true,
+   "same_again": "a repeatable event is followed up again only for a NEW occurrence: the rep mentioning the same one again is checked by a second look against what they said before"
   },
   "ae_education": {
    "means": "the reply uses the words AE, adverse event or side effect TOGETHER WITH education, training or management ('general AE management education'). A reply that never says AE / adverse event / side effect is never this - workflow, insertion or removal training alone is not",
@@ -458,7 +460,6 @@
       "g_patient_identified"
      ],
      "describes_patients": true,
-     "ask_always": true,
      "needs": [
       "flag:maintenance_phase"
      ]
@@ -567,7 +568,6 @@
         "identifier_case"
        ],
        "describes_patients": true,
-       "ask_always": true,
        "builds_on": {
         "What is the specific access or approval blocker right now?": {
          "assumes": "an access or approval blocker exists",
@@ -596,7 +596,6 @@
       }
      ],
      "describes_patients": true,
-     "ask_always": true,
      "needs": [
       "phase:B|phase:C"
      ]
@@ -611,7 +610,6 @@
      "informs": [
       "g_insertion_scheduled"
      ],
-     "ask_always": true,
      "tells": {
       "scheduled": "an insertion or dose IS scheduled or has a date",
       "not_scheduled": "nothing is scheduled yet"
@@ -700,7 +698,6 @@
       "g_insertion_scheduled"
      ],
      "describes_patients": true,
-     "ask_always": true,
      "tells": {
       "moving": "a particular next patient is moving toward scheduling or starting",
       "none_moving": "no patient is moving yet: nothing scheduled, timing or readiness still being confirmed"
@@ -834,7 +831,6 @@
       "t_future_patient"
      ],
      "describes_patients": true,
-     "ask_always": true,
      "needs": [
       "phase:U|flag:prospects"
      ]
@@ -850,7 +846,6 @@
      "informs": [
       "t_awareness"
      ],
-     "ask_always": true,
      "builds_on": {
       "What education or prep topics did the account ask to cover?": {
        "assumes": "the account asked for education",
@@ -882,7 +877,6 @@
      "informs": [
       "g_insertion_scheduled"
      ],
-     "ask_always": true,
      "tells": {
       "scheduled": "an insertion or dose IS scheduled or has a date",
       "not_scheduled": "nothing is scheduled yet"
@@ -919,7 +913,6 @@
       "t_consider_trigger"
      ],
      "describes_patients": true,
-     "ask_always": true,
      "builds_on": {
       "Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did {dr} raise another blocker?": {
        "assumes": "no candidate patient is on record",
@@ -1134,7 +1127,6 @@
       "maintenance_phase"
      ],
      "describes_patients": true,
-     "ask_always": true,
      "builds_on": {
       "Is that current patient continuing INLEXZO as planned, or is anything still on hold?": {
        "assumes": "exactly one patient is on treatment",
@@ -1206,7 +1198,6 @@
         "none"
        ],
        "describes_patients": true,
-       "ask_always": true,
        "builds_on": {
         "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?": {
          "assumes": "no candidate patient is on record",
@@ -1218,7 +1209,6 @@
       }
      ],
      "describes_patients": true,
-     "ask_always": true,
      "builds_on": {
       "Besides the current INLEXZO patient, did {dr} mention any other possible patients, and are they still on BCG or post BCG failure?": {
        "assumes": "exactly one patient is on treatment",
@@ -1248,7 +1238,6 @@
      "informs": [
       "g_insertion_scheduled"
      ],
-     "ask_always": true,
      "tells": {
       "scheduled": "an insertion or dose IS scheduled or has a date",
       "not_scheduled": "nothing is scheduled yet"
@@ -1372,7 +1361,6 @@
      "informs": [
       "g_insertion_scheduled"
      ],
-     "ask_always": true,
      "tells": {
       "scheduled": "an insertion or dose IS scheduled or has a date",
       "not_scheduled": "nothing is scheduled yet"
@@ -1482,9 +1470,10 @@
      "ask_always": true,
      "builds_on": {
       "Any challenge that could affect the upcoming insertion, like access, shipment, symptoms, or staff prep?": {
-       "assumes": "an insertion lies ahead",
+       "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
-        "not:outcome:decision_status=not_starting"
+        "not:outcome:decision_status=not_starting",
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
        ]
       },
       "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?": {
@@ -1494,21 +1483,24 @@
        ]
       },
       "Anything that could slow down the next insertion from here?": {
-       "assumes": "an insertion lies ahead",
+       "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
-        "not:outcome:decision_status=not_starting"
+        "not:outcome:decision_status=not_starting",
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
        ]
       },
       "Are there any challenges that could affect the upcoming procedure - like prior authorization, coverage, adverse event education, training, or shipment logistics?": {
-       "assumes": "a procedure lies ahead",
+       "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
-        "not:outcome:decision_status=not_starting"
+        "not:outcome:decision_status=not_starting",
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
        ]
       },
       "Are there any challenges that could impact the upcoming procedure, like cost, prior authorization, coverage, AE education, or logistics?": {
-       "assumes": "a procedure lies ahead",
+       "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
-        "not:outcome:decision_status=not_starting"
+        "not:outcome:decision_status=not_starting",
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
        ]
       },
       "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?": {
@@ -1518,9 +1510,10 @@
        ]
       },
       "Any procedure-related issue still open, or is the next insertion clear?": {
-       "assumes": "an insertion lies ahead",
+       "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
-        "not:outcome:decision_status=not_starting"
+        "not:outcome:decision_status=not_starting",
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
        ]
       }
      }

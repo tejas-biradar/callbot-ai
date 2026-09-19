@@ -542,19 +542,33 @@ def test_okay_after_a_line_that_asked_nothing_records_nothing_and_re_asks_nothin
     assert r.said == before and r.reask == "" and r.unanswered == []
 
 
-def test_a_yes_that_adds_something_does_not_close_the_note(tree):
-    from callbot.debrief.engine import fold
+def test_a_yes_that_adds_something_closes_the_note_and_keeps_what_was_added(tree, inv):
+    """'Yes, close it - and he also asked for the reimbursement guide': the addition used to be LOST. It is kept word for
+    word and said back in the sign-off. (Re-reading the whole recap and asking again, tried first, was the robot: the rep
+    had said yes - live-call gate.)"""
+    from callbot.debrief.engine import DebriefEngine, fold
     from callbot.debrief.record import TurnReading
-    r = identified([M(1)])
+    e = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz")
+    e.record = r = identified([M(1)])
     run(r, tree)                                                 # every question of the walk has been asked
     assert next_node(r, tree) == "close"
     words = "Yes - and he also asked for the reimbursement guide."
-    fold(r, tree, _Reads(TurnReading(outcome="yes", says_more=True, reflection="Noted - he asked for the reimbursement guide.")),
-         "close", "Should I close the note here?", words)
-    assert not r.closed and r.reopen and r.unscripted == [words]            # kept word for word, and the close is offered again
-    assert next_node(r, tree) == "close"
-    fold(r, tree, _Reads(TurnReading(outcome="yes")), "close", "Should I close the note here?", "Yes.")
-    assert r.closed
+    e.last_reading = fold(r, tree, _Reads(TurnReading(outcome="yes", says_more=True, reflection="Noted - he asked for the reimbursement guide.")),
+                          "close", "Should I close the note here?", words)
+    assert r.closed and r.unscripted == [words]
+    assert e.signoff() == "Noted - he asked for the reimbursement guide. Thanks Lauren. The note is closed."   # the record names the rep
+
+
+def test_anything_but_a_yes_at_the_close_is_a_change_to_the_note(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import Filed, TurnReading
+    r = identified([M(1), B(3)])
+    ask(r, "pipeline_barriers", reply="There was a one-week delay due to travel.")
+    run(r, tree)
+    reading = TurnReading(outcome="", move="answers", filed=[Filed(node="pipeline_barriers", quote="The barrier was limited chair time on Thursdays")])
+    fold(r, tree, _Reads(reading), "close", "Should I close the note here?", "Almost. The barrier was limited chair time on Thursdays.")
+    assert not r.closed and r.reopen and r.corrected == ["pipeline_barriers"]
+    assert "Barriers: The barrier was limited chair time on Thursdays" in r.recap(tree.recap)
 
 
 def test_a_yes_that_names_another_account_is_not_a_confirmation(tree):

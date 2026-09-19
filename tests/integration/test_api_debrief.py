@@ -154,10 +154,16 @@ def test_a_restatement_that_would_make_a_claim_is_never_spoken():
         def __init__(self, text): self.text = text
         def complete(self, **_): return self.text
 
+    class Faithful:                       # the reading model, here only asked whether the restatement is faithful
+        def __init__(self, verdict): self.verdict = verdict
+        def complete(self, response_model=None, **_): return response_model(outcome=self.verdict)
+
     guard = RulesPlusLLMCompliance().guard_output
     tree = DebriefTree.load()
-    claim = Comprehender(None, tree, cache_path=None, speaker=Speaker("Noted - INLEXZO is clinically proven and cures most patients."), guard=guard)
-    plain = Comprehender(None, tree, cache_path=None, speaker=Speaker("Noted - the ASC has no buy-and-bill process yet."), guard=guard)
+    claim = Comprehender(Faithful("FAITHFUL"), tree, cache_path=None, speaker=Speaker("Noted - INLEXZO is clinically proven and cures most patients."), guard=guard)
+    plain = Comprehender(Faithful("FAITHFUL"), tree, cache_path=None, speaker=Speaker("Noted - the ASC has no buy-and-bill process yet."), guard=guard)
+    twisted = Comprehender(Faithful("CHANGES_OR_ADDS"), tree, cache_path=None, speaker=Speaker("Noted - the visit is for the approved patient."), guard=guard)
+    assert twisted.reflect("For the approved patient, he is proceeding and likely starting next Tuesday.") == ""   # unfaithful: never spoken
     assert claim.reflect("He said it is clinically proven and cures most patients.") == ""
     assert plain.reflect("The ASC has no buy-and-bill process yet.") == "Noted - the ASC has no buy-and-bill process yet."
 
