@@ -61,7 +61,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     at_opener = node_id in tree.placement_at
     has_content = bool(reading.outcome
                        or (at_opener and reading.placement and (reading.placement.cases or reading.placement.flags))
-                       or (reading.identity and (reading.identity.hcp_name or reading.identity.account)))
+                       or (reading.identity and (reading.identity.hcp_name or reading.identity.account))
+                       or (reading.match is not None and reading.match.verdict != "UNCLEAR"))
     events = []
     for e in reading.events:
         ev = tree.events[e]
@@ -146,9 +147,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     record.said.setdefault(node_id, []).append(reply)
     if reading.outcome or reading.tells:
         record.outcomes[node_id] = reading.outcome or reading.tells
-    if node_id == "id_confirm_match" and reading.identity is not None and (
-            reading.outcome != "yes" or _names_another(reading.identity, record.identity)):
-        _rep_wins(record, reading)
+    if node_id in ("id_confirm_match", "id_what_differs") and reading.match is not None:
+        _rep_wins(record, reading.match)
     elif node_id == "id_spell_last" and reading.identity is not None and reading.identity.last_name:
         record.identity.last_name = reading.identity.last_name      # the spelling settles the last name
     if node_id in ("closing_insights", "other_hcps_names") and reading.identity is not None:
@@ -156,13 +156,9 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         for name in names:                                     # OTHER physicians: never merged into who was visited
             if name and name.lower() not in [o["name"].lower() for o in record.others]:
                 record.others.append({"name": name, "matched": None})
-    elif reading.identity is not None and not (node_id == "id_confirm_match" and not record.identity.match_rejected):
+    elif reading.identity is not None and node_id not in ("id_confirm_match", "id_what_differs"):
         ident, got = record.identity, reading.identity
         ident.last_name = ident.last_name or got.last_name     # 'Dr. Shah' said first stands; a later 'shah gouse' does not move it
-        if node_id == "id_what_differs" and (got.hcp_name or got.account or got.location):
-            ident.gave_detail = True
-            ident.doctor_changed = ident.doctor_changed or bool(got.hcp_name)
-            ident.location = "" if got.account and not got.location else ident.location
         ident.hcp_name = got.hcp_name or ident.hcp_name
         ident.has_first_and_last_name = ident.has_first_and_last_name or got.has_first_and_last_name
         ident.account = got.account or ident.account
@@ -182,31 +178,24 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     return reading
 
 
-def _names_another(got, ident) -> bool:
-    """The reply names an account or a doctor that is NOT the one just offered (names compared as names)."""
-    from rapidfuzz import fuzz
-
-    def other(said: str, offered: str) -> bool:
-        return bool(said and offered) and fuzz.token_set_ratio(said.lower(), offered.lower()) < 70
-    return other(got.account, ident.account) or other(got.hcp_name.lower().replace("dr.", "").replace("doctor", ""),
-                                                      ident.hcp_name.lower().replace("dr.", "").replace("doctor", ""))
-
-
-def _rep_wins(record: VisitRecord, reading: TurnReading) -> None:
-    """The rep did not confirm the roster match. What they say replaces it; the roster's version is kept for the log."""
-    ident, got = record.identity, reading.identity
-    gave = bool(got.hcp_name or got.account or got.location)
-    if got.hcp_name and not _names_another(got, ident):
-        got.hcp_name = ""                                      # 'no, Dr. Fulton is at Boston Medical': the same doctor
-    if reading.outcome != "no" and not gave:
-        return                                                 # neither a no nor another version: it is asked once more
+def _rep_wins(record: VisitRecord, match) -> None:
+    """THE REP'S WORD WINS. What the reply to the roster match MEANS (a `MatchReading`) is applied: whatever the rep
+    gives replaces the roster's version, which is kept for the log. Nothing here compares strings."""
+    ident = record.identity
+    if match.verdict in ("CONFIRMS", "UNCLEAR"):
+        return                                                 # confirmed below / asked once more
     ident.roster = ident.roster or " at ".join(x for x in (ident.hcp_name, ident.where()) if x)
-    ident.match_rejected, ident.gave_detail = True, gave
-    if got.hcp_name:                                           # another doctor altogether
-        ident.doctor_changed, ident.last_name = True, got.last_name
-        ident.has_first_and_last_name = got.has_first_and_last_name
-    if got.account or got.hcp_name:
-        ident.location = ""                                    # the roster's city belongs to the roster's account
+    ident.match_rejected = True
+    ident.gave_detail = ident.gave_detail or bool(match.doctor or match.account or match.location)
+    if match.verdict == "OTHER_DOCTOR" and match.doctor:
+        ident.doctor_changed, ident.hcp_name, ident.last_name = True, match.doctor, ""
+        ident.has_first_and_last_name = len(match.doctor.replace("Dr.", " ").replace("Doctor", " ").split()) >= 2
+        ident.account, ident.location = match.account, match.location      # the roster's place belonged to the roster's doctor
+    else:                                                      # the SAME doctor, somewhere else
+        if match.account:
+            ident.account, ident.location = match.account, match.location  # the roster's city belonged to the roster's account
+        elif match.location:
+            ident.location = match.location                    # same account, another office or city
 
 
 def _ordinal(n: int) -> str:
@@ -341,6 +330,7 @@ class DebriefEngine:
                 ident = self.record.identity
                 ident.hcp_name, ident.account = hit.get("name") or ident.hcp_name, hit.get("account") or ident.account
                 ident.location, ident.has_first_and_last_name = hit.get("location") or ident.location, True
+                ident.roster_doctor, ident.roster_account, ident.roster_location = ident.hcp_name, ident.account, ident.location
             self.record.asked.append("id_lookup")
             after = self._next()
             return f"{line} {strip_ack(after)}" if after else line

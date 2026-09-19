@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import callbot.apps.api as api  # noqa: E402
 from callbot.config import Settings  # noqa: E402
-from callbot.debrief.record import Case, Filed, IdentityReading, PlacementReading, TurnReading  # noqa: E402
+from callbot.debrief.record import Case, Filed, IdentityReading, MatchReading, PlacementReading, TurnReading  # noqa: E402
 
 
 class ScriptedReadings:
@@ -169,7 +169,7 @@ class RejectsTheMatch(ScriptedReadings):
 
     def read(self, node_id, question, reply, record) -> TurnReading:
         if node_id == "id_confirm_match":
-            return TurnReading(outcome="no", identity=IdentityReading(account="boston medical center"))
+            return TurnReading(outcome="no", match=MatchReading(verdict="SAME_DOCTOR_OTHER_PLACE", account="boston medical center"))
         if node_id == "id_city_state":
             return TurnReading(identity=IdentityReading(location="Boston, MA"))
         if node_id == "id_confirm_as_provided":

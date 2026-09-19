@@ -429,9 +429,9 @@ def _at_the_roster_match() -> VisitRecord:
 
 def test_a_rep_who_names_another_account_is_never_asked_the_same_confirmation_again(tree):
     from callbot.debrief.engine import fold
-    from callbot.debrief.record import IdentityReading, TurnReading
+    from callbot.debrief.record import MatchReading, TurnReading
     r = _at_the_roster_match()
-    reading = TurnReading(outcome="no", identity=IdentityReading(account="boston medical center"))
+    reading = TurnReading(outcome="no", match=MatchReading(verdict="SAME_DOCTOR_OTHER_PLACE", account="boston medical center"))
     fold(r, tree, _Reads(reading), "id_confirm_match", "I found Dr. Matthew Fulton ...", "no account is boston medical center")
     i = r.identity
     assert i.match_rejected and i.gave_detail and not i.doctor_changed and not i.confirmed
@@ -445,11 +445,15 @@ def test_a_rep_who_names_another_account_is_never_asked_the_same_confirmation_ag
 
 def test_a_bare_no_to_the_roster_match_asks_what_is_different(tree):
     from callbot.debrief.engine import fold
-    from callbot.debrief.record import IdentityReading, TurnReading
+    from callbot.debrief.record import MatchReading, TurnReading
     r = _at_the_roster_match()
-    fold(r, tree, _Reads(TurnReading(outcome="no", identity=IdentityReading())), "id_confirm_match", "I found ...", "no")
+    fold(r, tree, _Reads(TurnReading(outcome="no", match=MatchReading(verdict="REJECTS_NO_DETAIL"))), "id_confirm_match", "I found ...", "no")
     assert r.identity.match_rejected and not r.identity.gave_detail
     assert next_node(r, tree, Env(roster_match=True)) == "id_what_differs"
+    told = TurnReading(match=MatchReading(verdict="SAME_DOCTOR_OTHER_PLACE", account="Boston Medical Center"))
+    fold(r, tree, _Reads(told), "id_what_differs", "What should I change?", "the account - it is Boston Medical Center")
+    assert r.identity.gave_detail and r.identity.account == "Boston Medical Center" and not r.identity.doctor_changed
+    assert next_node(r, tree, Env(roster_match=True)) == "id_city_state"
 
 
 def test_a_spelled_last_name_settles_how_the_doctor_is_addressed(tree, inv):
@@ -554,15 +558,26 @@ def test_a_yes_that_adds_something_does_not_close_the_note(tree):
 
 
 def test_a_yes_that_names_another_account_is_not_a_confirmation(tree):
+    """What the reply MEANS decides - a reading, never a name-similarity score ('Yes, UroGroup' scored 48 and was a
+    rejection; 'no, Dr. Fulton is at Boston Medical' became a different doctor; 'yes, but at their Mason office' was
+    confirmed at Cincinnati - independent review 2026-09-19)."""
     from callbot.debrief.engine import fold
-    from callbot.debrief.record import IdentityReading, TurnReading
-    r = _at_the_roster_match()
-    reading = TurnReading(outcome="yes", identity=IdentityReading(account="Boston Medical Center"))
-    fold(r, tree, _Reads(reading), "id_confirm_match", "I found Dr. Matthew Fulton ...", "yes that's him but he is at Boston Medical Center now")
-    assert r.identity.match_rejected and not r.identity.confirmed and r.identity.account == "Boston Medical Center"
-    same = _at_the_roster_match()
-    fold(same, tree, _Reads(TurnReading(outcome="yes", identity=IdentityReading(account="the uro group"))), "id_confirm_match", "I found ...", "yes, the Uro Group")
-    assert same.identity.confirmed and not same.identity.match_rejected
+    from callbot.debrief.record import MatchReading, TurnReading
+
+    def reply(match, outcome):
+        r = _at_the_roster_match()
+        fold(r, tree, _Reads(TurnReading(outcome=outcome, match=match)), "id_confirm_match", "I found Dr. Matthew Fulton ...", "...")
+        return r.identity
+
+    moved = reply(MatchReading(verdict="SAME_DOCTOR_OTHER_PLACE", account="Boston Medical Center"), "no")
+    assert moved.match_rejected and not moved.confirmed and not moved.doctor_changed          # the SAME doctor: still his record
+    assert moved.hcp_name == "Dr. Matthew Fulton" and moved.account == "Boston Medical Center" and moved.location == ""
+    office = reply(MatchReading(verdict="SAME_DOCTOR_OTHER_PLACE", location="Mason"), "no")
+    assert office.match_rejected and office.account == "The Uro Group" and office.location == "Mason"   # not logged at Cincinnati
+    same = reply(MatchReading(verdict="CONFIRMS"), "yes")                                       # 'Yes, UroGroup'
+    assert same.confirmed and not same.match_rejected
+    other = reply(MatchReading(verdict="OTHER_DOCTOR", doctor="Dr. Amy Lee", account="Mercy Urology"), "no")
+    assert other.doctor_changed and other.hcp_name == "Dr. Amy Lee" and other.account == "Mercy Urology" and other.location == ""
 
 
 def test_a_cut_off_reply_read_as_resume_still_reaches_its_clarification(tree):

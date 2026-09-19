@@ -63,6 +63,17 @@ class StatedReading(BaseModel):
     outcome: str = Field("", description='one id from the list, or "" when the reply states none of them')
 
 
+MATCH_VERDICTS = ("CONFIRMS", "SAME_DOCTOR_OTHER_PLACE", "OTHER_DOCTOR", "REJECTS_NO_DETAIL", "UNCLEAR")
+
+
+class MatchReading(BaseModel):
+    """What the rep's reply to a roster match MEANS. Field order: what differs is written before the verdict."""
+    doctor: str = Field("", description="ONLY if the rep says they met a DIFFERENT doctor: that doctor's name as said, else ''")
+    account: str = Field("", description="ONLY if the rep gives a DIFFERENT account / practice / hospital than offered: its name as said, else ''")
+    location: str = Field("", description="ONLY if the rep gives a DIFFERENT city, office or site than offered: as said, else ''")
+    verdict: str = Field("UNCLEAR", description="one of the verdicts named in the instruction")
+
+
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
     last_name: str = Field("", description="the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''")
@@ -103,6 +114,7 @@ class TurnReading(BaseModel):
     says_more: bool = False               # a CLOSED question's reply that says more than its answer
     filed_outcomes: dict[str, str] = Field(default_factory=dict)   # a volunteered answer to a question WITH outcomes: which one
     identity: Optional[IdentityReading] = None
+    match: Optional[MatchReading] = None  # the reply to the roster match (or to 'what should I change?'), by meaning
     filed: list[Filed] = Field(default_factory=list)
     said: list[SaidFact] = Field(default_factory=list)   # facts the reply states, each with the rep's words as proof
     changed_record: bool = False          # a correction that really changed something
@@ -130,6 +142,9 @@ class Identity(BaseModel):
     gave_detail: bool = False             # ...and they said what is different (a doctor, an account, a place)
     doctor_changed: bool = False          # a different doctor than the roster match: nobody's record may be written
     roster: str = ""                      # what the roster had, kept for the call log
+    roster_doctor: str = ""               # the match as OFFERED (the rep's reply is read against exactly this)
+    roster_account: str = ""
+    roster_location: str = ""
 
     def who(self) -> str:
         name = _as_written(self.hcp_name)

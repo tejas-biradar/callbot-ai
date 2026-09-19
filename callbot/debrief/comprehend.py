@@ -30,13 +30,13 @@ from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (AnswersReading, FaithReading, StatedReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+from callbot.debrief.record import (MATCH_VERDICTS, AnswersReading, FaithReading, MatchReading, StatedReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
                                     PlacementReading, RouteReading, SaidFact, SaidReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
 _CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a visit to a urologist "
             "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
-_IDENTITY_INTAKE = ("id_who", "id_name", "id_what_differs", "id_spell_last", "id_city_state", "other_hcps_names")
+_IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
 _WORD = re.compile(r"[a-z0-9]+")
 
 
@@ -287,6 +287,30 @@ class Comprehender:
     def identity(self, question: str, reply: str) -> IdentityReading:
         return self._call(self._identity_system, self._exchange(question, reply), IdentityReading)
 
+    def match_reply(self, offered_doctor: str, offered_account: str, offered_location: str, reply: str) -> MatchReading:
+        """What the rep's reply to the roster match MEANS - decided by reading it, never by comparing strings. Every
+        value it returns must be the rep's own words. Sized by `apps/identity_eval`."""
+        system = ("A note-taking assistant looked a doctor up and offered the match to a sales rep: the doctor, the account and "
+                  "its place. Read the rep's reply.\n"
+                  "verdict = \"CONFIRMS\": the rep agrees it is that doctor at that account and place - also when they repeat the "
+                  "same account or place in other words or abbreviated ('yes, UroGroup', 'yep, the Cincinnati one').\n"
+                  "verdict = \"SAME_DOCTOR_OTHER_PLACE\": it IS that doctor, but at another account, practice, hospital, office "
+                  "or city than offered ('no, Dr. Fulton is at Boston Medical', 'yes, but at their Mason office'). Give what "
+                  "differs in `account` and/or `location`, in the rep's words.\n"
+                  "verdict = \"OTHER_DOCTOR\": the rep met a DIFFERENT doctor. Give that doctor in `doctor`, and the account or "
+                  "place if the rep gives one.\n"
+                  "verdict = \"REJECTS_NO_DETAIL\": the rep says the match is wrong without saying what is.\n"
+                  "verdict = \"UNCLEAR\": none of these. Leave `doctor`, `account` and `location` empty unless the rep gives a "
+                  "DIFFERENT one than offered. Return JSON.")
+        user = (f"Offered - doctor: {offered_doctor or '?'}; account: {offered_account or '?'}; place: {offered_location or '?'}\n"
+                f'The rep replied: "{reply}"')
+        got = self._call(system, user, MatchReading)
+        got.verdict = got.verdict.strip().upper() if got.verdict.strip().upper() in MATCH_VERDICTS else "UNCLEAR"
+        for field in ("doctor", "account", "location"):
+            if getattr(got, field) and not _in_reply(getattr(got, field), reply):
+                setattr(got, field, "")                        # only the rep's own words are ever taken
+        return got
+
     def outcome(self, node: Node, question: str, reply: str, options: Optional[dict] = None) -> str:
         """Which ONE of a question's outcomes the reply STATES. The label licenses what is said next ('where will that
         take place?' after `scheduled`), so it needs PROOF - the rep's words that state it - and it is the FINAL state
@@ -424,6 +448,8 @@ class Comprehender:
         f_scoped = None
         if at_opener:
             f_scoped = pool.submit(self.placement, question, reply)
+        elif node_id in ("id_confirm_match", "id_what_differs"):
+            pass                                       # read by MEANING below (match_reply), not as a bare yes / no
         elif node is not None and node.outcomes:
             f_scoped = pool.submit(self.outcome, node, question, reply)
         elif node_id in _IDENTITY_INTAKE:
@@ -431,7 +457,10 @@ class Comprehender:
         f_answers = pool.submit(self.answers, question, reply, topic) if open_question else None
         # "no, account is Boston Medical Center": the reply to the roster match may carry the rep's own version
         # ...and 'one of his partners, Dr. Lee, also had a patient' names the other physician before being asked
-        f_ident = pool.submit(self.identity, question, reply) if node_id in ("id_confirm_match", "closing_insights") else None
+        f_ident = pool.submit(self.identity, question, reply) if node_id == "closing_insights" else None
+        ident = record.identity
+        offered = (ident.roster_doctor or ident.hcp_name, ident.roster_account or ident.account, ident.roster_location or ident.location)
+        f_match = pool.submit(self.match_reply, *offered, reply) if node_id in ("id_confirm_match", "id_what_differs") else None
         # an open question whose answer ALSO tells us something later questions build on (scheduled or not ...)
         f_tells = pool.submit(self.outcome, node, question, reply, node.tells) if (open_question and node.tells) else None
         f_spoken = pool.submit(self.reflect, reply) if walking and len(reply.split()) >= 5 else None
@@ -465,6 +494,10 @@ class Comprehender:
         out.tells = f_tells.result() if f_tells is not None else ""
         if f_ident is not None:
             out.identity = f_ident.result()
+        if f_match is not None:
+            out.match = f_match.result()
+            if node_id == "id_confirm_match":          # the node's yes / no, derived from what the reply MEANS
+                out.outcome = {"CONFIRMS": "yes", "UNCLEAR": ""}.get(out.match.verdict, "no")
         hits = f_route.result() if f_route is not None else []
         out.ms_wave1 = int((time.perf_counter() - t0) * 1000)
 
