@@ -60,6 +60,7 @@ class FaithReading(BaseModel):
 class IdentityReading(BaseModel):
     hcp_name: str = Field("", description="the doctor's name exactly as said, if any")
     last_name: str = Field("", description="the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''")
+    other_names: list[str] = Field(default_factory=list, description="every OTHER physician the rep names, one full name per item; [] is normal")
     has_first_and_last_name: bool = False
     account: str = ""
     location: str = ""
@@ -94,6 +95,7 @@ class TurnReading(BaseModel):
     outcome: str = ""
     tells: str = ""                       # an OPEN question's answer, also read against the node's `tells`
     says_more: bool = False               # a CLOSED question's reply that says more than its answer
+    filed_outcomes: dict[str, str] = Field(default_factory=dict)   # a volunteered answer to a question WITH outcomes: which one
     identity: Optional[IdentityReading] = None
     filed: list[Filed] = Field(default_factory=list)
     said: list[SaidFact] = Field(default_factory=list)   # facts the reply states, each with the rep's words as proof
@@ -157,6 +159,8 @@ class VisitRecord(BaseModel):
     reask_free: bool = False                                  # ...because the rep asked / drifted / corrected, not evaded
     reasked: list[str] = Field(default_factory=list)
     unanswered: list[str] = Field(default_factory=list)
+    not_asked: list[str] = Field(default_factory=list)        # no wording of it could be said honestly (never: 'not answered')
+    others: list[dict] = Field(default_factory=list)          # other physicians the rep named: {name, matched (None = not looked up)}
     events_open: list[str] = Field(default_factory=list)
     events_seen: list[str] = Field(default_factory=list)
     wants_to_stop: bool = False

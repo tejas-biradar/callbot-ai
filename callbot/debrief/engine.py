@@ -126,6 +126,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
             record.unanswered.remove(f.node)
         if f.node == record.reask:
             record.reask, record.reask_free = "", False
+        if reading.filed_outcomes.get(f.node):
+            record.outcomes[f.node] = reading.filed_outcomes[f.node]
         if move == "correction":                               # the rep's latest words on that question
             reading.changed_record = True
             if f.node not in record.corrected:
@@ -149,7 +151,12 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         _rep_wins(record, reading)
     elif node_id == "id_spell_last" and reading.identity is not None and reading.identity.last_name:
         record.identity.last_name = reading.identity.last_name      # the spelling settles the last name
-    if reading.identity is not None and not (node_id == "id_confirm_match" and not record.identity.match_rejected):
+    if node_id in ("closing_insights", "other_hcps_names") and reading.identity is not None:
+        names = list(reading.identity.other_names) or ([reading.identity.hcp_name] if node_id == "other_hcps_names" and reading.identity.hcp_name else [])
+        for name in names:                                     # OTHER physicians: never merged into who was visited
+            if name and name.lower() not in [o["name"].lower() for o in record.others]:
+                record.others.append({"name": name, "matched": None})
+    elif reading.identity is not None and not (node_id == "id_confirm_match" and not record.identity.match_rejected):
         ident, got = record.identity, reading.identity
         ident.last_name = ident.last_name or got.last_name     # 'Dr. Shah' said first stands; a later 'shah gouse' does not move it
         if node_id == "id_what_differs" and (got.hcp_name or got.account or got.location):
@@ -286,7 +293,15 @@ class DebriefEngine:
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
             return f"{prefix} {again}".strip(), ""
-        bare = self.inv.render(node_id, slots, rng=self._rng, only=self.tree.wordings(node_id, self.record.present(), self.record))
+        bare = None
+        for tier in self.tree.tiers(node_id, self.record.present(), self.record):
+            try:                                      # a tier nobody can fill (an unknown pronoun) must not lose the question
+                bare = self.inv.render(node_id, slots, rng=self._rng, only=tier)
+                break
+            except KeyError:
+                continue
+        if bare is None:
+            raise KeyError(f"{node_id}: no wording can be said")
         if node_id == "close":
             if reading is not None and reading.outcome == "no" and not prefix:
                 return self._bridge("correct_what"), ""         # the pending question stays the close
@@ -307,13 +322,18 @@ class DebriefEngine:
                 # No wording of this question can be filled from what is known. A live call never dies
                 # on that: the question is skipped, the gap is on record, the walk goes on.
                 self.record.asked.append(node_id)
-                self.record.unanswered.append(node_id)
+                self.record.not_asked.append(node_id)             # NOT 'unanswered': the rep was never asked
         else:
             return None
         if bare and node_id not in RE_ASKS_PENDING and node_id != "id_lookup":
             self._pending_line = strip_ack(bare)
             self._asked_as[node_id] = self._pending_line
         self._last = (node_id, line)
+        if node_id == "id_lookup" and self.record.others and self.record.asked.count("id_lookup") >= 1:
+            for o in self.record.others:               # the OTHER physicians are really looked up: 'I found matches' must be true
+                if o.get("matched") is None:
+                    o["matched"] = (bool(self.env.lookup_name(o["name"])) if callable(self.env.lookup_name)
+                                    else self.env.others_matched)
         if node_id == "id_lookup" and callable(self.env.lookup) and self.record.asked.count("id_lookup") == 0:
             hit = self.env.lookup(self.record.identity)
             self.env.roster_match, self.roster_hit = hit is not None, hit
@@ -385,7 +405,7 @@ class ReplaySystem:
 
     def _run(self, script: Script, seq: list[str]) -> None:
         record = VisitRecord(rep_name=script.rep)
-        env = Env(roster_match="id_spell_last" not in seq)
+        env = Env(roster_match="id_spell_last" not in seq, others_matched="other_hcps_confirm" in seq)
         walkable = self.tree.branch_node_ids()
         preds, told = [], []
         for i, t in enumerate(script.turns):
@@ -400,6 +420,9 @@ class ReplaySystem:
             if pred != seq[i] and pred == record.reask:
                 record.reask = ""                  # the script moved on; so does the replay
             fold(record, self.tree, self.comprehender, seq[i], t.ai, t.user)
+            if seq[i] == "id_lookup":
+                for o in record.others:
+                    o["matched"] = env.others_matched if o.get("matched") is None else o["matched"]
         self.preds[script.id], self.records[script.id], self.told[script.id] = preds, record, told
 
     def prepare(self, scripts: list[Script], labels: dict[str, list[str]]) -> None:

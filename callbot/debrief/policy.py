@@ -27,6 +27,9 @@ class Env:
     roster_match: Optional[bool] = None
     # live: callable(identity) -> {name, account, location, hcp_id} or None
     lookup: Optional[object] = None
+    # live: callable(name) -> bool, for OTHER physicians the rep names; replay: what the script says happened
+    lookup_name: Optional[object] = None
+    others_matched: Optional[bool] = None
 
 
 def pending_question(record: VisitRecord) -> str:

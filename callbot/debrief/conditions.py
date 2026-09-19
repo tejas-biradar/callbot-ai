@@ -13,6 +13,8 @@ wording (`builds_on`) takes for granted, as conditions over what the record KNOW
     phase:<X> / flag:<f>     a patient is placed on that funnel phase / that flag is set
     not:<condition>          the opposite
     a|b                      either
+    known:<field>            the record holds that field (identified, started, hcp_name, account, location, match_rejected)
+    single:<phase>           exactly ONE patient is placed on that phase ('that current patient' with five on treatment)
     unverifiable             nothing on the record can vouch for it: never said live (the scripts still match it)
 
 A list of conditions holds when ALL of them hold. No model is called here: selection is deterministic.
@@ -22,7 +24,10 @@ from __future__ import annotations
 
 from typing import Iterable
 
-KINDS = ("said", "outcome", "answered", "event", "phase", "flag")
+KINDS = ("said", "outcome", "answered", "event", "phase", "flag", "known", "single")
+CONVERSATIONAL = ("said", "outcome", "answered", "event")   # what the rep SAID in this call - only that makes a wording more specific
+KNOWN = ("identified", "started", "hcp_name", "account", "location", "match_rejected",
+         "others_named", "others_all_matched", "others_two")     # other physicians the rep named / the roster lookup found
 
 
 def holds(cond: str, record, present: set[str]) -> bool:
@@ -45,7 +50,27 @@ def holds(cond: str, record, present: set[str]) -> bool:
         return arg in record.events_seen
     if kind in ("phase", "flag"):
         return arg in present
+    if kind == "known" and arg.startswith("others_"):
+        others = record.others
+        return {"others_named": bool(others), "others_two": len(others) == 2,
+                "others_all_matched": bool(others) and all(o.get("matched") is True for o in others)}.get(arg, False)
+    if kind == "known":
+        value = getattr(record, arg, None) if arg in ("identified", "started") else getattr(record.identity, arg, None)
+        return value is not None and value != "" and value is not False
+    if kind == "single":
+        cases = [c for c in record.cases if c.phase == arg]
+        return bool(cases) and sum(c.count or 1 for c in cases) == 1
     return False                                   # an unknown condition never licenses a claim
+
+
+def specificity(conds: Iterable[str]) -> int:
+    """How much of what the rep SAID a wording builds on (position conditions license, they do not rank)."""
+    def kind(part: str) -> str:
+        part = part.strip()
+        while part.startswith("not:"):
+            part = part[4:]
+        return part.partition(":")[0]
+    return sum(1 for c in conds or [] if any(kind(part) in CONVERSATIONAL for part in c.split("|")))
 
 
 def all_hold(conds: Iterable[str], record, present: set[str]) -> bool:
@@ -76,7 +101,9 @@ def problems(cond: str, tree) -> list[str]:
                 known = set(node.outcomes) | set(node.tells)
                 out += [f"'{cond}': '{v.strip()}' is not an outcome of {node.id}" for v in arg.partition("=")[2].split(",")
                         if v.strip() not in known]
-        elif kind == "phase" and arg not in tree.phases:
+        elif kind == "known" and arg not in KNOWN:
+            out.append(f"'{cond}': the record has no field '{arg}'")
+        elif kind in ("phase", "single") and arg not in tree.phases:
             out.append(f"'{cond}': no phase '{arg}'")
         elif kind == "flag" and arg not in tree.flags and arg != "identifier_case":
             out.append(f"'{cond}': no flag '{arg}'")

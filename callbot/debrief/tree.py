@@ -119,41 +119,57 @@ class DebriefTree:
         """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""
         return next((n for n in self.nodes() if n.id == nid or (n.besides or {}).get("id") == nid), None)
 
-    def wordings(self, nid: str, present: set[str], record=None) -> list[str]:
-        """The wordings of this question that may be SAID now: those of the first applicable branch that holds it,
-        minus every wording whose `builds_on` the record cannot vouch for - and of what is left, the most specific
-        (the one building on the most that WAS said). With no record (tools, tests) every wording is returned.
-        [] means the question cannot be worded honestly right now; the walk then passes over it."""
-        from callbot.debrief.conditions import all_hold
+    def _source(self, nid: str, present: set[str]):
+        """(ask, builds_on) of this question as it stands in the first applicable branch that holds it (a question asked
+        in several branches carries branch-specific wordings), else wherever it is defined."""
         from callbot.debrief.policy import applies
-        source = None
         for b in self.branches:
             if applies(b.applies, present):
                 for top in b.nodes:
                     for n in top.walk():
                         if n.id == nid:
-                            source = (n.ask, n.builds_on)
-                        elif (n.besides or {}).get("id") == nid:
-                            source = (n.besides.get("ask") or [], n.besides.get("builds_on") or {})
-                        if source:
-                            break
-                    if source:
-                        break
-            if source:
-                break
+                            return n.ask, n.builds_on
+                        if (n.besides or {}).get("id") == nid:
+                            return n.besides.get("ask") or [], n.besides.get("builds_on") or {}
+        n = self.frame.get(nid) or self.node(nid)
+        if n is None:
+            return None
+        if (n.besides or {}).get("id") == nid:
+            return n.besides.get("ask") or [], n.besides.get("builds_on") or {}
+        return n.ask, n.builds_on
+
+    def wordings(self, nid: str, present: set[str], record=None) -> list[str]:
+        """The wordings of this question that may be SAID now: those of the first applicable branch that holds it,
+        minus every wording whose `builds_on` the record cannot vouch for - and of what is left, the most specific
+        (the one building on the most that WAS said). With no record (tools, tests) every wording is returned.
+        [] means the question cannot be worded honestly right now; the walk then passes over it."""
+        source = self._source(nid, present)
         if source is None:
-            n = self.frame.get(nid) or self.node(nid)
-            if n is None:
-                return []
-            alt = n.besides if (n.besides or {}).get("id") == nid else None
-            source = ((alt.get("ask") or [], alt.get("builds_on") or {}) if alt else (n.ask, n.builds_on))
+            return []
         ask, builds_on = source
         if record is None:
             return list(ask)
-        ok = [(len((builds_on.get(w) or {}).get("needs") or []), w) for w in ask
-              if all_hold((builds_on.get(w) or {}).get("needs"), record, present)]
-        top = max((k for k, _ in ok), default=0)
-        return [w for k, w in ok if k == top]
+        tiers = self._eligible(ask, builds_on, record, present)
+        return list(tiers[0][1]) if tiers else []
+
+    @staticmethod
+    def _eligible(ask, builds_on, record, present) -> list[tuple[int, list[str]]]:
+        """[(specificity, wordings)] most specific first. Only what the rep SAID makes a wording more specific
+        (`said:`, `outcome:`, `answered:`); a position condition (`phase:`, `flag:`, `event:`, `known:`) licenses a wording
+        without ranking it above a plain one - else every loaded wording would always beat the plain ones."""
+        from callbot.debrief.conditions import all_hold, specificity
+        tiers: dict[int, list[str]] = {}
+        for w in ask:
+            needs = (builds_on.get(w) or {}).get("needs") or []
+            if all_hold(needs, record, present):
+                tiers.setdefault(specificity(needs), []).append(w)
+        return sorted(tiers.items(), reverse=True)
+
+    def tiers(self, nid: str, present: set[str], record) -> list[list[str]]:
+        """The wordings that may be said now, as tiers from most to least specific: a tier whose wordings cannot be
+        filled (an unknown pronoun) must not lose the QUESTION - the next tier is tried."""
+        src = self._source(nid, present)
+        return [ws for _k, ws in self._eligible(src[0], src[1], record, present)] if src else []
 
     def branch_node_ids(self) -> set[str]:
         return {n.id for b in self.branches for top in b.nodes for n in top.walk()}

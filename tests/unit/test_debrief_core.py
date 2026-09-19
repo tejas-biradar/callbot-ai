@@ -635,3 +635,127 @@ def test_having_to_go_ends_the_call_even_when_the_words_sound_like_wait_a_minute
     out = fold(r, tree, _Reads(TurnReading(events=["hold_on"], move="stop")), "pipeline_next_status", "What is the status?",
                "Let me end the note there because I've got another meeting starting in a minute.")
     assert r.wants_to_stop and out.acted == [] and next_node(r, tree) == "close"
+
+
+# ---- a question can ALWAYS be asked (independent review 2026-09-19: strict rendering silently lost a question whose
+#      only wording needed a pronoun the bot never has, and the log said 'not answered') ----
+
+ALWAYS_KNOWN = {"rep", "dr", "dr_full", "account"}
+
+
+def test_every_question_in_every_branch_has_a_wording_that_can_always_be_said(tree):
+    raw = json.loads(Path(DEFAULT_PATH).read_text(encoding="utf-8"))
+    bad = []
+
+    def walk(nodes, branch):
+        for n in nodes:
+            free = [w for w in n["ask"] if not ((n.get("builds_on") or {}).get(w) or {}).get("needs")]
+            sayable = [w for w in free if set(__import__("re").findall(r"\{(\w+)\}", w)) <= ALWAYS_KNOWN]
+            if not sayable and not n.get("needs"):
+                bad.append(f"{branch}/{n['id']}: no wording that stands on its own AND needs no optional slot")
+            walk(n.get("children") or [], branch)
+
+    for b in raw["branches"]:
+        walk(b["nodes"], b["id"])
+    assert not bad, "\n".join(bad)
+
+
+def test_a_tier_nobody_can_fill_does_not_lose_the_question(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    e = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz")
+    e.record = identified([M(1)])
+    e.record.identity.hcp_name, e.record.identity.last_name = "Dr. Lawrence Kim", "Kim"
+    ask(e.record, "current_patient_status")
+    ask(e.record, "other_patients", "none")
+    assert next_node(e.record, tree) == "no_candidate_barrier"
+    line, _ = e._say("no_candidate_barrier")                     # its first wording needs {he}; the bot has no pronoun
+    assert "Doctor Kim" in line and "{he}" not in line
+    assert e.record.not_asked == [] and e.record.unanswered == []
+
+
+
+# ---- independent review 2026-09-19: QUESTIONS are gated by what was said, and no prose 'guarantee' licenses a wording ----
+
+def test_no_wording_rests_on_a_prose_guarantee_or_an_open_note(tree):
+    raw = json.loads(Path(DEFAULT_PATH).read_text(encoding="utf-8"))
+    loose = []
+
+    def walk(nodes):
+        for n in nodes:
+            for w, e in (n.get("builds_on") or {}).items():
+                if not e.get("needs"):
+                    loose.append(f"{n['id']}: '{w[:50]}' declares an assumption and checks nothing")
+                if "guaranteed_by" in e or "open" in e:
+                    loose.append(f"{n['id']}: '{w[:50]}' still carries a prose guarantee / open note")
+            walk(n.get("children") or [])
+
+    walk(raw["frame"])
+    for b in raw["branches"]:
+        walk(b["nodes"])
+    assert not loose, "\n".join(loose)
+
+
+def test_a_doctor_who_decided_against_is_not_walked_through_scheduling(tree, inv):
+    """Reviewer's call: 'he chose cystectomy, that is final' - and the bot still asked about the insertion and its site."""
+    r = identified([B(1)])
+    order = run(r, tree, {"decision_status": "not_starting"})
+    assert "insertion_scheduled" not in order and "site_and_support" not in order
+    assert "access_blocker" in order and "profile_criteria" in order          # the reason and the HCP profile are still asked
+    at_reason = identified([B(1)])
+    ask(at_reason, "decision_status", "not_starting")
+    assert tree.wordings("access_blocker", at_reason.present(), at_reason) == ["What is the main reason {dr} is not starting INLEXZO for that case?"]
+    sweep = tree.wordings("challenge_sweep", r.present(), r)
+    assert sweep == ["Any other challenges or concerns to note for this account?"]   # no 'upcoming insertion'
+
+
+def test_the_outcome_of_a_volunteered_decision_is_on_record(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import Filed, PlacementReading, TurnReading
+    r = VisitRecord(rep_name="Lauren Reyes", ready=True)
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match"):
+        ask(r, n)
+    r.identity.confirmed = True
+    reading = TurnReading(placement=PlacementReading(cases=[B(1)]),
+                          filed=[Filed(node="decision_status", quote="he chose cystectomy, that is final")],
+                          filed_outcomes={"decision_status": "not_starting"})
+    fold(r, tree, _Reads(reading), "opener_broad", "What came up?", "One eligible patient, but he chose cystectomy, that is final.")
+    assert r.outcomes["decision_status"] == "not_starting"
+    assert "insertion_scheduled" not in run(r, tree)
+
+
+def test_that_current_patient_is_only_said_of_ONE_patient(tree):
+    one, five = identified([M(1)]), identified([M(5)])
+    singular = "Is that current patient continuing INLEXZO as planned, or is anything still on hold?"
+    assert singular in tree.wordings("current_patient_status", one.present(), one)
+    assert tree.wordings("current_patient_status", five.present(), five) == ["Are the patients on INLEXZO continuing as planned, or is anything on hold?"]
+
+
+def test_the_earlier_count_is_only_mentioned_when_a_count_is_on_record(tree):
+    r = identified([M(1), B(2)])
+    assert "What changed since the earlier count?" not in tree.wordings("pipeline_next_status", r.present(), r)
+    r.identified, r.started = 3, 1
+    assert "What changed since the earlier count?" in tree.wordings("pipeline_next_status", r.present(), r)
+
+
+def test_matches_for_other_physicians_are_only_claimed_after_a_lookup_found_them(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = identified([], flags=["no_current_patients", "rep_unsure"])      # the branch where the scripts ask for closing insights
+    visited = r.identity.hcp_name
+    for _ in range(12):
+        if (n := next_node(r, tree)) == "closing_insights":
+            break
+        ask(r, n)
+    assert next_node(r, tree) == "closing_insights"
+    told = TurnReading(outcome="other_physicians", identity=IdentityReading(other_names=["Dr. Amy Lee"]))
+    fold(r, tree, _Reads(told), "closing_insights", "Any additional insights?", "One of his partners, Dr. Amy Lee, also has a patient.")
+    assert r.identity.hcp_name == visited and [o["name"] for o in r.others] == ["Dr. Amy Lee"]   # never merged into who was visited
+    assert next_node(r, tree) == "id_lookup"                       # her name was given: it is not asked for again
+    ask(r, "id_lookup")
+    r.others[0]["matched"] = False
+    assert next_node(r, tree) != "other_hcps_confirm"              # not found: nothing is claimed
+    r.others[0]["matched"] = True
+    assert next_node(r, tree) == "other_hcps_confirm"
+    assert tree.wordings("other_hcps_confirm", r.present(), r) == ["I found them in the roster - are those the physicians you meant?"]
+    r.others.append({"name": "Dr. Raj Patel", "matched": True})
+    assert "I found matches for both physicians - are those the same two physicians you meant?" in tree.wordings("other_hcps_confirm", r.present(), r)

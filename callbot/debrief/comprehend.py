@@ -158,6 +158,7 @@ class Comprehender:
         self._identity_system = (
             _CONTEXT + "Copy who they met: hcp_name, last_name, account, location - exactly as said, \"\" when absent. When the "
             "rep SPELLS a name letter by letter, write the name those letters make ('s-h-a-h' -> Shah). "
+            "other_names = every OTHER physician the rep names besides the one visited. "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
         self.second_look_system = SECOND_LOOK_SYSTEM
@@ -407,7 +408,8 @@ class Comprehender:
             f_scoped = pool.submit(self.identity, question, reply)
         f_answers = pool.submit(self.answers, question, reply, topic) if open_question else None
         # "no, account is Boston Medical Center": the reply to the roster match may carry the rep's own version
-        f_ident = pool.submit(self.identity, question, reply) if node_id == "id_confirm_match" else None
+        # ...and 'one of his partners, Dr. Lee, also had a patient' names the other physician before being asked
+        f_ident = pool.submit(self.identity, question, reply) if node_id in ("id_confirm_match", "closing_insights") else None
         # an open question whose answer ALSO tells us something later questions build on (scheduled or not ...)
         f_tells = pool.submit(self.outcome, node, question, reply, node.tells) if (open_question and node.tells) else None
         f_spoken = pool.submit(self.reflect, reply) if walking and len(reply.split()) >= 5 else None
@@ -476,8 +478,17 @@ class Comprehender:
         say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more) else "")
         f_reflect = restate(say_back) if say_back else None
         out.filed = [f for f, ok in zip(others, f_checks) if ok.result()]
+        # A volunteered answer to a question whose follow-ups DEPEND on the answer ('he chose cystectomy, that is final'):
+        # which outcome it states is read too, else the walk would go on as if nothing had been decided.
+        f_out = {}
+        for f in out.filed:
+            n = self.tree.node(f.node)
+            if n is not None and (n.outcomes or n.tells):
+                q = re.sub(r"\{\w+\}", "the doctor", n.ask[0])
+                f_out[f.node] = pool.submit(self.outcome, n, q, f.quote, n.outcomes or n.tells)
         if f_fix is not None:
             out.filed = f_fix.result()[:2]
+        out.filed_outcomes = {k: v for k, v in ((k, fut.result()) for k, fut in f_out.items()) if v}
         if f_place is not None:
             out.placement = f_place.result()
         if f_reflect is not None:

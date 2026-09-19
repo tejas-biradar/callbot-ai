@@ -59,7 +59,7 @@ class DebriefCall:
         except Exception:
             pass
         self.engine = DebriefEngine(runtime.tree, runtime.inv, runtime.comprehender, rep_name=rep_name,
-                                    env=Env(lookup=self._lookup), richness=richness)
+                                    env=Env(lookup=self._lookup, lookup_name=self._lookup_name), richness=richness)
         self.transcript: list[tuple[str, str]] = []
         self.turn_ms: list[int] = []
         self.read_ms: list[int] = []
@@ -90,6 +90,11 @@ class DebriefCall:
             return None
         account, location = self._account(best.id)
         return {"hcp_id": best.id, "name": best.name, "account": account, "location": location}
+
+    def _lookup_name(self, name: str) -> bool:
+        """Is another physician the rep named among the rep's own HCPs?"""
+        from callbot.debrief.record import Identity
+        return self._lookup(Identity(hcp_name=name)) is not None
 
     # ---- the call ----
     def open(self) -> str:
@@ -245,6 +250,7 @@ class DebriefCall:
         notes = identity_notes + notes
         notes += [f"unscripted: {u}" for u in rec.unscripted] + [f"correction: {c}" for c in rec.corrections]
         notes += [f"not answered: {tree.node(n).topic}" for n in rec.unanswered if tree.node(n) is not None]
+        notes += [f"NOT ASKED (no wording of it could be said): {tree.node(n).topic}" for n in rec.not_asked if tree.node(n) is not None]
         inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id or f"unmatched:{ident.who()}", rep_id=self.rep_id, date=date.today().isoformat(),
                             products_discussed=[self.rt.product_id] if self.rt.product_id else [],
                             key_points=rec.recap(tree.recap, self.engine.summaries()), objections=barriers, notes=notes,

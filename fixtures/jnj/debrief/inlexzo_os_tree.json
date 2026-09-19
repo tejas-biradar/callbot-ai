@@ -1,5 +1,5 @@
 {
- "schema_version": "2.1",
+ "schema_version": "2.2",
  "id": "inlexzo_os_debrief_tree",
  "product_id": "brand_inlexzo",
  "roles": [
@@ -187,13 +187,9 @@
     "Just to confirm - did you mean no challenges, or were you starting to mention one?"
    ],
    "informs": [],
-   "builds_on": {
-    "Just to confirm - did you mean no challenges, or were you starting to mention one?": {
-     "assumes": "the rep had just said something ambiguous or incomplete about challenges; the topic of challenges had already been brought up",
-     "needs": [],
-     "guaranteed_by": "asked only when a reply to a challenges question was cut off (event `fragment`, `only_after`)"
-    }
-   }
+   "needs": [
+    "event:fragment"
+   ]
   },
   {
    "id": "no_identifiers",
@@ -203,13 +199,9 @@
     "I can't capture patient names or identifiers. Can you restate the case without any identifying details?"
    ],
    "informs": [],
-   "builds_on": {
-    "I can't capture patient names or identifiers. Can you restate the case without any identifying details?": {
-     "assumes": "the rep described a specific patient case; the rep included patient names or other identifying details",
-     "needs": [],
-     "guaranteed_by": "asked only when the patient-identifier event fired"
-    }
-   }
+   "needs": [
+    "event:patient_identifier"
+   ]
   },
   {
    "id": "id_who",
@@ -251,39 +243,7 @@
     "One moment while I check the physician record.",
     "One moment while I check the target list."
    ],
-   "informs": [],
-   "builds_on": {
-    "Give me a second to check the HCP roster for that HCP.": {
-     "assumes": "the rep referred to a specific HCP already under discussion",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    },
-    "Give me a second to check the target list for that HCP.": {
-     "assumes": "the rep identified a specific HCP being discussed",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    },
-    "Let me check the physician record for that physician.": {
-     "assumes": "a specific physician was already being discussed or identified",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    },
-    "Let me check the target list for that physician.": {
-     "assumes": "there is a target list; the physician is on or being discussed in relation to that target list",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    },
-    "Give me a second to check the account records for that HCP.": {
-     "assumes": "the rep named a doctor",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    },
-    "Let me check the HCP roster for that physician.": {
-     "assumes": "the rep named a doctor",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep named the doctor"
-    }
-   }
+   "informs": []
   },
   {
    "id": "id_confirm_match",
@@ -307,13 +267,9 @@
     "What should I change - the doctor or the account?"
    ],
    "why": "The rep said the roster match is wrong without saying what is. The domain scripts never show a rejected match (the rep says yes in 1,280 of 1,280), so this wording is a draft.",
-   "builds_on": {
-    "What should I change - the doctor or the account?": {
-     "assumes": "the rep said the roster match is wrong",
-     "needs": [],
-     "guaranteed_by": "asked only after the rep rejected the roster match without saying what differs"
-    }
-   }
+   "needs": [
+    "known:match_rejected"
+   ]
   },
   {
    "id": "id_spell_last",
@@ -377,26 +333,11 @@
     "c_notable_issue"
    ],
    "builds_on": {
-    "Because an AE was mentioned, has that been reported through the required process?": {
-     "assumes": "an AE was mentioned earlier in the call",
-     "needs": [],
-     "guaranteed_by": "asked only when the adverse-event event fired on the rep's own words"
-    },
     "Because the treatment hold was tied to an AE concern, has it been reported through the required safety process?": {
      "assumes": "there was a treatment hold; the treatment hold was tied to an AE concern",
      "needs": [
       "unverifiable"
      ]
-    },
-    "Has the adverse event been reported through the appropriate company channel?": {
-     "assumes": "an adverse event was mentioned",
-     "needs": [],
-     "guaranteed_by": "asked only when the adverse-event event fired on the rep's own words"
-    },
-    "Since an AE came up, has it been reported through the company process?": {
-     "assumes": "an AE came up earlier in the call",
-     "needs": [],
-     "guaranteed_by": "asked only when the adverse-event event fired on the rep's own words"
     },
     "Since the patient was put on hold due to an AE-type concern, has that been reported through the company process?": {
      "assumes": "a patient was put on hold; the hold was due to an AE-type concern",
@@ -404,7 +345,10 @@
       "unverifiable"
      ]
     }
-   }
+   },
+   "needs": [
+    "event:adverse_event"
+   ]
   },
   {
    "id": "pqc_reported",
@@ -422,18 +366,11 @@
      "needs": [
       "unverifiable"
      ]
-    },
-    "Has the possible product complaint been reported through the appropriate company channel?": {
-     "assumes": "a possible product complaint was mentioned",
-     "needs": [],
-     "guaranteed_by": "asked only when the product-quality event fired on the rep's own words"
-    },
-    "Since a possible product quality issue came up, has it been reported through the company process?": {
-     "assumes": "a possible product quality issue came up",
-     "needs": [],
-     "guaranteed_by": "asked only when the product-quality event fired on the rep's own words"
     }
-   }
+   },
+   "needs": [
+    "event:product_quality"
+   ]
   },
   {
    "id": "ae_education_clarify",
@@ -448,16 +385,6 @@
    ],
    "informs": [],
    "builds_on": {
-    "Just to confirm, was that general AE education only, with no specific event to report?": {
-     "assumes": "the rep had mentioned AE education; the rep had said something that needed confirmation as possibly being general AE education rather than a specific reportable event",
-     "needs": [],
-     "guaranteed_by": "asked only when the AE-education event fired on the rep's own words"
-    },
-    "Was that only general AE management education, not a specific adverse event?": {
-     "assumes": "the rep mentioned AE management education; the rep referred to it as 'that' education earlier",
-     "needs": [],
-     "guaranteed_by": "asked only when the AE-education event fired on the rep's own words"
-    },
     "Was that general AE education separate from the AE you already mentioned?": {
      "assumes": "the rep already mentioned an AE; the rep mentioned general AE education",
      "needs": [
@@ -470,7 +397,10 @@
       "unverifiable"
      ]
     }
-   }
+   },
+   "needs": [
+    "event:ae_education"
+   ]
   },
   {
    "id": "blocker_step",
@@ -483,13 +413,9 @@
     "c_np_drilldown",
     "c_access_barrier"
    ],
-   "builds_on": {
-    "Which step was creating the issue?": {
-     "assumes": "there was an issue; the rep had already described multiple steps or a process with identifiable steps",
-     "needs": [],
-     "guaranteed_by": "asked only when the vague-process-issue event fired after a barrier question"
-    }
-   }
+   "needs": [
+    "event:vague_process_issue"
+   ]
   },
   {
    "id": "close",
@@ -506,13 +432,6 @@
    "outcomes": {
     "yes": "a clear yes / confirmation",
     "no": "a clear no"
-   },
-   "builds_on": {
-    "Are we ready to wrap up this note?": {
-     "assumes": "the note has content",
-     "needs": [],
-     "guaranteed_by": "asked only once the walk has nothing left to ask"
-    }
    }
   }
  ],
@@ -539,13 +458,9 @@
      ],
      "describes_patients": true,
      "ask_always": true,
-     "builds_on": {
-      "When you say maintenance phase, is that BCG maintenance, and is this patient post BCG failure or still responding on BCG?": {
-       "assumes": "the rep said \"maintenance phase\"; the rep referred to a specific patient",
-       "needs": [],
-       "guaranteed_by": "asked only when the rep's opener was read as 'maintenance phase'"
-      }
-     }
+     "needs": [
+      "flag:maintenance_phase"
+     ]
     }
    ]
   },
@@ -570,13 +485,9 @@
       "g_patient_identified"
      ],
      "describes_patients": true,
-     "builds_on": {
-      "For that additional patient, are they post BCG failure or still on BCG?": {
-       "assumes": "an additional patient was mentioned earlier",
-       "needs": [],
-       "guaranteed_by": "the `evaluating` branch opens only with a patient under evaluation on record next to one on treatment"
-      }
-     }
+     "needs": [
+      "phase:U"
+     ]
     },
     {
      "id": "addl_patient_barrier",
@@ -593,13 +504,9 @@
       "c_scheduling_barrier"
      ],
      "describes_patients": true,
-     "builds_on": {
-      "Any access, ordering, or scheduling barrier for that additional patient?": {
-       "assumes": "an additional patient was mentioned earlier",
-       "needs": [],
-       "guaranteed_by": "the `evaluating` branch opens only with a patient under evaluation on record next to one on treatment"
-      }
-     }
+     "needs": [
+      "phase:U"
+     ]
     }
    ]
   },
@@ -640,7 +547,8 @@
        "topic": "what exactly the access or approval blocker is",
        "ask": [
         "What is the specific access or approval blocker right now?",
-        "What is holding that case back right now?"
+        "What is holding that case back right now?",
+        "What is the main reason {dr} is not starting INLEXZO for that case?"
        ],
        "informs": [
         "c_np_primary_barrier",
@@ -667,27 +575,30 @@
          ]
         },
         "What is holding that case back right now?": {
-         "assumes": "a case exists and is not moving forward",
-         "needs": [],
-         "guaranteed_by": "asked only after the decision was read as delaying, not starting or undecided"
+         "assumes": "the decision was read as delaying or undecided",
+         "needs": [
+          "outcome:decision_status=delaying,undecided",
+          "not:said:access_issue_raised"
+         ]
+        },
+        "What is the main reason {dr} is not starting INLEXZO for that case?": {
+         "assumes": "the decision was read as not starting",
+         "needs": [
+          "outcome:decision_status=not_starting",
+          "not:said:access_issue_raised"
+         ]
         }
-       }
+       },
+       "needs": [
+        "outcome:decision_status=delaying,undecided,not_starting|said:access_issue_raised"
+       ]
       }
      ],
      "describes_patients": true,
      "ask_always": true,
-     "builds_on": {
-      "For that case, is {dr} proceeding with INLEXZO, delaying, not starting, or still undecided?": {
-       "assumes": "a specific case was mentioned earlier",
-       "needs": [],
-       "guaranteed_by": "the `eligible` branch opens only with an eligible or decided patient on record"
-      },
-      "Is {dr} proceeding with INLEXZO, delaying, not starting, or still undecided for that case?": {
-       "assumes": "a specific case was mentioned earlier",
-       "needs": [],
-       "guaranteed_by": "the `eligible` branch opens only with an eligible or decided patient on record"
-      }
-     }
+     "needs": [
+      "phase:B|phase:C"
+     ]
     },
     {
      "id": "insertion_scheduled",
@@ -703,7 +614,10 @@
      "tells": {
       "scheduled": "an insertion or dose IS scheduled or has a date",
       "not_scheduled": "nothing is scheduled yet"
-     }
+     },
+     "needs": [
+      "not:outcome:decision_status=not_starting"
+     ]
     },
     {
      "id": "site_and_support",
@@ -735,7 +649,10 @@
         "outcome:insertion_scheduled=scheduled"
        ]
       }
-     }
+     },
+     "needs": [
+      "not:outcome:decision_status=not_starting"
+     ]
     },
     {
      "id": "insertion_support",
@@ -789,19 +706,10 @@
      },
      "builds_on": {
       "What changed since the earlier count?": {
-       "assumes": "an earlier count was mentioned",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with identified and started counts on record"
-      },
-      "What is the status of the next identified patients?": {
-       "assumes": "there are next identified patients; the rep previously mentioned identified patients",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with identified and started counts on record"
-      },
-      "Which patient is moving next, and what is still pending?": {
-       "assumes": "more than one patient was discussed; at least one patient was described as moving forward/in progress; there are remaining outstanding items or steps for that patient",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with identified and started counts on record"
+       "assumes": "a patient count is on record",
+       "needs": [
+        "known:identified"
+       ]
       }
      }
     },
@@ -867,11 +775,6 @@
        "needs": [
         "outcome:pipeline_next_status=moving|outcome:insertion_scheduled=scheduled"
        ]
-      },
-      "What support, if any, did they ask for before the procedure?": {
-       "assumes": "a procedure is ahead",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with patients identified and not yet started on record"
       }
      }
     },
@@ -893,14 +796,11 @@
      "describes_patients": true,
      "builds_on": {
       "Any barriers or delays to starting INLEXZO for the {nth} or {nth2} patient?": {
-       "assumes": "a {nth} patient was mentioned; a {nth2} patient was mentioned; starting INLEXZO for those patients was discussed or implied as a plan/possibility",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with counts on record; the ordinals are filled from those counts, and only when they name exactly the two patients not yet started"
-      },
-      "Any barriers or delays to starting INLEXZO for the next patients?": {
-       "assumes": "there are next patients expected to start INLEXZO",
-       "needs": [],
-       "guaranteed_by": "the `pipeline` branch opens only with counts on record; the ordinals are filled from those counts, and only when they name exactly the two patients not yet started"
+       "assumes": "both counts are on record (the ordinals come from them)",
+       "needs": [
+        "known:identified",
+        "known:started"
+       ]
       }
      }
     }
@@ -934,20 +834,17 @@
      ],
      "describes_patients": true,
      "ask_always": true,
-     "builds_on": {
-      "Just to confirm, are any of those patients BCG-unresponsive now, or are they still being watched on BCG?": {
-       "assumes": "the rep previously mentioned multiple patients",
-       "needs": [],
-       "guaranteed_by": "the `prospects` branch opens only with patients being watched on record"
-      }
-     }
+     "needs": [
+      "phase:U|flag:prospects"
+     ]
     },
     {
      "id": "education_topics",
      "level": 3,
      "topic": "which education or prep topics the account asked for",
      "ask": [
-      "What education or prep topics did the account ask to cover?"
+      "What education or prep topics did the account ask to cover?",
+      "Did the account ask for any education or prep topics?"
      ],
      "informs": [
       "t_awareness"
@@ -955,9 +852,10 @@
      "ask_always": true,
      "builds_on": {
       "What education or prep topics did the account ask to cover?": {
-       "assumes": "the account asked to cover some education or prep topics",
-       "needs": [],
-       "open": "assumes the account asked for education; nothing verifies it yet"
+       "assumes": "the account asked for education",
+       "needs": [
+        "unverifiable"
+       ]
       }
      }
     },
@@ -1023,9 +921,10 @@
      "ask_always": true,
      "builds_on": {
       "Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did {dr} raise another blocker?": {
-       "assumes": "there is currently no confirmed INLEXZO candidate",
-       "needs": [],
-       "guaranteed_by": "asked only when no candidate patient is on record"
+       "assumes": "no candidate patient is on record",
+       "needs": [
+        "flag:no_current_patients|outcome:other_patients=none"
+       ]
       }
      }
     },
@@ -1051,7 +950,8 @@
        "level": 3,
        "topic": "the other physicians' full names",
        "ask": [
-        "For those other two physicians, what are their full names?"
+        "For those other two physicians, what are their full names?",
+        "Can you give me the full name of each other physician you mentioned?"
        ],
        "informs": [],
        "when": [
@@ -1060,11 +960,15 @@
        "describes_patients": true,
        "builds_on": {
         "For those other two physicians, what are their full names?": {
-         "assumes": "the rep mentioned two other physicians; those physicians were referenced earlier without giving their full names",
-         "needs": [],
-         "open": "'two' physicians is assumed; only 'other physicians were mentioned' is verified"
+         "assumes": "exactly two other physicians, names not given yet",
+         "needs": [
+          "unverifiable"
+         ]
         }
-       }
+       },
+       "needs": [
+        "not:known:others_named"
+       ]
       },
       {
        "id": "id_lookup",
@@ -1093,45 +997,17 @@
         "other_physicians"
        ],
        "again": true,
-       "builds_on": {
-        "Give me a second to check the HCP roster for that HCP.": {
-         "assumes": "the rep referred to a specific HCP already under discussion",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        },
-        "Give me a second to check the target list for that HCP.": {
-         "assumes": "the rep identified a specific HCP being discussed",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        },
-        "Let me check the physician record for that physician.": {
-         "assumes": "a specific physician was already being discussed or identified",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        },
-        "Let me check the target list for that physician.": {
-         "assumes": "there is a target list; the physician is on or being discussed in relation to that target list",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        },
-        "Give me a second to check the account records for that HCP.": {
-         "assumes": "the rep named a doctor",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        },
-        "Let me check the HCP roster for that physician.": {
-         "assumes": "the rep named a doctor",
-         "needs": [],
-         "guaranteed_by": "asked only after the rep named the doctor"
-        }
-       }
+       "needs": [
+        "known:others_named"
+       ]
       },
       {
        "id": "other_hcps_confirm",
        "level": 3,
        "topic": "the roster matches for the other physicians",
        "ask": [
-        "I found matches for both physicians - are those the same two physicians you meant?"
+        "I found matches for both physicians - are those the same two physicians you meant?",
+        "I found them in the roster - are those the physicians you meant?"
        ],
        "informs": [],
        "when": [
@@ -1144,18 +1020,23 @@
        "describes_patients": true,
        "builds_on": {
         "I found matches for both physicians - are those the same two physicians you meant?": {
-         "assumes": "the rep previously referred to two physicians",
-         "needs": [],
-         "open": "'two' physicians is assumed; only 'other physicians were mentioned' is verified"
+         "assumes": "exactly two other physicians were named and both were found",
+         "needs": [
+          "known:others_two"
+         ]
         }
-       }
+       },
+       "needs": [
+        "known:others_all_matched"
+       ]
       },
       {
        "id": "other_hcps_status",
        "level": 3,
        "topic": "how those physicians' patients are proceeding",
        "ask": [
-        "For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?"
+        "For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?",
+        "For those physicians, are their INLEXZO patients proceeding as planned, or are there any barriers or delays?"
        ],
        "informs": [],
        "when": [
@@ -1164,9 +1045,10 @@
        "describes_patients": true,
        "builds_on": {
         "For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?": {
-         "assumes": "the rep previously mentioned two doctors; the rep previously referred to those two doctors specifically; the rep previously indicated patients for each of the two doctors; the rep previously indicated those patients were expected to receive insertions",
-         "needs": [],
-         "open": "'two' doctors is assumed; only 'other physicians were mentioned' is verified"
+         "assumes": "exactly two doctors with insertion patients",
+         "needs": [
+          "unverifiable"
+         ]
         }
        }
       },
@@ -1175,7 +1057,8 @@
        "level": 3,
        "topic": "where the most recent insertion took place and whether support was needed",
        "ask": [
-        "For the most recent insertion - where did it occur, and was any day-of support needed?"
+        "For the most recent insertion - where did it occur, and was any day-of support needed?",
+        "Was there a recent insertion at the account - and if so, where, and was any day-of support needed?"
        ],
        "informs": [],
        "when": [
@@ -1184,9 +1067,10 @@
        "describes_patients": true,
        "builds_on": {
         "For the most recent insertion - where did it occur, and was any day-of support needed?": {
-         "assumes": "there was a most recent insertion; the rep previously mentioned an insertion",
-         "needs": [],
-         "open": "a recent insertion is assumed"
+         "assumes": "a recent insertion took place",
+         "needs": [
+          "unverifiable"
+         ]
         }
        }
       },
@@ -1195,14 +1079,23 @@
        "level": 3,
        "topic": "challenges affecting upcoming procedures at the account",
        "ask": [
-        "Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?"
+        "Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?",
+        "Any challenges at the account, like prior authorization, coverage, shipment, or training - or none right now?"
        ],
        "informs": [],
        "when": [
         "other_physicians"
        ],
        "ask_always": true,
-       "describes_patients": true
+       "describes_patients": true,
+       "builds_on": {
+        "Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?": {
+         "assumes": "procedures are coming up at the account",
+         "needs": [
+          "unverifiable"
+         ]
+        }
+       }
       }
      ],
      "ask_always": true,
@@ -1229,7 +1122,8 @@
      "level": 1,
      "topic": "whether the current patient is continuing as planned or on hold",
      "ask": [
-      "Is that current patient continuing INLEXZO as planned, or is anything still on hold?"
+      "Is that current patient continuing INLEXZO as planned, or is anything still on hold?",
+      "Are the patients on INLEXZO continuing as planned, or is anything on hold?"
      ],
      "informs": [
       "g_treatment_ongoing",
@@ -1242,11 +1136,15 @@
      "ask_always": true,
      "builds_on": {
       "Is that current patient continuing INLEXZO as planned, or is anything still on hold?": {
-       "assumes": "a current patient was mentioned; the patient was described as being on INLEXZO; there was a plan for the patient to continue INLEXZO; there may have been some hold or delay affecting the patient's treatment",
-       "needs": [],
-       "guaranteed_by": "the branch opens only with a patient on treatment on record"
+       "assumes": "exactly one patient is on treatment",
+       "needs": [
+        "single:M"
+       ]
       }
-     }
+     },
+     "needs": [
+      "phase:M"
+     ]
     },
     {
      "id": "other_patients",
@@ -1254,7 +1152,8 @@
      "topic": "whether any other possible patients were mentioned",
      "ask": [
       "Besides the current INLEXZO patient, did {dr} mention any other possible patients, and are they still on BCG or post BCG failure?",
-      "Besides the current INLEXZO patient, did {dr} mention any other possible patients, or only this patient continuing?"
+      "Besides the current INLEXZO patient, did {dr} mention any other possible patients, or only this patient continuing?",
+      "Besides the patients already on INLEXZO, did {dr} mention any other possible patients?"
      ],
      "informs": [
       "t_future_patient",
@@ -1271,7 +1170,8 @@
        "level": 2,
        "topic": "the main barrier before those patients are considered",
        "ask": [
-        "For those other possible patients, what would be the main barrier before {dr} considers INLEXZO?"
+        "For those other possible patients, what would be the main barrier before {dr} considers INLEXZO?",
+        "What is the main barrier for {dr} using INLEXZO when a future patient becomes eligible?"
        ],
        "informs": [
         "t_future_barriers"
@@ -1282,9 +1182,10 @@
        "describes_patients": true,
        "builds_on": {
         "For those other possible patients, what would be the main barrier before {dr} considers INLEXZO?": {
-         "assumes": "the rep mentioned other possible patients; the rep indicated Dr. would need to consider INLEXZO for those patients",
-         "needs": [],
-         "guaranteed_by": "asked after 'other possible patients, not ready yet', or in the `prospects` branch where watched patients are on record"
+         "assumes": "the rep spoke of other possible patients",
+         "needs": [
+          "outcome:other_patients=not_ready|flag:prospects|phase:U"
+         ]
         }
        }
       },
@@ -1293,7 +1194,8 @@
        "level": 2,
        "topic": "whether it is simply no candidates, or another blocker",
        "ask": [
-        "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?"
+        "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?",
+        "Any barriers right now that are preventing {dr} from starting INLEXZO on a new patient, or is it simply no eligible patients at the moment?"
        ],
        "informs": [
         "t_future_barriers",
@@ -1306,9 +1208,10 @@
        "ask_always": true,
        "builds_on": {
         "Is the barrier for additional patients simply no confirmed BCG-unresponsive candidates right now, or did {he} raise another blocker?": {
-         "assumes": "there could be additional patients; the rep had already discussed a barrier affecting additional patients; the rep had already indicated there are currently no confirmed BCG-unresponsive candidates right now as a possible barrier; the doctor may have raised a blocker during the visit",
-         "needs": [],
-         "guaranteed_by": "asked only when no candidate patient is on record"
+         "assumes": "no candidate patient is on record",
+         "needs": [
+          "flag:no_current_patients|outcome:other_patients=none"
+         ]
         }
        }
       }
@@ -1317,23 +1220,29 @@
      "ask_always": true,
      "builds_on": {
       "Besides the current INLEXZO patient, did {dr} mention any other possible patients, and are they still on BCG or post BCG failure?": {
-       "assumes": "there is a current INLEXZO patient",
-       "needs": [],
-       "guaranteed_by": "the branch opens only with a patient on treatment on record"
+       "assumes": "exactly one patient is on treatment",
+       "needs": [
+        "single:M"
+       ]
       },
       "Besides the current INLEXZO patient, did {dr} mention any other possible patients, or only this patient continuing?": {
-       "assumes": "there is a current INLEXZO patient; the rep already mentioned this current patient; the patient is continuing on INLEXZO",
-       "needs": [],
-       "guaranteed_by": "the branch opens only with a patient on treatment on record"
+       "assumes": "exactly one patient is on treatment",
+       "needs": [
+        "single:M"
+       ]
       }
-     }
+     },
+     "needs": [
+      "phase:M"
+     ]
     },
     {
      "id": "insertion_scheduled",
      "level": 1,
      "topic": "whether the next dose or insertion is on the calendar",
      "ask": [
-      "Do they have an INLEXZO dose or insertion already scheduled for the current patient?"
+      "Do they have an INLEXZO dose or insertion already scheduled for the current patient?",
+      "Do they have any INLEXZO insertion procedure scheduled right now?"
      ],
      "informs": [
       "g_insertion_scheduled"
@@ -1345,9 +1254,10 @@
      },
      "builds_on": {
       "Do they have an INLEXZO dose or insertion already scheduled for the current patient?": {
-       "assumes": "there is a current patient being discussed",
-       "needs": [],
-       "guaranteed_by": "the branch opens only with a patient on treatment on record"
+       "assumes": "exactly one patient is on treatment",
+       "needs": [
+        "single:M"
+       ]
       }
      }
     },
@@ -1385,7 +1295,8 @@
      "level": 2,
      "topic": "any challenge that could affect the upcoming dose",
      "ask": [
-      "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?"
+      "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?",
+      "Any other challenges or concerns to note for this account?"
      ],
      "informs": [
       "g_anything_notable",
@@ -1393,14 +1304,7 @@
       "g_patient_barrier",
       "g_workflow_barrier"
      ],
-     "ask_always": true,
-     "builds_on": {
-      "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?": {
-       "assumes": "an upcoming dose was mentioned earlier",
-       "needs": [],
-       "guaranteed_by": "the `on_treatment_only` branch opens only with a patient on treatment on record, so a dose is upcoming"
-      }
-     }
+     "ask_always": true
     }
    ]
   },
@@ -1443,14 +1347,7 @@
      ],
      "unless_flags": [
       "identifier_case"
-     ],
-     "builds_on": {
-      "Does {dr} usually try anything before INLEXZO once the post-BCG status is clear?": {
-       "assumes": "the doctor has patients whose post-BCG status becomes clear; there is a treatment decision point after post-BCG status is clear; the doctor may use INLEXZO in that setting",
-       "needs": [],
-       "open": "judged harmless: 'once the post-BCG status is clear' is how the domain frames the question"
-      }
-     }
+     ]
     }
    ]
   },
@@ -1539,7 +1436,8 @@
       "Anything that could slow down the next insertion from here?",
       "Are there any challenges that could affect the upcoming procedure - like prior authorization, coverage, adverse event education, training, or shipment logistics?",
       "Are there any challenges that could impact the upcoming procedure, like cost, prior authorization, coverage, AE education, or logistics?",
-      "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?"
+      "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?",
+      "Any other challenges or concerns to note for this account?"
      ],
      "informs": [
       "g_anything_notable",
@@ -1583,9 +1481,10 @@
      "ask_always": true,
      "builds_on": {
       "Any challenge that could affect the upcoming insertion, like access, shipment, symptoms, or staff prep?": {
-       "assumes": "there is an upcoming insertion",
-       "needs": [],
-       "guaranteed_by": "the `sweep` branch opens only with a patient on treatment, decided or eligible on record"
+       "assumes": "an insertion lies ahead",
+       "needs": [
+        "not:outcome:decision_status=not_starting"
+       ]
       },
       "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?": {
        "assumes": "an upcoming dose was mentioned earlier",
@@ -1594,19 +1493,22 @@
        ]
       },
       "Anything that could slow down the next insertion from here?": {
-       "assumes": "there is an anticipated next insertion",
-       "needs": [],
-       "guaranteed_by": "the `sweep` branch opens only with a patient on treatment, decided or eligible on record"
+       "assumes": "an insertion lies ahead",
+       "needs": [
+        "not:outcome:decision_status=not_starting"
+       ]
       },
       "Are there any challenges that could affect the upcoming procedure - like prior authorization, coverage, adverse event education, training, or shipment logistics?": {
-       "assumes": "an upcoming procedure is planned or expected",
-       "needs": [],
-       "guaranteed_by": "the `sweep` branch opens only with a patient on treatment, decided or eligible on record"
+       "assumes": "a procedure lies ahead",
+       "needs": [
+        "not:outcome:decision_status=not_starting"
+       ]
       },
       "Are there any challenges that could impact the upcoming procedure, like cost, prior authorization, coverage, AE education, or logistics?": {
-       "assumes": "there is an upcoming procedure",
-       "needs": [],
-       "guaranteed_by": "the `sweep` branch opens only with a patient on treatment, decided or eligible on record"
+       "assumes": "a procedure lies ahead",
+       "needs": [
+        "not:outcome:decision_status=not_starting"
+       ]
       },
       "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?": {
        "assumes": "there is an upcoming dose; there is a specific topic or thread to 'close out'; the rep had been discussing that topic or thread just before this question",
@@ -1615,9 +1517,10 @@
        ]
       },
       "Any procedure-related issue still open, or is the next insertion clear?": {
-       "assumes": "a next insertion is anticipated",
-       "needs": [],
-       "guaranteed_by": "the `sweep` branch opens only with a patient on treatment, decided or eligible on record"
+       "assumes": "an insertion lies ahead",
+       "needs": [
+        "not:outcome:decision_status=not_starting"
+       ]
       }
      }
     }
@@ -1710,13 +1613,41 @@
    "I found {dr_full} in the roster. Is that the HCP you visited?"
   ],
   "access_blocker": [
-   "What is holding that case back right now?"
+   "What is holding that case back right now?",
+   "What is the main reason {dr} is not starting INLEXZO for that case?"
   ],
   "site_and_support": [
    "Do you know the planned site, and is any day-of or prep support needed?"
   ],
   "id_what_differs": [
    "What should I change - the doctor or the account?"
+  ],
+  "current_patient_status": [
+   "Are the patients on INLEXZO continuing as planned, or is anything on hold?"
+  ],
+  "other_patients": [
+   "Besides the patients already on INLEXZO, did {dr} mention any other possible patients?"
+  ],
+  "challenge_sweep": [
+   "Any other challenges or concerns to note for this account?"
+  ],
+  "education_topics": [
+   "Did the account ask for any education or prep topics?"
+  ],
+  "other_hcps_names": [
+   "Can you give me the full name of each other physician you mentioned?"
+  ],
+  "other_hcps_status": [
+   "For those physicians, are their INLEXZO patients proceeding as planned, or are there any barriers or delays?"
+  ],
+  "other_hcps_recent_insertion": [
+   "Was there a recent insertion at the account - and if so, where, and was any day-of support needed?"
+  ],
+  "account_challenges": [
+   "Any challenges at the account, like prior authorization, coverage, shipment, or training - or none right now?"
+  ],
+  "other_hcps_confirm": [
+   "I found them in the roster - are those the physicians you meant?"
   ]
  },
  "persist": {
