@@ -111,7 +111,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   is strict - it never falls back to 'any wording'). Conditions: `said:<fact>` (tree `facts`: only things a reply
   states LITERALLY, each kept only with the rep's exact words as proof AND a second look; the negated forms are listed
   as `opposites` so 'training is already complete' has somewhere to go), `outcome:<node>=<v>` (the node's `outcomes`,
-  or `tells` = what an OPEN question's answer also tells us, e.g. scheduled / not scheduled), `answered:`, `event:`,
+  or `tells` = what an OPEN question's answer also tells us, e.g. scheduled / not scheduled), `answered:`, `event:`, `known:`, `single:`,
   `phase:`, `flag:`, `not:`, `a|b`, `unverifiable`. No model chooses or writes a question: measured, letting the small
   model pick or compose the wording made false claims MORE frequent (31-38% vs 28% off-scenario) and half of all
   failures were the QUESTION, not its wording - the fix is answer-dependence in the tree, which is also what makes a
@@ -134,6 +134,22 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   words) that also refuses uncertainty turned into fact ("I believe he has one coming" -> "he has one coming"). A failed
   check = the rep's own words are read back. `apps/recap_eval`: 0 unfaithful on dev and held-out, ~70% of long answers
   restated, the rest fall back. Short answers are never restated.
+- **After an INDEPENDENT review (2026-09-19, verdict 'mixed') the four causes it named were fixed as classes**:
+  (1) EVERY assumption is a checked condition - node `needs` = what the QUESTION builds on (a doctor who decided
+  against is not walked through scheduling), wording `builds_on` = what that wording additionally assumes; no prose
+  `guaranteed_by`, no `open` (a test forbids them); new conditions `known:` / `single:`; only what the rep SAID ranks a
+  wording; every question has a wording that can always be said, the engine walks down the tiers before giving up, and
+  a question never asked is logged NOT ASKED (strict rendering had silently lost one and logged 'not answered').
+  'I found matches for both physicians' is made TRUE (other physicians are really looked up) instead of silenced.
+  (2) NO reading licenses a claim without proof: `outcome` / `tells` quote the rep's words, judge the FINAL state
+  ('booked, then cancelled' = not scheduled), and treat a hypothetical or someone else's situation as stating nothing;
+  a patient placed 'under evaluation' gets a second look; the spoken 'Noted - ...' gets the recap's faithfulness check;
+  a repeatable event is followed up again only for a NEW occurrence. (3) Identity and 'hold on' are decided by MEANING:
+  `match_reply` (CONFIRMS / SAME_DOCTOR_OTHER_PLACE / OTHER_DOCTOR / REJECTS_NO_DETAIL) replaced a name-similarity
+  threshold; `waits` = is the rep STILL asking to wait when the reply ends (a cue-phrase event paused after 'hang on -
+  okay, he has one patient'). State a definition POSITIVELY: the exclusions-first version caught 3 of 14 real holds.
+  (4) Gates the author cannot tune on - see below. `ask_always` is only on the catch-all sweeps: the domain team allows
+  skipping an answered question, so the STRICT script gate is ~93% and ~96.5% counting approved skips.
 - **Identity: the rep's word wins.** The roster is a lookup aid. A rejected match ("no, account is Boston Medical
   Center") takes the domain's own 'as provided' path, is never asked twice, and the log keeps both versions. A doctor
   the roster does not have is written as an UNMATCHED visit: no HCP record and no stage is touched (it used to fall
@@ -154,6 +170,14 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   6.5 with opposites, 0 with the second look - at the price of missing ~1/3, which only costs a plainer wording).
   `apps/filing_eval` sizes the check that lets a volunteered answer SKIP a question, on its REAL input (what routing
   proposes; only ~15% of those candidates truly answer): wrong skips 9.6% -> 1.1% dev / 4.5% held-out.
+- **Gates the author cannot tune on** (the review: 'teacher-forced, scenario-bound, tuned on what they report'):
+  `apps/live_judge_eval` - the LARGE model writes the visit scenarios AND plays the rep, the real engine answers, every
+  bot line is judged for a false claim / a re-ask; `--set dev` to work on, `--set sealed` to REPORT only (2026-09-19
+  sealed: 4.4% of bot lines, 16% re-asks). Same dev/sealed split for `outcome_eval` (invented outcomes 6.5% -> 1.1% dev,
+  0.4% sealed), `identity_eval` (108/108 both) and `deviation_random --bank sealed` (no example phrases in the briefs;
+  91.3%). NEVER look at a sealed set's failures to change a prompt. `apps/label_export` writes the sheets for the
+  DOMAIN TEAM to label (`docs/nbq/labelling/`); `filing_eval --labels <csv>` then scores against THEIR labels - the
+  model reference calls 10% of skips wrong, several of them arguably right.
 - **Size ONE reading on domain truth, never on hand probes**: `python -m callbot.apps.answers_eval`
   (`--reading answers|second_look`, `--prompt-file`, `--repeats`) uses the scripts' own question/reply
   pairs plus out-of-step pairs cleaned by the large model. Eight hand probes once went 12/12 while the

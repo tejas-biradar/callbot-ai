@@ -238,6 +238,18 @@ When the rep says the roster match is wrong, the bot takes the rep's version ("I
 the call log keeps both. A doctor who is not in the roster is logged as an unmatched visit for review and changes
 nobody's stage.
 
+## Two sheets we need you to label
+
+Two of our quality checks currently take their 'truth' from a large language model. Your judgement should be the
+reference instead. Both sheets are in `docs/nbq/labelling/` and neither shows what the model thought:
+
+- `skip_candidates.csv` - something the rep said earlier, and a question the bot would then SKIP. Column 5: do those
+  words already answer that question? `Y` / `N`. (About 90 rows.)
+- `bot_lines.csv` - a call so far and the bot's next line. Column 4: does that line state or presume something the rep
+  never said? `Y` / `N`, and what. (100 rows from calls our test rep simulator made.)
+
+Send the filled-in files back; we score the bot against them (`python -m callbot.apps.filing_eval --labels <file>`).
+
 ## Editing a tree
 
 Trees live in `fixtures/jnj/query_graphs/`, one file per brand (a file can serve several

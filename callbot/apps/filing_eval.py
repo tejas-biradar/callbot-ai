@@ -46,6 +46,8 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--prompt-file", default="")
+    ap.add_argument("--labels", default="", help="a skip_candidates.csv filled in by the DOMAIN TEAM: score against their Y / N "
+                                                 "instead of the large model's (see apps/label_export)")
     args = ap.parse_args()
 
     from callbot.config import Settings
@@ -107,6 +109,16 @@ def main() -> int:
         _BANK.parent.mkdir(exist_ok=True)
         _BANK.write_text(json.dumps(store, ensure_ascii=False), encoding="utf-8")
 
+    reference = "the LARGE model"
+    if args.labels:
+        import csv
+        human = {}
+        for row in csv.reader(open(args.labels, encoding="utf-8")):
+            if len(row) >= 5 and row[4].strip().upper()[:1] in ("Y", "N"):
+                human[(row[1].strip(), row[3].strip())] = row[4].strip().upper().startswith("Y")
+        cands = [c for c in cands if c in human]
+        store = {"|".join(c): human[c] for c in cands}
+        reference = f"the DOMAIN TEAM's labels ({len(cands)} rows of {args.labels})"
     fresh = Comprehender(build_llm_from_settings(st, "classifier"), tree, cache_path=None)
     if args.prompt_file:
         fresh.second_look_system = open(args.prompt_file, encoding="utf-8").read().strip()
@@ -123,6 +135,7 @@ def main() -> int:
     no = [(c, g) for c, g in zip(jobs, got) if not store["|".join(c)]]
     wrong_skip = [c for c, g in no if g]
     wrong_reask = [c for c, g in yes if not g]
+    print(f"reference: {reference}")
     print(f"{len(cands)} routing candidates from {len(scripts)} {args.split} scripts: {len(yes) // args.repeats} really answer their question, "
           f"{len(no) // args.repeats} only share its subject")
     print(f"\nwrong SKIP   (a question silently lost): {len(wrong_skip)}/{len(no)} = {100 * len(wrong_skip) / max(1, len(no)):.1f}%")

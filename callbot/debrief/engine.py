@@ -32,7 +32,44 @@ _NO_CONTENT = ("id_lookup", "pause")
 
 def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
          asked: str, question: str, reply: str) -> TurnReading:
-    """One exchange into the record: the node that was asked, then what the rep said."""
+    """One exchange into the record: the node that was asked, then what the rep said.
+
+    It only orchestrates; each step below owns one concern and says what it does NOT touch:
+      _begin            bookkeeping on the line that was just asked
+      _read_against     WHICH question the reply is read against (a line that asked nothing; a pause)
+      _raise_events     interrupts (adverse event, identifier, cut-off reply, 'hold on') - never the content
+      _only_flow        'hold on' / 'okay, go ahead': about the flow of the call, nothing to record
+      _take_content     corrections, patients, volunteered answers, the answer itself
+      _take_identity    who was visited, the roster match, other physicians
+      _take_closure     ready / confirmed / closed
+    """
+    _begin(record, asked)
+    if not (reply or "").strip():
+        return TurnReading()
+    node_id, unasked = _read_against(record, tree, asked)
+    reading = comprehender.read(node_id, question, reply, record)
+    at_opener = node_id in tree.placement_at
+    has_content = bool(reading.outcome
+                       or (at_opener and reading.placement and (reading.placement.cases or reading.placement.flags))
+                       or (reading.identity and (reading.identity.hcp_name or reading.identity.account))
+                       or (reading.match is not None and reading.match.verdict != "UNCLEAR"))
+    events = _raise_events(record, tree, reading, asked, node_id, has_content, reply)
+    if any(tree.events[e].control for e in events):
+        return reading                                         # not an answer - and an identifier is never stored
+    for x in reading.said:                                     # what the rep SAID, whatever else the reply did
+        record.facts.setdefault(x.fact, [])
+        if x.quote not in record.facts[x.fact]:
+            record.facts[x.fact].append(x.quote)
+    if _only_flow(record, tree, reading, events, asked, node_id, unasked, has_content):
+        return reading
+    if not _take_content(record, tree, reading, node_id, unasked, has_content, at_opener, reply):
+        return reading                                         # stopped, drifted, or did not answer: nothing more to take
+    _take_identity(record, reading, node_id)
+    _take_closure(record, tree, reading, node_id, reply)
+    return reading
+
+
+def _begin(record: VisitRecord, asked: str) -> None:
     record.asked.append(asked)
     record.events_open.clear()            # an event is followed up on the reply just heard, or not at all
     if asked == "close":
@@ -43,26 +80,24 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         record.reask, record.reask_free = "", False
     if asked == "no_identifiers" and "identifier_case" not in record.flags:
         record.flags.append("identifier_case")
-    if not (reply or "").strip():
-        return TurnReading()
-    # Whatever is said is READ - even in reply to a line that asked nothing. An adverse event or a
-    # patient's name mentioned while 'the roster is being checked' must never be thrown away.
+
+
+def _read_against(record: VisitRecord, tree: DebriefTree, asked: str) -> tuple[str, bool]:
+    """(the question the reply is read against, whether that question has not been asked yet).
+    Whatever is said is READ - even in reply to a line that asked nothing: an adverse event or a patient's name said
+    while 'the roster is being checked' must never be thrown away, and no word count decides that 'Okay.' carries
+    nothing. After a pause the rep asked for, the reply is read against the question still open; when that one is
+    settled, against the one that comes next ('okay - I met Dr. Fulton' answers it before it is asked)."""
     node_id = pending_question(record) if (asked in RE_ASKS_PENDING or asked in _NO_CONTENT) else asked
-    # After a line that asked NOTHING the reply is read for what it MEANS - no word count decides that 'Okay.' carries
-    # nothing. After a pause the rep asked for, it is read against the question still open; when that one is settled,
-    # against the one that comes next ('okay - I met Dr. Fulton' answers it before it is asked).
-    unasked = False
     if asked == "pause" and node_id and node_id != record.reask and record.said.get(node_id):
         ahead = next_node(record, tree, None, None)
         if ahead and ahead not in RE_ASKS_PENDING and ahead not in _NO_CONTENT and ahead != "close":
-            node_id, unasked = ahead, True
-    reading = comprehender.read(node_id, question, reply, record)
+            return ahead, True
+    return node_id, False
 
-    at_opener = node_id in tree.placement_at
-    has_content = bool(reading.outcome
-                       or (at_opener and reading.placement and (reading.placement.cases or reading.placement.flags))
-                       or (reading.identity and (reading.identity.hcp_name or reading.identity.account))
-                       or (reading.match is not None and reading.match.verdict != "UNCLEAR"))
+
+def _raise_events(record: VisitRecord, tree: DebriefTree, reading: TurnReading, asked: str, node_id: str,
+                  has_content: bool, reply: str) -> list[str]:
     events = []
     for e in reading.events:
         ev = tree.events[e]
@@ -88,23 +123,25 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     for e in events:
         if tree.events[e].repeatable and not tree.events[e].control:
             record.event_words.setdefault(e, []).append(reply)
-    if any(tree.events[e].control for e in events):
-        return reading                                         # not an answer - and an identifier is never stored
+    return events
 
-    for x in reading.said:                                     # what the rep SAID, whatever else the reply did
-        record.facts.setdefault(x.fact, [])
-        if x.quote not in record.facts[x.fact]:
-            record.facts[x.fact].append(x.quote)
 
-    # ---- what the reply DID ----
+def _only_flow(record: VisitRecord, tree: DebriefTree, reading: TurnReading, events: list[str], asked: str, node_id: str,
+               unasked: bool, has_content: bool) -> bool:
+    """'hold on a second' / 'okay, go ahead': about the FLOW of the call, nothing to record. A question the rep left
+    hanging stays open and is simply asked again (it does not use up the one re-ask)."""
     silent = asked in _NO_CONTENT or unasked                   # the line just said asked nothing of its own
     waits = "hold_on" in events and not has_content and not reading.filed
-    if waits or (silent and not has_content and not reading.filed and reading.move != "correction"):
-        # 'hold on a second' / 'okay, go ahead': about the FLOW of the call, nothing to record. A question the rep left
-        # hanging stays open and is simply asked again (it does not use up the one re-ask).
-        if waits and not silent and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) and not record.said.get(node_id):
-            _leave_open(record, tree, node_id, free=True)
-        return reading
+    if not (waits or (silent and not has_content and not reading.filed and reading.move != "correction")):
+        return False
+    if waits and not silent and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) and not record.said.get(node_id):
+        _leave_open(record, tree, node_id, free=True)
+    return True
+
+
+def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, node_id: str, unasked: bool,
+                  has_content: bool, at_opener: bool, reply: str) -> bool:
+    """What the reply SAID about the visit. Returns whether it ANSWERED the question it was read against."""
     if reading.move == "answers" and not reading.addresses_asked:
         reading.move = "more_info"                             # relevant, but not an answer to what was asked
     move = reading.move
@@ -112,10 +149,10 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         record.reopen = True                                   # the recap was not confirmed: correct, then offer again
     if move == "stop" and node_id != "greet_ready":
         record.wants_to_stop = True
-        return reading
+        return False
     if move in ("off_topic", "question") and not has_content:
         _leave_open(record, tree, node_id, free=True)          # nothing to file; the question stays open
-        return reading
+        return False
     # filed under another question and NOT under the one asked: it did not answer the one asked
     answered = has_content or (move == "answers" and reading.addresses_asked)
     if move == "correction" or (node_id == "close" and reading.outcome != "yes" and reading.filed):
@@ -146,29 +183,41 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if not answered:
         if not unasked:
             _leave_open(record, tree, node_id, free=move == "correction")
-        return reading
+        return False
     if unasked:
         record.asked.append(node_id)                           # answered before it was asked: it will not be asked
-
     record.said.setdefault(node_id, []).append(reply)
     if reading.outcome or reading.tells:
         record.outcomes[node_id] = reading.outcome or reading.tells
+    return True
+
+
+def _take_identity(record: VisitRecord, reading: TurnReading, node_id: str) -> None:
+    """Who was visited. The roster match is applied by MEANING (`_rep_wins`); other physicians are never merged into who
+    was visited; nothing here touches the visit's content."""
     if node_id in ("id_confirm_match", "id_what_differs") and reading.match is not None:
         _rep_wins(record, reading.match)
     elif node_id == "id_spell_last" and reading.identity is not None and reading.identity.last_name:
         record.identity.last_name = reading.identity.last_name      # the spelling settles the last name
-    if node_id in ("closing_insights", "other_hcps_names") and reading.identity is not None:
-        names = list(reading.identity.other_names) or ([reading.identity.hcp_name] if node_id == "other_hcps_names" and reading.identity.hcp_name else [])
-        for name in names:                                     # OTHER physicians: never merged into who was visited
+    if reading.identity is None or node_id in ("id_confirm_match", "id_what_differs"):
+        return
+    got = reading.identity
+    if node_id in ("closing_insights", "other_hcps_names"):
+        names = list(got.other_names) or ([got.hcp_name] if node_id == "other_hcps_names" and got.hcp_name else [])
+        for name in names:
             if name and name.lower() not in [o["name"].lower() for o in record.others]:
                 record.others.append({"name": name, "matched": None})
-    elif reading.identity is not None and node_id not in ("id_confirm_match", "id_what_differs"):
-        ident, got = record.identity, reading.identity
-        ident.last_name = ident.last_name or got.last_name     # 'Dr. Shah' said first stands; a later 'shah gouse' does not move it
-        ident.hcp_name = got.hcp_name or ident.hcp_name
-        ident.has_first_and_last_name = ident.has_first_and_last_name or got.has_first_and_last_name
-        ident.account = got.account or ident.account
-        ident.location = got.location or ident.location
+        return
+    ident = record.identity
+    ident.last_name = ident.last_name or got.last_name         # 'Dr. Shah' said first stands; a later 'shah gouse' does not move it
+    ident.hcp_name = got.hcp_name or ident.hcp_name
+    ident.has_first_and_last_name = ident.has_first_and_last_name or got.has_first_and_last_name
+    ident.account = got.account or ident.account
+    ident.location = got.location or ident.location
+
+
+def _take_closure(record: VisitRecord, tree: DebriefTree, reading: TurnReading, node_id: str, reply: str) -> None:
+    """Ready, confirmed, closed - the three yes/no moments of the call, each with what ELSE the rep said kept."""
     if node_id == "greet_ready" and reading.outcome:
         # 'yes - give me a second to park': a rep who asks for a moment is never 'not ready' (that would END the call)
         record.ready = True if reading.outcome == "yes" else (None if reading.waits else False)
@@ -181,7 +230,6 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         # 'yes, close it - and no training is needed': the rep SAID yes. What they added is kept and said back, and the
         # note is closed; reading the whole recap out again (live gate) was the robot, not the listener.
         record.closed = True
-    return reading
 
 
 def _rep_wins(record: VisitRecord, match) -> None:
