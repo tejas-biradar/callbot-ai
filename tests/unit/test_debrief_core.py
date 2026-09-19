@@ -490,7 +490,7 @@ def test_yes_just_a_moment_is_ready_AND_wait(tree):
     from callbot.debrief.engine import fold
     from callbot.debrief.record import TurnReading
     r = _greeted()
-    fold(r, tree, _Reads(TurnReading(events=["hold_on"], outcome="yes")), "greet_ready", "Ready to capture the call notes?", "yes just a moment")
+    fold(r, tree, _Reads(TurnReading(waits=True, outcome="yes")), "greet_ready", "Ready to capture the call notes?", "yes just a moment")
     assert r.ready is True                                       # the yes was heard ...
     assert next_node(r, tree) == "pause"                         # ... and so was the wait
     fold(r, tree, _Reads(TurnReading(move="resume")), "pause", "No problem. Let me know when you are ready.", "okay go ahead")
@@ -501,7 +501,7 @@ def test_what_the_rep_says_after_a_pause_is_read_against_the_question_that_comes
     from callbot.debrief.engine import fold
     from callbot.debrief.record import IdentityReading, TurnReading
     r = _greeted()
-    fold(r, tree, _Reads(TurnReading(events=["hold_on"], outcome="yes")), "greet_ready", "Ready?", "yes just a moment")
+    fold(r, tree, _Reads(TurnReading(waits=True, outcome="yes")), "greet_ready", "Ready?", "yes just a moment")
     told = TurnReading(identity=IdentityReading(hcp_name="Dr. Matthew Fulton", last_name="Fulton", has_first_and_last_name=True))
     fold(r, tree, _Reads(told), "pause", "No problem. Let me know when you are ready.", "okay - I met Dr. Matthew Fulton")
     assert r.identity.hcp_name == "Dr. Matthew Fulton" and "id_who" in r.asked
@@ -512,7 +512,7 @@ def test_hold_on_in_the_middle_of_the_call_keeps_the_question_open(tree):
     from callbot.debrief.engine import fold
     from callbot.debrief.record import TurnReading
     r = identified([M(1), B(3)])
-    fold(r, tree, _Reads(TurnReading(events=["hold_on"], move="off_topic")), "pipeline_next_status", "What is the status of the next patients?", "hold on, let me check my notes")
+    fold(r, tree, _Reads(TurnReading(waits=True, move="off_topic")), "pipeline_next_status", "What is the status of the next patients?", "hold on, let me check my notes")
     assert not r.wants_to_stop and "pipeline_next_status" not in r.said and r.unscripted == []
     assert next_node(r, tree) == "pause"
     fold(r, tree, _Reads(TurnReading(move="resume")), "pause", "We can pause here. Tell me when you are ready.", "ok I'm back")
@@ -647,7 +647,7 @@ def test_having_to_go_ends_the_call_even_when_the_words_sound_like_wait_a_minute
     from callbot.debrief.engine import fold
     from callbot.debrief.record import TurnReading
     r = identified([M(1), B(3)])
-    out = fold(r, tree, _Reads(TurnReading(events=["hold_on"], move="stop")), "pipeline_next_status", "What is the status?",
+    out = fold(r, tree, _Reads(TurnReading(waits=True, move="stop")), "pipeline_next_status", "What is the status?",
                "Let me end the note there because I've got another meeting starting in a minute.")
     assert r.wants_to_stop and out.acted == [] and next_node(r, tree) == "close"
 
@@ -774,3 +774,22 @@ def test_matches_for_other_physicians_are_only_claimed_after_a_lookup_found_them
     assert tree.wordings("other_hcps_confirm", r.present(), r) == ["I found them in the roster - are those the physicians you meant?"]
     r.others.append({"name": "Dr. Raj Patel", "matched": True})
     assert "I found matches for both physicians - are those the same two physicians you meant?" in tree.wordings("other_hcps_confirm", r.present(), r)
+
+
+def test_a_rep_who_asks_for_a_moment_is_never_treated_as_not_ready(tree):
+    """'Yep, give me one sec to park' may be read 'not yet' - which used to END the call."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = VisitRecord(rep_name="Lauren Reyes")
+    fold(r, tree, _Reads(TurnReading(waits=True, outcome="no")), "greet_ready", "Ready to capture the call notes?", "Yep, give me one sec to park.")
+    assert r.ready is None and next_node(r, tree) == "pause"
+    fold(r, tree, _Reads(TurnReading(move="resume")), "pause", "No problem. Let me know when you are ready.", "okay, parked")
+    assert next_node(r, tree) == "id_who"
+
+
+def test_a_question_to_the_assistant_is_answered_not_paused(tree):
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1), B(3)])
+    out = fold(r, tree, _Reads(TurnReading(waits=True, move="question")), "pipeline_next_status", "What is the status?", "Wait, repeat that for me, please.")
+    assert out.acted == [] and next_node(r, tree) == "pipeline_next_status"

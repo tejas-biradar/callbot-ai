@@ -112,10 +112,11 @@
    ]
   },
   "hold_on": {
-   "means": "the rep asks the assistant to WAIT a moment ('just a moment', 'hold on', 'give me a second', 'let me check my notes') - on its own OR together with an answer ('yes, just a moment')",
+   "means": "when the reply ENDS the rep is still asking the assistant to wait a moment before going on",
    "node": "pause",
    "repeatable": true,
-   "why": "A yes/no slot heard 'yes, just a moment' as 'yes' and went straight on (domain review 2026-09-19). The domain's own pause line is said, the call stays open, and whatever else the reply said is still recorded."
+   "read_by": "waits",
+   "why": "Decided by its own reading (`Comprehender.waits`), not listed among the cue events: a rep who asks for a moment and then answers in the same breath is not waiting any more, someone else being told to wait is not the rep waiting, and being short of time is not a pause. The domain's pause line is said, the call stays open, and whatever else the reply said is still recorded."
   }
  },
  "facts": {

@@ -130,7 +130,7 @@ class Comprehender:
 
         self._events_system = (
             _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
-            + _lines({e.id: e.means for e in tree.events.values()})
+            + _lines({e.id: e.means for e in tree.events.values() if e.read_by == "events"})
             + "\nFor patient_identifier also copy the identifying words into identifier_quote; if you cannot "
             "point at such words, it is not one.\nUse only the ids above. Return JSON.")
         self._move_system = (
@@ -205,7 +205,7 @@ class Comprehender:
                 f"this reply describes a NEW, different occurrence - not the one already discussed.\n"
                 if followed_up else "")
         got = self._call(self._events_system, note + self._exchange(question, reply), EventsReading)
-        out = [e for e in got.events if e in self.tree.events]
+        out = [e for e in got.events if e in self.tree.events and self.tree.events[e].read_by == "events"]
         if "presence_check" in out and not self._is_presence_check(reply):
             out.remove("presence_check")          # a bare 'Yes.' was taken for 'are you there?'
         if "patient_identifier" in out and "[redacted" not in reply.lower():
@@ -256,6 +256,20 @@ class Comprehender:
                   "outcome = \"DOES_NOT_SAY_IT\" if the words are about something else, only hint at it, or say the opposite. "
                   "The words' own yes or no is NOT your outcome. Return JSON.")
         return self._call(system, f'Quoted words: "{x.quote}"', OutcomeReading).outcome.strip().upper() == "SAYS_IT"
+
+    def waits(self, reply: str) -> bool:
+        """When the reply ENDS, is the rep still asking the assistant to wait? Its own reading, by meaning: 'yes, just a
+        moment' waits; 'hang on - okay, so he has one patient' does not; 'he told the patient to wait' is someone else;
+        'I only have two minutes' is short of time. Sized by the sealed kinds of `apps/deviation_random`."""
+        system = ("A sales rep is dictating visit notes to a voice assistant.\n"
+                  "outcome = \"ASKS_TO_WAIT\": the rep asks the ASSISTANT to wait, hold on or give them a moment, and the reply "
+                  "ends there. Saying WHY they need the moment ('I'm pulling over', 'let me find the page', 'another call is "
+                  "coming in') or that they will be ready afterwards still ends there - also when it comes with a 'yes'.\n"
+                  "outcome = \"GOES_ON\": no such request is made to the assistant; or after asking for a moment the rep goes on, "
+                  "in the same reply, to REPORT something about the visit; or it is someone ELSE who was told to wait; or the rep "
+                  "is only short of time; or the rep wants to END the call; or the rep is asking the assistant a QUESTION or to repeat "
+                  "something ('wait, say that again'). Return JSON.")
+        return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "ASKS_TO_WAIT"
 
     def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
         # the tree's own one-line topic tells the reading what the question was ABOUT
@@ -445,6 +459,7 @@ class Comprehender:
         f_events = pool.submit(self.events, question, reply, followed_up)
         f_move = pool.submit(self.move, question, reply, record.summary(), topic)
         f_said = pool.submit(self.said, reply, tuple(record.facts)) if (walking or at_opener) else None
+        f_waits = pool.submit(self.waits, reply)
         f_scoped = None
         if at_opener:
             f_scoped = pool.submit(self.placement, question, reply)
@@ -491,6 +506,7 @@ class Comprehender:
         elif scoped is not None:
             out.identity = scoped
         out.said = f_said.result() if f_said is not None else []
+        out.waits = f_waits.result()
         out.tells = f_tells.result() if f_tells is not None else ""
         if f_ident is not None:
             out.identity = f_ident.result()

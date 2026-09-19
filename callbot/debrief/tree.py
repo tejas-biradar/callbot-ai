@@ -72,6 +72,7 @@ class Event:
     not_during: str = ""
     unless_stated: str = ""
     only_after: list[str] = field(default_factory=list)   # the questions this follow-up belongs to
+    read_by: str = "events"                               # which reading raises it (`waits` has its own)
 
 
 @dataclass
@@ -96,7 +97,8 @@ class DebriefTree:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         events = {k: Event(id=k, means=v["means"], node=v["node"], repeatable=bool(v.get("repeatable")),
                            control=bool(v.get("control")), not_during=v.get("not_during", ""),
-                           unless_stated=v.get("unless_stated", ""), only_after=list(v.get("only_after") or []))
+                           unless_stated=v.get("unless_stated", ""), only_after=list(v.get("only_after") or []),
+                           read_by=v.get("read_by", "events"))
                   for k, v in d["events"].items()}
         return cls(phases=dict(d["phases"]), flags=dict(d["placement"]["flags"]),
                    placement_at=list(d["placement"]["asked_at"]), events=events,

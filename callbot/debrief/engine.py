@@ -78,8 +78,10 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         if e in record.events_seen and not ev.repeatable:
             continue
         events.append(e)
-    if reading.move == "stop" and "hold_on" in events:
-        events.remove("hold_on")          # 'let me end it there, another meeting in a minute' ENDS the call: it is not 'wait a minute'
+    # priority between two readings, by measurement: having to go ENDS the call, a question to the assistant is ANSWERED -
+    # neither is a pause ('let me end it there, another meeting in a minute'; 'wait, repeat that for me')
+    if reading.waits and reading.move not in ("stop", "question") and "hold_on" in tree.events and "hold_on" not in events:
+        events.append("hold_on")          # the rep is STILL asking for a moment when the reply ends (its own reading, by meaning)
     record.events_open = events
     reading.acted = list(events)
     record.events_seen += [e for e in events if e not in record.events_seen]
@@ -164,7 +166,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
         ident.account = got.account or ident.account
         ident.location = got.location or ident.location
     if node_id == "greet_ready" and reading.outcome:
-        record.ready = reading.outcome == "yes"
+        # 'yes - give me a second to park': a rep who asks for a moment is never 'not ready' (that would END the call)
+        record.ready = True if reading.outcome == "yes" else (None if reading.waits else False)
     if (node_id in ("id_confirm_match", "id_confirm_as_provided") and reading.outcome == "yes"
             and not (node_id == "id_confirm_match" and record.identity.match_rejected)):
         record.identity.confirmed = True

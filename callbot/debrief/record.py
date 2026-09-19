@@ -112,6 +112,7 @@ class TurnReading(BaseModel):
     outcome: str = ""
     tells: str = ""                       # an OPEN question's answer, also read against the node's `tells`
     says_more: bool = False               # a CLOSED question's reply that says more than its answer
+    waits: bool = False                   # when the reply ends, the rep is still asking the assistant to wait
     filed_outcomes: dict[str, str] = Field(default_factory=dict)   # a volunteered answer to a question WITH outcomes: which one
     identity: Optional[IdentityReading] = None
     match: Optional[MatchReading] = None  # the reply to the roster match (or to 'what should I change?'), by meaning

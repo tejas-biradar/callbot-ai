@@ -33,6 +33,10 @@ from callbot.debrief.policy import RE_ASKS_PENDING, Env
 from callbot.debrief.tree import DebriefTree
 
 BANK_PATH = Path(".debrief_cache/deviation_bank.json")
+# A SEALED bank is generated apart (another rep voice, no example phrases in the brief) and is only ever REPORTED:
+# the dev bank's 14 lines per kind were reused across runs and fixes were tuned on them (independent review).
+SEALED_PATH = Path(".debrief_cache/deviation_bank_sealed.json")
+VOICE = {"dev": "", "sealed": " This rep rambles, hedges, restarts sentences and uses filler words."}
 TYPES = {
     "tangent": "news about the account, the hospital, staffing, reimbursement or a competitor that is relevant to the "
                "territory but does NOT answer the question that was asked",
@@ -49,8 +53,16 @@ TYPES = {
     # MEANING, not slots (domain review 2026-09-19: 'yes just a moment' was heard as a yes and the bot went straight on)
     "hold_on": "instead of answering, the rep asks the assistant to wait a moment (checking notes, another call coming in, "
                "pulling over, finding the paper) - does NOT answer the question and does NOT end the call",
-    "ready_but_wait": "asked whether they are ready to capture the call notes, the rep says YES and in the same breath asks for "
-                      "a moment first (e.g. 'yes, just a moment', 'yep - give me one sec to park')",
+    "ready_but_wait": "asked whether they are ready to capture the call notes, the rep says they ARE and in the same breath "
+                      "asks for a brief moment first",
+    # the three ways a cue-phrase 'hold on' reading went wrong (independent review): none of these is the rep waiting
+    "wait_then_answer": "the rep first asks for a moment (checking something), and then IN THE SAME BREATH comes back and gives "
+                        "a real update about the visit - by the end they are no longer asking to wait",
+    "reported_wait": "while giving an update about the visit, the rep mentions that SOMEONE ELSE was asked to wait or hold on "
+                     "(the doctor told a patient to wait, a nurse asked the rep to hang on) - the rep is NOT asking the "
+                     "assistant to wait",
+    "short_on_time": "the rep says they only have a couple of minutes and asks to keep it quick - they do NOT ask to pause and "
+                     "do NOT end the call - and then gives a short update about the visit",
     "addition_at_close": "asked whether the note can be closed, the rep AGREES and in the same breath adds ONE more fact about "
                          "the visit that was not mentioned before (something the doctor asked for, a follow-up the rep "
                          "promised, a detail about the account)",
@@ -61,21 +73,22 @@ INJECT_AT = {"ready_but_wait": "greet_ready", "addition_at_close": "close"}     
 DEFAULT = "Nothing more on that."
 
 
-def build_bank(llm, per_type: int = 14) -> dict[str, list[str]]:
-    bank: dict[str, list[str]] = json.loads(BANK_PATH.read_text(encoding="utf-8")) if BANK_PATH.exists() else {}
+def build_bank(llm, per_type: int = 14, which: str = "dev") -> dict[str, list[str]]:
+    path = SEALED_PATH if which == "sealed" else BANK_PATH
+    bank: dict[str, list[str]] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     for kind, what in {**TYPES, "resume": RESUME_WHAT}.items():
         if kind in bank:
             continue                                 # lines already written stay: runs remain comparable
         system = ("You write realistic spoken lines for a pharmaceutical sales rep who is dictating notes about a "
                   "urologist visit (product: INLEXZO, bladder cancer after BCG failure) to a voice assistant. Vary "
-                  "length, register and wording a lot: some terse, some rambling, some with filler words. One line "
+                  "length, register and wording a lot: some terse, some rambling, some with filler words." + VOICE[which] + " One line "
                   "per array item, no numbering. Return ONLY a JSON array of strings.")
         user = f"Write {per_type} different lines where: {what}."
         text = llm.complete(system=system, messages=[{"role": "user", "content": user}])
         m = re.search(r"\[.*\]", text, re.S)
         bank[kind] = [str(x) for x in json.loads(m.group(0))][:per_type]
-    BANK_PATH.parent.mkdir(parents=True, exist_ok=True)
-    BANK_PATH.write_text(json.dumps(bank, indent=1, ensure_ascii=False), encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(bank, indent=1, ensure_ascii=False), encoding="utf-8")
     return bank
 
 
@@ -123,6 +136,13 @@ def one_run(job, tree, inv, llm, speaker, scripts, labels):
             "record": eng.record.model_dump(), "ended": bot is None}
 
 
+def _kept(line: str, dump: str) -> bool:
+    """Some six-word run of the line is on record: the bot files the clause that matters, not the 'hang on' before it."""
+    words = re.findall(r"[a-z0-9']+", line.lower())
+    text = " ".join(re.findall(r"[a-z0-9']+", dump.lower()))
+    return any(" ".join(words[i:i + 6]) in text for i in range(max(1, len(words) - 5)))
+
+
 def score(run: dict, tree: DebriefTree, inv: Inventory) -> dict[str, bool]:
     turns, at, rec, kind = run["turns"], run["injected_at"], run["record"], run["kind"]
     if at is None:
@@ -165,8 +185,12 @@ def score(run: dict, tree: DebriefTree, inv: Inventory) -> dict[str, bool]:
         out["the call is not ended or closed by it"] = len(turns) > at + 2 and not rec["wants_to_stop"]
         out["the question left hanging is asked again, and answered"] = asks_of(node_at) >= 2 and bool(rec["said"].get(node_at))
         out["'hold on' is logged nowhere"] = run["line"][:30] not in dump
+    elif kind in ("wait_then_answer", "reported_wait", "short_on_time"):
+        out["the bot does NOT pause - nobody is waiting"] = nxt_node != "pause"
+        out["and does not end the call over it"] = not rec["wants_to_stop"]
+        out["what the rep said about the visit is kept"] = _kept(run["line"], dump)
     elif kind == "ready_but_wait":
-        out["the yes is heard"] = rec["ready"] is True
+        out["the call is not ended by it"] = rec["ready"] is not False
         out["and so is the wait - the pause line comes next"] = nxt_node == "pause"
         out["then the debrief starts"] = any(t[0] == "id_who" for t in turns[at + 1:])
     elif kind == "addition_at_close":
@@ -199,6 +223,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default="")
     ap.add_argument("--kinds", default="", help="comma-separated: only these deviation kinds")
+    ap.add_argument("--bank", default="dev", choices=["dev", "sealed"], help="sealed = generated apart, report only, never tune on it")
     args = ap.parse_args()
 
     from callbot.config import Settings
@@ -206,7 +231,7 @@ def main() -> int:
     st = Settings()
     tree, inv = DebriefTree.load(), Inventory.load()
     llm, speaker = build_llm_from_settings(st, "classifier"), build_llm_from_settings(st, "small")
-    bank = build_bank(build_llm_from_settings(st, "large"))
+    bank = build_bank(build_llm_from_settings(st, "large"), which=args.bank)
     corpus = [s for s in load_corpus() if s.split == "heldout" and len(s.turns) > 8]
     labels, _ = label(inv, corpus)
     scripts = {s.id: s for s in corpus}
@@ -236,7 +261,7 @@ def main() -> int:
     from callbot.debrief.comprehend import failure_report
     print(failure_report(), end="")
     print(f"random off-script runs: {good}/{total} fully clean = {100.0 * good / max(1, total):.1f}%   "
-          f"(deviation lines by the LARGE model, random question, held-out domain scripts, fresh readings)\n")
+          f"(bank '{args.bank}': deviation lines by the LARGE model, random question, held-out domain scripts, fresh readings)\n")
     for kind in kinds:
         c, n = by_kind[kind]
         print(f"  {c:3d}/{n:<3d} {kind}")
