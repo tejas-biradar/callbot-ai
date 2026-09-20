@@ -262,6 +262,10 @@ What it will and will not do, and we would like you to confirm each:
   rep made on that account.
 - A doctor who is not in the roster gets no file at all.
 
+**To see this, make both calls without restarting the bot.** What the last call left is held by the running
+service, so stopping it between the two calls starts the second one as a first contact. (Durable storage is a
+deployment question: the state travels inside the same document the SQL backends already persist.)
+
 ## What each question asks for - please review
 
 The bot no longer asks a question just because it is next in the tree. Before every line it reads the whole conversation
