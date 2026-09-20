@@ -37,8 +37,11 @@ class MoveReading(BaseModel):
 class PlacementReading(BaseModel):
     cases: list[Case] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list, description="ids from the flag list")
-    identified: Optional[int] = Field(None, description="patients identified, when a count is stated (the corrected number)")
-    started: Optional[int] = Field(None, description="patients already started, when a count is stated")
+    # the words come BEFORE the numbers: a count is a claim about the visit like any other, and needs the rep's own proof
+    identified_quote: str = Field("", description="the rep's exact words that STATE how many patients are identified; '' if they state no such count")
+    identified: Optional[int] = Field(None, description="that count (the corrected number); null when identified_quote is ''")
+    started_quote: str = Field("", description="the rep's exact words that STATE how many have already started; '' if they state no such count")
+    started: Optional[int] = Field(None, description="that count; null when started_quote is ''")
     count_retracted: bool = Field(False, description="the rep says a patient COUNT given earlier was WRONG, without giving a new number")
 
 

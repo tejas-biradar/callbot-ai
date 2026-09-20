@@ -245,7 +245,9 @@ class Comprehender:
             "is M. U is ONE SPECIFIC additional patient 'being evaluated', or one still on BCG, about whom "
             "nothing says they are BCG-unresponsive yet.\nflags - ids that hold:\n" + _lines(tree.flags)
             + "\n  Vague possible or future patients are the `prospects` flag, never a case.\n"
-            "identified / started: patient counts when stated; if the rep corrects a number, the corrected one.\n"
+            "identified / started: a count ONLY when the rep states one - first copy their exact words into "
+            "identified_quote / started_quote, then the number. If the rep corrects a number, the corrected one. Adding up "
+            "the patients they describe is NOT a stated count: leave the words empty and the number null.\n"
             "count_retracted: true when the rep says a count given earlier was WRONG without giving a new number.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
@@ -419,6 +421,12 @@ class Comprehender:
         # Tightening the phase definition instead cost 0.9 point on the script gate (real patients stopped being placed).
         if any(c.phase == "U" for c in got.cases) and not self._speaks_of_a_patient(reply):
             got.cases = [c for c in got.cases if c.phase != "U"]
+        # A count is read back to the rep as theirs ('4 identified, 3 started'), so it needs the same proof as any other
+        # claim. Live, 'four active patients, two in induction, one who just finished' became '4 identified, 3 started'.
+        if got.identified is not None and not _in_reply(got.identified_quote, reply):
+            got.identified = None
+        if got.started is not None and not _in_reply(got.started_quote, reply):
+            got.started = None
         return got
 
     def _speaks_of_a_patient(self, reply: str) -> bool:

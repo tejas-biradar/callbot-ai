@@ -1569,3 +1569,35 @@ def test_a_wording_that_presumes_a_post_bcg_context_needs_a_patient_past_bcg(tre
     with_patient = identified([B(2)])
     assert any("post-BCG status is clear" in w or "no longer working" in w
                for w in tree.wordings("profile_post_bcg", with_patient.present(), with_patient))
+
+
+def test_a_patient_count_is_read_back_only_when_the_rep_stated_it(tree):
+    """The recap said '4 identified, 3 started' after 'four active patients, two in induction, one who just finished
+    induction, and one pending a maintenance discussion' - the second number is the reading's arithmetic, and the recap
+    states it as the rep's. A count is a claim like any other and needs their words as proof."""
+    from callbot.debrief.comprehend import Comprehender
+    from callbot.debrief.record import PlacementReading
+
+    reply = ("Right now she has four active patients, actually two in induction, one who just finished induction, "
+             "and one pending a maintenance discussion after cystoscopy.")
+
+    def model(payload):
+        class Model:
+            model_id = "fake"
+
+            def complete(self, system, messages, response_model=None):
+                if response_model.__name__ == "PlacementReading":
+                    return json.dumps(payload)
+                return json.dumps({"outcome": "A_PATIENT"})
+        return Model()
+
+    invented = {"cases": [], "flags": [], "identified_quote": "four active patients", "identified": 4,
+                "started_quote": "three already started", "started": 3}
+    got = Comprehender(model(invented), tree, cache_path=None).placement("q", reply)
+    assert got.identified == 4 and got.started is None          # 'three already started' is nowhere in the reply
+
+    stated = {"cases": [], "flags": [], "identified_quote": "four active patients", "identified": 4,
+              "started_quote": "two in induction", "started": 2}
+    got2 = Comprehender(model(stated), tree, cache_path=None).placement("q", reply)
+    assert got2.identified == 4 and got2.started == 2
+    assert isinstance(got2, PlacementReading)
