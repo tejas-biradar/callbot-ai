@@ -1,5 +1,5 @@
 {
- "schema_version": "2.2",
+ "schema_version": "2.3",
  "id": "inlexzo_os_debrief_tree",
  "product_id": "brand_inlexzo",
  "roles": [
@@ -133,6 +133,177 @@
     "access_is_clear": "the rep says access, approval or coverage is fine, cleared, completed or NOT an issue",
     "training_not_needed": "the rep says training, the demo or prep is ALREADY DONE, or that no training, prep or support is needed or was requested"
    }
+  }
+ },
+ "questions": {
+  "_why": "What each question ASKS FOR and what it PRESUMES, stated once per question in plain words. The bot decides what to say next by reading the whole conversation against these - what the rep has already given, what is still missing, and whether the rep ruled out what the question presumes - instead of emitting the question because its id came up next. DRAFT wording by engineering (2026-09-19): please correct it; it is the bot's understanding of your question. A question that asks for TWO things lists them as `parts`, each with its own wording (DRAFT): when the rep already gave one, the bot asks only for the other. `after_heard` names the wording to use when the bot has just said back what the rep already raised on that question ('Any OTHER challenges ...'), so it does not list as an example the very thing it just said back. `answered_by_outcome`: a 'whether' question is answered as soon as the rep's words STATE one of its outcomes. DRAFT `after_heard` wordings (your own wording with 'other' added) are marked here for your approval: pipeline_barriers, addl_patient_barrier.",
+  "opener_broad": {
+   "asks_for": "the rep's own account of the visit: the doctor's treatment approach, any barriers, and current or upcoming INLEXZO patients",
+   "premise": ""
+  },
+  "maintenance_clarify": {
+   "asks_for": "whether 'maintenance' meant BCG maintenance, and whether that patient is post BCG failure or still responding on BCG",
+   "premise": "the rep said 'maintenance' WITHOUT making clear of which treatment - 'INLEXZO maintenance' or 'BCG maintenance' said outright leaves nothing to clarify"
+  },
+  "addl_patient_bcg_status": {
+   "asks_for": "for the additional patient being evaluated: whether they are post BCG failure or still on BCG",
+   "premise": "the rep mentioned an additional patient who is being evaluated"
+  },
+  "addl_patient_barrier": {
+   "asks_for": "whether there is an access, ordering or scheduling barrier for the additional patient being evaluated, and which one (or that there is none)",
+   "premise": "the rep mentioned an additional patient who is being evaluated",
+   "after_heard": [
+    "Any other access, ordering, or scheduling barrier for that additional patient?"
+   ]
+  },
+  "decision_status": {
+   "asks_for": "the doctor's decision for the identified patient, as one of: proceeding with INLEXZO, delaying, not starting, still undecided",
+   "premise": "there is an identified or eligible patient for INLEXZO"
+  },
+  "access_blocker": {
+   "asks_for": "the SPECIFIC thing holding the case back: which access or approval step exactly, or the doctor's stated reason for not starting. 'An access issue' or 'waiting for approval' without saying which step is only part of it",
+   "premise": "the doctor is delaying, undecided or not starting for a patient, or the rep raised an access or approval issue"
+  },
+  "insertion_scheduled": {
+   "asks_for": "whether an INLEXZO insertion is on the calendar or not",
+   "premise": "there is a patient for whom an insertion could be scheduled, and the doctor has not decided against INLEXZO",
+   "answered_by_outcome": true
+  },
+  "site_and_support": {
+   "asks_for": "TWO things: the planned site of the insertion, AND what day-of or preparation support the account wants (or that none is needed). 'Not known yet' for either counts as given",
+   "premise": "an insertion is going to happen for a patient (decided or intended), even if no date is set yet",
+   "parts": {
+    "site": {
+     "asks_for": "the planned site of the insertion ('not known yet' gives it)",
+     "ask": [
+      "Do you know the planned site?"
+     ]
+    },
+    "support": {
+     "asks_for": "what day-of or preparation support the account wants, or that none is needed",
+     "ask": [
+      "Is any day-of or prep support needed?"
+     ]
+    }
+   }
+  },
+  "insertion_support": {
+   "asks_for": "what day-of or preparation support the account needs for the insertion, or that the team is set and none is needed",
+   "premise": "an insertion is going to happen for a patient (decided or intended), even if no date is set yet"
+  },
+  "pipeline_next_status": {
+   "asks_for": "what is happening with the identified patients who have NOT started yet: which one moves next and what is still pending for them. Patient counts alone do not give this",
+   "premise": "there are identified patients who have not started INLEXZO"
+  },
+  "insertion_timing_site": {
+   "asks_for": "TWO things about the next insertion: roughly WHEN it is planned, AND at which SITE it will take place. 'No date yet' counts as the timing being given; the site is still a separate part",
+   "premise": "an insertion is going to happen for a patient (decided or intended), even if no date is set yet",
+   "parts": {
+    "timing": {
+     "asks_for": "roughly when the next insertion is planned ('no date yet' gives it)",
+     "ask": [
+      "Do you know roughly when the next insertion is planned?"
+     ]
+    },
+    "site": {
+     "asks_for": "at which site the insertion will take place",
+     "ask": [
+      "Do you know where the insertion will take place?"
+     ]
+    }
+   }
+  },
+  "pipeline_barriers": {
+   "asks_for": "whether anything is delaying or blocking the start of INLEXZO for the upcoming patients, and what (or that nothing is). A patient 'still confirming timing' is a status, not a barrier",
+   "premise": "there are identified patients who have not started INLEXZO",
+   "after_heard": [
+    "Any other barriers or delays to starting INLEXZO for the next patients?"
+   ]
+  },
+  "bcg_status_confirm": {
+   "asks_for": "whether any of the possible patients is BCG-unresponsive now, or whether they are still being watched on BCG",
+   "premise": "the rep mentioned possible or future patients"
+  },
+  "education_topics": {
+   "asks_for": "which education or preparation topics the account asked to cover, or that it asked for none",
+   "premise": ""
+  },
+  "future_barrier": {
+   "asks_for": "the main thing that would stand in the way of the doctor using INLEXZO once a future patient becomes eligible (or that nothing would)",
+   "premise": "there is no patient ready now, but future patients are possible"
+  },
+  "no_candidate_barrier": {
+   "asks_for": "why there is no INLEXZO candidate right now: simply no appropriate patients, or another blocker the doctor raised",
+   "premise": "there is no confirmed INLEXZO candidate right now"
+  },
+  "closing_insights": {
+   "asks_for": "anything else the rep wants on record about this doctor or account, or that there is nothing more",
+   "premise": ""
+  },
+  "other_hcps_status": {
+   "asks_for": "for the other physicians the rep named: whether their INLEXZO patients are proceeding as planned, or what barriers or delays there are",
+   "premise": "the rep named other physicians at the account"
+  },
+  "other_hcps_recent_insertion": {
+   "asks_for": "where the most recent insertion at the account took place, and whether day-of support was needed",
+   "premise": "an insertion took place recently at the account",
+   "parts": {
+    "where": {
+     "asks_for": "where the most recent insertion took place",
+     "ask": [
+      "Where did the most recent insertion take place?"
+     ]
+    },
+    "support": {
+     "asks_for": "whether day-of support was needed for it",
+     "ask": [
+      "Was any day-of support needed for it?"
+     ]
+    }
+   }
+  },
+  "account_challenges": {
+   "asks_for": "any challenge that could affect upcoming procedures at the account: prior authorization, coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it",
+   "premise": ""
+  },
+  "current_patient_status": {
+   "asks_for": "whether the patient(s) on INLEXZO are continuing as planned, or whether treatment is on hold and why",
+   "premise": "at least one patient is on INLEXZO treatment"
+  },
+  "other_patients": {
+   "asks_for": "whether the doctor mentioned any OTHER possible patients besides those on treatment, and if so whether they are still on BCG or post BCG failure",
+   "premise": "at least one patient is on INLEXZO treatment"
+  },
+  "challenge_sweep": {
+   "asks_for": "any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it",
+   "premise": "",
+   "after_heard": [
+    "Any other challenges or concerns to note for this account?"
+   ]
+  },
+  "profile_criteria": {
+   "asks_for": "how the doctor GENERALLY decides which patients are appropriate for INLEXZO, across the practice. Facts about today's individual patients do not give this",
+   "premise": ""
+  },
+  "profile_post_bcg": {
+   "asks_for": "what the doctor GENERALLY does next once a patient becomes BCG-unresponsive: the usual sequence of options. Following the label or guidelines for who is eligible does not give this",
+   "premise": ""
+  },
+  "ae_reported": {
+   "asks_for": "whether the adverse event has been reported through the company's safety process",
+   "premise": "the rep mentioned an adverse event"
+  },
+  "pqc_reported": {
+   "asks_for": "whether the possible product quality issue has been reported through the company's process",
+   "premise": "the rep mentioned a possible product quality issue"
+  },
+  "id_who": {
+   "asks_for": "who the rep visited: the doctor (the account and its location too, when the rep gives them). Naming the doctor gives it",
+   "premise": ""
+  },
+  "id_name": {
+   "asks_for": "the visited doctor's FIRST and LAST name, both",
+   "premise": ""
   }
  },
  "frame": [
@@ -704,9 +875,9 @@
      },
      "builds_on": {
       "What changed since the earlier count?": {
-       "assumes": "a patient count is on record",
+       "assumes": "a patient count is on file from an earlier call",
        "needs": [
-        "known:identified"
+        "on_file:counts"
        ]
       }
      }
@@ -1337,7 +1508,21 @@
      ],
      "unless_flags": [
       "identifier_case"
-     ]
+     ],
+     "builds_on": {
+      "Does {dr} usually try anything before INLEXZO once the post-BCG status is clear?": {
+       "assumes": "the visit established that a patient is past BCG",
+       "needs": [
+        "phase:B|phase:C|phase:M|said:access_issue_raised"
+       ]
+      },
+      "How does {dr} think through options once BCG is no longer working?": {
+       "assumes": "the visit established that BCG is no longer working for a patient",
+       "needs": [
+        "phase:B|phase:C|phase:M|said:access_issue_raised"
+       ]
+      }
+     }
     }
    ]
   },
@@ -1473,7 +1658,7 @@
        "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
         "not:outcome:decision_status=not_starting",
-        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:M"
        ]
       },
       "Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?": {
@@ -1486,21 +1671,21 @@
        "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
         "not:outcome:decision_status=not_starting",
-        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:M"
        ]
       },
       "Are there any challenges that could affect the upcoming procedure - like prior authorization, coverage, adverse event education, training, or shipment logistics?": {
        "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
         "not:outcome:decision_status=not_starting",
-        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:M"
        ]
       },
       "Are there any challenges that could impact the upcoming procedure, like cost, prior authorization, coverage, AE education, or logistics?": {
        "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
         "not:outcome:decision_status=not_starting",
-        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:M"
        ]
       },
       "Before I close that part out, any access, shipment, training, or symptom issue for the upcoming dose?": {
@@ -1513,7 +1698,7 @@
        "assumes": "an insertion or procedure really lies ahead: one is scheduled, a patient is moving, decided or on treatment",
        "needs": [
         "not:outcome:decision_status=not_starting",
-        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:C|phase:M"
+        "outcome:insertion_scheduled=scheduled|outcome:pipeline_next_status=moving|phase:M"
        ]
       }
      }
@@ -1586,6 +1771,69 @@
    "say": [
     "Thanks {rep}. The note is closed.",
     "Thanks. The note is closed."
+   ]
+  },
+  "heard_part": {
+   "draft": true,
+   "when": "the rep already said something that speaks to the question now being asked: it is said back first, so the question builds on the conversation instead of sounding as if nothing was heard",
+   "say": [
+    "You mentioned {heard}.",
+    "Earlier you said {heard}."
+   ]
+  },
+  "heard_taken": {
+   "draft": true,
+   "when": "a question is NOT asked because the rep already answered it, or ruled out what it presumes: what was understood is said aloud, so a wrong reading is heard and can be corrected",
+   "say": [
+    "Understood - {heard}.",
+    "Okay - {heard}."
+   ]
+  },
+  "heard_quote": {
+   "draft": true,
+   "when": "as heard_part / heard_taken, when no restatement passed its check: the rep's own short words are said back",
+   "say": [
+    "You said: \"{heard}\"."
+   ]
+  },
+  "heard_taken_plain": {
+   "draft": true,
+   "when": "a question is not asked because of what the rep said earlier, and those words are too long to say back: the rep still hears that something was taken from the conversation (the recap reads it back in full)",
+   "say": [
+    "On {topic}, I have what you said earlier.",
+    "I have that from what you said earlier."
+   ]
+  },
+  "from_file": {
+   "draft": true,
+   "when": "the last call left something on file for the question now being asked: the bot says what it has BEFORE asking, so the rep confirms or corrects it instead of repeating it",
+   "say": [
+    "Last time you logged {heard}.",
+    "I have {heard} from your last call."
+   ]
+  },
+  "file_counts": {
+   "draft": true,
+   "when": "the opening question when this HCP has been visited before: what the file holds is said first",
+   "say": [
+    "Last time you logged {counts}.",
+    "From your last call I have {counts}."
+   ]
+  },
+  "from_file_other": {
+   "draft": true,
+   "when": "as from_file, but the words were logged by ANOTHER rep on this account - never put them in this rep's mouth",
+   "say": [
+    "The last call on this account logged {heard}.",
+    "On file from the last call here: {heard}."
+   ]
+  },
+  "file_counts_other": {
+   "draft": true,
+   "when": "as file_counts, but the counts were logged by another rep",
+   "say": [
+    "The last call on this account logged {counts}.",
+    "On file from the last call here: {counts}."
    ]
   }
  },

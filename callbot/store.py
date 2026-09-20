@@ -98,6 +98,19 @@ def _near_duplicate(text: str, existing) -> bool:
                for e in existing)
 
 
+_PAIR_SEP = "\u241f"          # a separator that cannot occur in an id
+
+
+def _pair_key(pair: tuple[str, str]) -> str:
+    """(hcp_id, product) -> one JSON-safe key."""
+    return f"{pair[0]}{_PAIR_SEP}{pair[1]}"
+
+
+def _split_pair(key: str) -> tuple[str, str]:
+    hcp, _, product = key.partition(_PAIR_SEP)
+    return hcp, product
+
+
 @register("networkx", GraphStore)
 class NetworkxGraphStore(GraphStore, StorePersistence):
     """In-memory GraphRAG store backed by networkx + O(1) dicts (§19.1)."""
@@ -119,6 +132,9 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         self._cached_agendas: dict[str, list[AgendaItem]] = {}
         # (hcp_id, product) -> query-graph stage; survives between calls in this hot store.
         self._product_stage: dict[tuple[str, str], str] = {}
+        # (hcp_id, product) -> the STATE OF PLAY after the last call: an opaque JSON document owned by the dialogue core
+        # (debrief/record.py:OnFile). The store persists it; it never interprets it.
+        self._visit_state: dict[tuple[str, str], dict] = {}
 
         # rep_id -> list[hcp_id]  (loaded from Rep.hcp_ids on hydrate)
         self._rep_hcp_ids: dict[str, list[str]] = {}
@@ -512,6 +528,18 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         if stage:
             self._product_stage[(hcp_id, product)] = stage
 
+    def get_visit_state(self, hcp_id: str, product: str) -> dict:
+        """What the last call left on file for this HCP x product ({} = first contact). The document is written by the
+        dialogue core; the store only keeps and persists it."""
+        return dict(self._visit_state.get((hcp_id, product)) or {})
+
+    def set_visit_state(self, hcp_id: str, product: str, state: dict) -> None:
+        """Replace the state of play (end-of-call write-back). An empty document clears it."""
+        if state:
+            self._visit_state[(hcp_id, product)] = dict(state)
+        else:
+            self._visit_state.pop((hcp_id, product), None)
+
     def rep_role(self) -> str:
         """The hot-loaded rep's ROLE (OS | IS | OCE | MSL ...). Selects which of a product's
         per-role query graphs this call walks."""
@@ -615,6 +643,10 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
                 },
                 "rep_hcp_ids": self._rep_hcp_ids,
                 "rep_product_ids": self._rep_product_ids,
+                # cross-visit state. Tuple keys are not JSON, so they are joined - see _pair_key / _split_pair.
+                # (Before this, the stage written at the end of EVERY call was silently dropped on reload.)
+                "product_stage": {_pair_key(k): v for k, v in self._product_stage.items()},
+                "visit_state": {_pair_key(k): v for k, v in self._visit_state.items()},
             }
 
     def snapshot(self, path: str) -> None:  # noqa: D102
@@ -636,7 +668,8 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         self._objections = {}
         self._accounts = {}
         self._cached_agendas = {}
-        self._product_stage = {}
+        self._product_stage = {_split_pair(k): v for k, v in (raw.get("product_stage") or {}).items()}
+        self._visit_state = {_split_pair(k): v for k, v in (raw.get("visit_state") or {}).items()}
         self._rep_hcp_ids = {}
         self._rep_product_ids = {}
         self._rep = None

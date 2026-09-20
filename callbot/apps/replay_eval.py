@@ -76,6 +76,8 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="coverage of the inventory over the corpus")
     ap.add_argument("--system", default="", choices=("", "bigram", "policy"))
     ap.add_argument("--split", default="heldout", choices=("heldout", "dev", "all"))
+    ap.add_argument("--no-memory", action="store_true", help="the plain tree walk, without the memory of the conversation "
+                                                                 "deciding (the live engine always decides with it)")
     ap.add_argument("--limit", type=int, default=0, help="at most N scripts (0 = all)")
     ap.add_argument("--show", type=int, default=0, help="print the first N disagreements")
     ap.add_argument("--out", default="")
@@ -105,7 +107,7 @@ def main() -> int:
         system: System = Bigram([labels[s.id] for s in dev])
     else:
         from callbot.debrief.engine import ReplaySystem      # the debrief core
-        system = ReplaySystem(inv)
+        system = ReplaySystem(inv, memory=not args.no_memory)
         system.prepare(pool, labels)
 
     from callbot.debrief.tree import DebriefTree

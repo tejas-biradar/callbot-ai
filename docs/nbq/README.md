@@ -238,6 +238,49 @@ When the rep says the roster match is wrong, the bot takes the rep's version ("I
 the call log keeps both. A doctor who is not in the roster is logged as an unmatched visit for review and changes
 nobody's stage.
 
+## The bot now remembers the last visit
+
+A doctor you have logged before is no longer treated as a first contact. After identity, the bot says what it already
+has and asks what changed:
+
+> *Last time you logged 5 identified, 1 started. What should I capture about their treatment approach, patient
+> activity, and any barriers related to INLEXZO?*
+
+> *Last time you logged the 3rd patient still had no benefits verification. Any other barriers or delays to starting
+> INLEXZO for the next patients?*
+
+This is also what your own wording **"What changed since the earlier count?"** was always asking for - it presumes a
+count from the previous visit, so the bot only uses it when it has one.
+
+What it will and will not do, and we would like you to confirm each:
+
+- It reads back only **the counts** and **items left open** (a barrier, support still owed, an adverse event to
+  report). Settled answers, such as how the doctor picks patients, are asked fresh every visit.
+- It never treats the file as an answer: the question is still asked, and **what you say now always wins**.
+- It says back a **short summary**, checked against your words from that call - never a long quote.
+- It stays silent about anything older than about four months, and it never says *"you logged"* about a call another
+  rep made on that account.
+- A doctor who is not in the roster gets no file at all.
+
+## What each question asks for - please review
+
+The bot no longer asks a question just because it is next in the tree. Before every line it reads the whole conversation
+and checks, for the question it is about to ask: did the rep already give this? part of it? did the rep say something that
+makes the question pointless (nothing is scheduled, the patient was screened out)? It then
+
+- asks the question building on what was said: *"You mentioned the office is rechecking coverage. What is the specific
+  access or approval blocker right now?"*;
+- asks only the missing half of a two-part question: after *"the remaining 3 are not scheduled yet"* it asks *"Do you know
+  where the insertion will take place?"*, not for a date on the calendar;
+- does not ask what the rep already answered - and SAYS what it understood (*"Understood - nothing is on the calendar
+  yet."*), so you can correct it. The note shows `NOT ASKED - the rep had already answered ...` with the rep's words.
+
+To do that the bot needs to know what each of your questions is really asking. That is the `questions` section of the tree
+file (`fixtures/jnj/debrief/inlexzo_os_tree.json`): for every question, `asks_for` (the information wanted), `premise` (what
+must be true for the question to make sense) and, for two-part questions, `parts` with a short wording each. **Engineering
+wrote these as drafts - please correct them; they are the bot's understanding of your questions.** The glue lines it says
+around a question (`bridges`: `heard_part`, `heard_taken`, `heard_quote`, `heard_taken_plain`) are drafts too.
+
 ## Two sheets we need you to label
 
 Two of our quality checks currently take their 'truth' from a large language model. Your judgement should be the

@@ -30,7 +30,7 @@ from typing import Optional, Type
 
 from pydantic import BaseModel
 
-from callbot.debrief.record import (MATCH_VERDICTS, AnswersReading, FaithReading, MatchReading, StatedReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
+from callbot.debrief.record import (MATCH_VERDICTS, AnswersReading, FaithReading, HeardReading, MatchReading, NothingLeftReading, PremiseReading, RulesOutReading, StatedReading, EventsReading, Filed, IdentityReading, MoveReading, OutcomeReading,
                                     PlacementReading, RouteReading, SaidFact, SaidReading, TurnReading, VisitRecord)
 from callbot.debrief.tree import DebriefTree, Node
 
@@ -107,17 +107,109 @@ def _in_reply(quote: str, reply: str) -> bool:
     return bool(q) and any(r[i:i + len(q)] == q for i in range(len(r) - len(q) + 1))
 
 
+# The restatement is spliced into the domain's own line ('You mentioned {heard}.'), so it must be the CLAUSE alone. A
+# restatement that attributes for itself gives 'You mentioned you said the 2nd patient ...'. We REJECT such a restatement -
+# we never repair it: a list of openers can only ever catch the wordings it lists, and 'as you noted' or 'from what you
+# shared' would be spliced in just the same. Rejecting costs one say-back; repairing produces a sentence nobody wrote.
+_ATTRIBUTION = re.compile(r"^\W*(you\b|as you\b|per your\b|from what you\b|the rep\b|they (said|mentioned|told)\b|understood\b|noted\b|got it\b|thanks\b|okay\b)", re.I)
+
+
+def _attributes(text: str) -> bool:
+    """Does the bot's own restatement carry its own lead-in? (Checked on generated text, never on the rep's words.)"""
+    return bool(_ATTRIBUTION.match(text or ""))
+
+
+def _all_in(quote: str, said: str) -> bool:
+    """Every SENTENCE of a quote really is in the rep's own words. Per sentence, because a quote may gather passages from
+    different replies - joined with ' ... ' or simply with a full stop. Wanting them side by side threw a CORRECT reading
+    away, and 'has an insertion been scheduled yet?' was asked as if nothing had been heard."""
+    parts = [p for p in re.split(r"\.\.\.|\u2026|\s/\s|\n|(?<=[.!?;])\s+", quote or "") if _WORD.findall(p)]
+    return bool(parts) and all(_in_reply(p, said) for p in parts)
+
+
+HEARD_SYSTEM = (
+    "A note-taking assistant debriefs a pharmaceutical sales rep by voice after a visit to a urologist about the bladder-cancer "
+    "product INLEXZO. You get the conversation so far and ONE question the assistant may ask next, with what that question asks "
+    "for.\nCopy into rep_words the rep's own words, from ANYWHERE in the conversation, that SPEAK TO what this question asks for: "
+    "words that give the information, words that give part of it, or the rep saying about this very subject that it did not come "
+    "up, that there is none, or that they do not know. Copy exactly; join separate passages with ' ... '. A short reply ('no', "
+    "'not at the moment', 'yes') speaks ONLY to the question it was the answer to. rep_words is '' when the rep has not spoken to "
+    "this question at all - words that merely share its subject, without giving what is asked for, do not count.\n"
+    "Then restated: what the assistant says back TO THE REP right after the words 'You mentioned' - ONE short clause of at most 14 "
+    "words that starts in lower case ('the office is rechecking coverage', 'nothing is on the calendar yet', 'you are not sure of "
+    "the date', 'that did not come up'). Say 'you' for the rep, 'the doctor', 'the office', 'a patient' for everyone else - NEVER a "
+    "person's name. It restates rep_words and NOTHING else: keep the rep's uncertainty, add nothing. '' when rep_words is ''.\n"
+    "Then still_missing: the specific information the question asks for that rep_words do NOT give - name it ('which access "
+    "step exactly', 'the site'). '' when rep_words leave nothing to ask.\n"
+    "Then gives:\n"
+    "  NOTHING - rep_words is ''.\n"
+    "  PART    - still_missing names something.\n"
+    "  ALL     - still_missing is '': everything asked for is there, or the rep said this subject did not come up / there is "
+    "none / they do not know (asking again would get the same reply).\nReturn JSON.")
+
+PREMISE_SYSTEM = (
+    "A note-taking assistant debriefs a pharmaceutical sales rep by voice after a visit to a urologist about the bladder-cancer "
+    "product INLEXZO. You get the conversation so far and ONE question the assistant may ask next, with what that question "
+    "PRESUMES about the visit.\nFirst copy into confirming_words the rep's own words that CONFIRM what is presumed, or speak of it "
+    "as something real ('the main issue is coverage' confirms an access issue; 'they want to schedule once approval comes' "
+    "confirms an insertion is intended). '' when there are none.\n"
+    "Then copy into ruling_words the rep's own words that say the presumed thing is NOT the case: it will not happen, it was called "
+    "off, the patient was screened out, the doctor decided against it, or it has not been decided whether it will happen at all "
+    "('waiting on the cystoscopy before deciding on any further treatment'). A thing that is intended but has no date yet is NOT "
+    "ruled out. '' when there are none.\n"
+    "Then premise: RULED_OUT only when ruling_words is not '' AND confirming_words is ''; STANDS otherwise.\n"
+    "Then restated: what the assistant says back TO THE REP right after the word 'Understood -': ONE short clause of at most 14 "
+    "words that starts in lower case ('nothing will be scheduled for now', 'that patient was screened out'). 'you' for the rep, "
+    "'the doctor', 'the office', 'a patient' for everyone else, never a name; only what ruling_words say. '' when ruling_words "
+    "is ''. Return JSON.")
+
+NOTHING_LEFT_SYSTEM = (
+    "A note-taking assistant debriefs a pharmaceutical sales rep after a visit to a urologist. It is about to SKIP a "
+    "question because of what the rep already said. Skipping loses information, so check it - but asking a rep something "
+    "they have already dealt with is what makes an assistant sound deaf.\n"
+    "You get what the question asks for and the rep's own words. First write would_say: what the rep would say if the "
+    "assistant asked that question NOW, having already said those words. Then verdict:\n"
+    "  NOTHING_NEW  - the rep would only repeat themselves. That includes the rep having said, about this very subject, "
+    "that it did not come up, that there is none, that nothing is needed, or that they do not know: asking again gets the "
+    "same reply, and the answer is already on record.\n"
+    "  SOMETHING_NEW - the rep could give something specific that those words do not contain. Words that merely share the "
+    "subject contain nothing: a patient count is not the status of the next patients, 'still confirming timing' is a "
+    "status and not a barrier, and a short reply to ANOTHER question ('not at the moment') says nothing about this one."
+    "\nReturn JSON.")
+
+RULES_OUT_SYSTEM = (
+    "A note-taking assistant is about to DROP a question because of something the sales rep said. Dropping a question loses "
+    "information, so check it. You get what the question presumes and the rep's words. First write says_about_it: what those "
+    "words say about the presumed thing, in a few words. Then verdict:\n"
+    "  NOT_THE_CASE   - the words say the presumed thing is not so: it will not happen, was called off, was screened out, was "
+    "decided against, or it is not decided whether it will happen at all.\n"
+    "  STILL_POSSIBLE - the words confirm it, leave it open, or only say it has no date yet or is waiting on a step.\n"
+    "Return JSON.")
+
+def cache_file(cache_path: Optional[str], llm) -> Optional[Path]:
+    """One cache file PER READER MODEL (`readings.<model>.jsonl`). A reading belongs to the model that made it: with one
+    shared file, switching CLASSIFIER_PROVIDER in `.env` replayed the previous model's cached readings and every gate
+    reported the OLD model's numbers under the new model's name."""
+    if not cache_path:
+        return None
+    path = Path(cache_path)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", str(getattr(llm, "model_id", "") or "model"))
+    return path.with_name(f"{path.stem}.{slug}{path.suffix}")
+
+
 class Comprehender:
-    """Scoped readings with the CLASSIFIER-role model, cached on disk by prompt - replaying the
-    domain scripts again costs nothing unless the tree text that built the prompt changed."""
+    """Scoped readings with the CLASSIFIER-role model, cached on disk by prompt AND by reader model - replaying the
+    domain scripts again costs nothing unless the tree text that built the prompt, or the model, changed."""
 
     def __init__(self, llm, tree: DebriefTree, cache_path: Optional[str] = ".debrief_cache/readings.jsonl",
-                 speaker=None, guard=None) -> None:
+                 speaker=None, guard=None, memory=None) -> None:
         self._llm, self._speaker, self.tree = llm, speaker or llm, tree
+        self._memory = memory or llm   # the model that reads the CONVERSATION per question - the crux, sized on its own
         self._guard = guard            # the compliance output guard: text -> text with claim sentences removed
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
-        self._path = Path(cache_path) if cache_path else None
+        self._inflight: dict[str, threading.Event] = {}        # a reading being made right now: a second asker joins it
+        self._path = cache_file(cache_path, llm)
         if self._path and self._path.exists():
             for line in self._path.read_text(encoding="utf-8").splitlines():
                 try:
@@ -162,6 +254,8 @@ class Comprehender:
             "other_names = every OTHER physician the rep names besides the one visited. "
             "has_first_and_last_name is true only when BOTH a first and a last name of a person are given "
             "(\"Dr. Lawrence Kim\", \"Michael Patel\"); an account or a city alone is not a name. Return JSON.")
+        self._heard_system = HEARD_SYSTEM
+        self._premise_system = PREMISE_SYSTEM
         self.second_look_system = SECOND_LOOK_SYSTEM
         self.answers_system = ANSWERS_SYSTEM          # swappable: sized by apps/answers_eval
         self._reflect_system = (
@@ -171,18 +265,37 @@ class Comprehender:
             "include any person's name - say 'the doctor', 'a patient', 'the practice'.")
 
     # ---- plumbing ----
-    def _call(self, system: str, user: str, model: Type[BaseModel]) -> BaseModel:
-        key = hashlib.sha1((model.__name__ + "\n" + system + "\n" + user).encode("utf-8")).hexdigest()
+    def _call(self, system: str, user: str, model: Type[BaseModel], llm=None) -> BaseModel:
+        llm = llm or self._llm
+        # a reading belongs to the model that made it: another model's reading never answers from this cache
+        who = "" if llm is self._llm else f"{getattr(llm, 'model_id', 'other')}\n"
+        key = hashlib.sha1((who + model.__name__ + "\n" + system + "\n" + user).encode("utf-8")).hexdigest()
         with self._lock:
             hit = self._cache.get(key)
+            running = None if hit is not None else self._inflight.get(key)
+            if hit is None and running is None:
+                self._inflight[key] = threading.Event()
+        if hit is None and running is not None:              # the same reading is already on its way (started ahead): join it
+            running.wait(timeout=45)
+            with self._lock:
+                hit = self._cache.get(key)
         if hit is not None:
             self.hits += 1
             return model(**hit)
+        try:
+            return self._call_model(key, system, user, model, llm)
+        finally:
+            with self._lock:
+                done = self._inflight.pop(key, None)
+            if done is not None:
+                done.set()
+
+    def _call_model(self, key: str, system: str, user: str, model: Type[BaseModel], llm) -> BaseModel:
         self.calls += 1
         with _FAIL_LOCK:
             FAILURES["calls"] += 1
         try:
-            out = self._llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
+            out = llm.complete(system=system, messages=[{"role": "user", "content": user}], response_model=model)
             if isinstance(out, str):
                 out = json.loads(out)
             if isinstance(out, list):                  # a bare JSON list for a reading whose only list is its payload
@@ -439,14 +552,102 @@ class Comprehender:
                 return text.rstrip(".")
         return ""
 
-    def _faithful(self, words: str, summary: str) -> bool:
+    def _faithful(self, words: str, summary: str, llm=None) -> bool:
+        return self._check(words, summary, llm).outcome.strip().upper() == "FAITHFUL"
+
+    def _check(self, words: str, summary: str, llm=None) -> FaithReading:
         system = ("A summary of what a sales rep said will be read back to them and stored in a call log. First write what, if "
                   "anything, the summary says that the rep did NOT say, or says differently: a number, a date, a place, a name, a "
                   "'not', who did what - or the rep's UNCERTAINTY turned into a fact ('I believe he has one coming' restated as "
-                  "'he has one coming'; 'wants to' restated as 'plans to' or 'will'). outcome = \"FAITHFUL\" if there is nothing "
-                  "of the kind - leaving details out is fine. outcome = \"CHANGES_OR_ADDS\" otherwise. Return JSON.")
+                  "'he has one coming'; 'wants to' restated as 'plans to' or 'will'). Then lead_in: the words, if any, with "
+                  "which the summary attributes the point to the rep rather than simply stating it - 'you said', 'as you "
+                  "noted', 'from what you shared', 'per our chat'; '' when it just states the point. "
+                  "outcome = \"FAITHFUL\" if the summary changes or adds nothing - leaving details out is fine. "
+                  "outcome = \"CHANGES_OR_ADDS\" otherwise. Return JSON.")
         user = f'The rep said: "{words}"\nThe summary: "{summary}"'
-        return self._call(system, user, FaithReading).outcome.strip().upper() == "FAITHFUL"
+        return self._call(system, user, FaithReading, llm)
+
+    # ---- the memory of the conversation, heard per question ----
+    def hear(self, convo: list[str], node_id: str, question: str) -> dict:
+        """What the rep has ALREADY said, anywhere in the call, to ONE upcoming question - and whether the rep ruled out what
+        the question presumes. The decision about the next line is made from THIS (`policy.decide`), not from the question's
+        id coming up next: "That did not come up" is an answer, "nothing is scheduled yet" makes the timing question moot,
+        and "the main issue is coverage" is what the blocker question builds on.
+        Returns {words, gives: NOTHING|PART|ALL, restated, ruled_out: {words, restated} | None}.
+        PROOF, not trust: words that are not the rep's own (not found in the conversation) count as nothing heard."""
+        asks_for, premise = self.tree.asks_for(node_id), self.tree.premise(node_id)
+        said = "\n".join(convo)
+        if not asks_for or not any(line.startswith("REP:") for line in convo):
+            return {"words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
+        node = self.tree.node(node_id)
+        parts = self.tree.parts(node_id)
+        about = (f"Conversation so far:\n{said}\n\nThe question is about: {node.topic if node else ''}\n"
+                 f"As worded: \"{question}\"\nWhat it asks for: {asks_for}")
+        if parts:
+            about += ("\nIts PARTS (still_missing = the ids of the parts the rep has NOT given yet, e.g. 'site'):\n"
+                      + "\n".join(f"  {pid}: {p.get('asks_for', '')}" for pid, p in parts.items()))
+        f_heard = self._pool.submit(self._call, self._heard_system, about + "\n\nReturn the JSON.", HeardReading, self._memory)
+        f_prem = (self._pool.submit(self._call, self._premise_system, about + f"\nWhat it presumes: {premise}\n\nReturn the JSON.",
+                                    PremiseReading, self._memory) if premise else None)
+        got = f_heard.result()
+        rep_said = " ".join(line[4:] for line in convo if line.startswith("REP:"))
+        words = (got.rep_words or "").strip()
+        gives = (got.gives or "").strip().upper()
+        if gives not in ("PART", "ALL") or not words or not _all_in(words, rep_said):
+            words, gives = "", "NOTHING"                           # no proof in the rep's own words: nothing was heard
+        else:
+            # the label FOLLOWS what the reading itself says is missing: 'she is proceeding' heard and nothing named as
+            # missing is ALL - live, that was said back and then asked ('... is she proceeding, delaying, ...?')
+            gives = "PART" if (got.still_missing or "").strip() else "ALL"
+            if gives == "ALL" and not self._nothing_left(asks_for, question, words):
+                gives = "PART"             # a skipped question is a LOST question: taken only when a second look agrees
+        named = set(_WORD.findall((got.still_missing or "").lower()))
+        missing = [pid for pid in parts if pid.lower() in named] if (parts and gives == "PART") else []
+        out = {"words": words, "gives": gives, "restated": self._speakable(words, got.restated) if words else "",
+               "missing": missing, "ruled_out": None}
+        if f_prem is not None:
+            p = f_prem.result()
+            ruling, confirming = (p.ruling_words or "").strip(), (p.confirming_words or "").strip()
+            # anything that CONFIRMS what is presumed wins, and a proposed drop gets a second look of its own: a dropped
+            # question is a LOST question, one question too many is only a question
+            if ((p.premise or "").strip().upper() == "RULED_OUT" and ruling and not confirming and _all_in(ruling, rep_said)
+                    and self._rules_out(premise, ruling)):
+                out["ruled_out"] = {"words": ruling, "restated": self._speakable(ruling, p.restated)}
+        return out
+
+    def hear_ahead(self, convo: list[str], questions: list[tuple[str, str]]) -> None:
+        """Start the memory reading for the questions likely to come next, without waiting: it depends only on the
+        conversation and the question, so it runs WHILE the reply is being read. `hear` then finds it cached or joins it."""
+        for node_id, question in questions:
+            self._pool.submit(self._hear_quietly, list(convo), node_id, question)
+
+    def _hear_quietly(self, convo: list[str], node_id: str, question: str) -> None:
+        try:
+            self.hear(convo, node_id, question)
+        except Exception:                                      # a guess that fails costs nothing: the decision reads it itself
+            pass
+
+    def _nothing_left(self, asks_for: str, question: str, words: str) -> bool:
+        user = f'The question: "{question}"\nWhat it asks for: {asks_for}\nThe rep said: "{words}"\n\nReturn the JSON.'
+        return (self._call(NOTHING_LEFT_SYSTEM, user, NothingLeftReading, self._memory).verdict or "").strip().upper() == "NOTHING_NEW"
+
+    def _rules_out(self, premise: str, words: str) -> bool:
+        got = self._call(RULES_OUT_SYSTEM, f'The question presumes: {premise}\nThe rep said: "{words}"\n\nReturn the JSON.',
+                         RulesOutReading, self._memory)
+        return (got.verdict or "").strip().upper() == "NOT_THE_CASE"
+
+    def _speakable(self, words: str, restated: str) -> str:
+        """The restatement the bot may SAY: short, no question, passes the compliance guard and the recap's faithfulness
+        check - else "" and the caller falls back to a line that claims nothing."""
+        text = re.sub(r"\s*(\.\.\.|…)\s*", ", and ", (restated or "").strip().strip('"')).rstrip(".")   # never a spoken ' ... '
+        if not text or "?" in text or len(text.split()) > 18 or _attributes(text):
+            return ""                          # backstop only: the judgement below is by meaning, not by a list of openers
+        if self._guard is not None and self._guard(text) != text:
+            return ""
+        got = self._check(words, text, self._memory)
+        if got.lead_in.strip():
+            return ""                          # it attributes for itself: spliced in, that gives 'You mentioned as you noted ...'
+        return text if got.outcome.strip().upper() == "FAITHFUL" else ""
 
     # ---- one reply ----
     def _route_raw(self, topics: dict[str, str], reply: str) -> list[Filed]:

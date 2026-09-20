@@ -22,7 +22,7 @@ from typing import Optional
 from callbot.debrief.comprehend import Comprehender
 from callbot.debrief.corpus import Script
 from callbot.debrief.inventory import Inventory, strip_ack
-from callbot.debrief.policy import RE_ASKS_PENDING, Env, next_node, pending_question
+from callbot.debrief.policy import RE_ASKS_PENDING, Env, decide, next_node, pending_question
 from callbot.debrief.record import TurnReading, VisitRecord
 from callbot.debrief.tree import DebriefTree
 
@@ -44,6 +44,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
       _take_closure     ready / confirmed / closed
     """
     _begin(record, asked)
+    if (question or "").strip():
+        record.convo.append(f"AI : {question.strip()}")
     if not (reply or "").strip():
         return TurnReading()
     node_id, unasked = _read_against(record, tree, asked)
@@ -54,6 +56,7 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
                        or (reading.identity and (reading.identity.hcp_name or reading.identity.account))
                        or (reading.match is not None and reading.match.verdict != "UNCLEAR"))
     events = _raise_events(record, tree, reading, asked, node_id, has_content, reply)
+    record.convo.append("REP: " + _memorable(reply, reading, events, has_content))
     if any(tree.events[e].control for e in events):
         return reading                                         # not an answer - and an identifier is never stored
     for x in reading.said:                                     # what the rep SAID, whatever else the reply did
@@ -67,6 +70,16 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     _take_identity(record, reading, node_id)
     _take_closure(record, tree, reading, node_id, reply)
     return reading
+
+
+def _memorable(reply: str, reading: TurnReading, events: list[str], has_content: bool) -> str:
+    """What the MEMORY of the conversation keeps of a reply. A patient identifier is stored NOWHERE - not in the log, not
+    in the memory the next readings are shown - and chatter that is not about the visit is not kept either."""
+    if "patient_identifier" in events:
+        return "[the rep named a patient - those words are not kept]"
+    if reading.move == "off_topic" and not has_content:
+        return "[small talk, not about the visit]"
+    return reply.strip()
 
 
 def _begin(record: VisitRecord, asked: str) -> None:
@@ -155,6 +168,12 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
         return False
     # filed under another question and NOT under the one asked: it did not answer the one asked
     answered = has_content or (move == "answers" and reading.addresses_asked)
+    if move == "correction" and node_id != "close" and not (record.cases or record.identified is not None
+                                                            or any(tree.asks_for(n) and not n.startswith("id_") for n in record.said)):
+        # A correction corrects something ON RECORD. '3 patients - actually 4 identified now' in the opening narrative
+        # changes nothing we hold yet: it is the answer. Live it was met with 'Thanks - I've corrected that.'
+        move = reading.move = "answers"
+        answered = True
     if move == "correction" or (node_id == "close" and reading.outcome != "yes" and reading.filed):
         move = reading.move = "correction"                     # a change to the note at the close IS a correction
         record.corrections.append(reply)
@@ -232,6 +251,44 @@ def _take_closure(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
         record.closed = True
 
 
+def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str) -> dict:
+    """The memory reading for ONE proposed question (`policy.decide`), on the conversation as it stands. When the rep's
+    earlier words answer a question that has outcomes, the outcome is read from those words too - the questions it
+    opens depend on it."""
+    question = tree.canonical(node_id)
+    h = comprehender.hear(record.convo, node_id, question)
+    node = tree.node(node_id)
+    # A SHORT reply belongs to the question it answered. 'not at the moment' was given to the support question and then
+    # closed the barriers question too - a wrong skip, which is the costly mistake. The record already knows which
+    # question those words were recorded under, so this needs no reading and cannot be argued with.
+    words = (h.get("words") or "").strip()
+    if words and len(words.split()) <= 8:
+        owner = next((n for n, said in record.said.items() if n != node_id and any(_sentences(words) == _sentences(w) for w in said)), "")
+        if owner:
+            h = {**h, "words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
+    if node_id in ("id_who", "id_name") and h.get("words"):
+        got = comprehender.identity(question, h["words"])       # the SAME reading the identity questions use, on the heard words
+        ident = record.identity
+        ident.last_name = ident.last_name or got.last_name
+        ident.hcp_name = got.hcp_name or ident.hcp_name
+        ident.has_first_and_last_name = ident.has_first_and_last_name or got.has_first_and_last_name
+        ident.account = got.account or ident.account
+        ident.location = got.location or ident.location
+        named = bool(ident.hcp_name) if node_id == "id_who" else ident.has_first_and_last_name
+        h = {**h, "gives": "ALL" if named else "NOTHING", "ruled_out": None}     # decided by what the identity reading FOUND
+    options = (node.outcomes or node.tells) if node is not None else None
+    if options and h.get("gives") in ("PART", "ALL") and not h.get("ruled_out"):
+        # A question with a closed set of outcomes is ANSWERED when the rep's words STATE one of them - the outcome reading
+        # decides that, with the rep's words as proof ("wasn't ready to put anything on the calendar" = not scheduled). The
+        # memory reading's own PART/ALL flipped between runs on exactly those words.
+        got = comprehender.outcome(node, question, h["words"].replace(" ... ", ". "), options)
+        if got:
+            record.outcomes[node_id] = got
+            if (tree.questions.get(node_id) or {}).get("answered_by_outcome"):
+                h = {**h, "gives": "ALL"}              # a 'whether' question: a stated outcome IS its answer
+    return h
+
+
 def _rep_wins(record: VisitRecord, match) -> None:
     """THE REP'S WORD WINS. What the reply to the roster match MEANS (a `MatchReading`) is applied: whatever the rep
     gives replaces the roster's version, which is kept for the log. Nothing here compares strings."""
@@ -250,6 +307,11 @@ def _rep_wins(record: VisitRecord, match) -> None:
             ident.account, ident.location = match.account, match.location  # the roster's city belonged to the roster's account
         elif match.location:
             ident.location = match.location                    # same account, another office or city
+
+
+def _sentences(words: str) -> list[str]:
+    """The rep's sentences inside a quote, normalised - to compare what the bot has already said back (its own speech)."""
+    return [" ".join(re.findall(r"[a-z0-9']+", p.lower())) for p in re.split(r"\.\.\.|…|(?<=[.!?;])\s+", words or "") if p.strip()]
 
 
 def _ordinal(n: int) -> str:
@@ -276,6 +338,10 @@ class DebriefEngine:
         self.tree, self.inv, self.comprehender = tree, inventory, comprehender
         self.env, self.richness = env or Env(), richness
         self.record = VisitRecord(rep_name=rep_name)
+        # a memory of the conversation DECIDES the next line whenever the comprehender can hear it (a test double may not)
+        self.record.memory = callable(getattr(comprehender, "hear", None))
+        self.hear_ahead = 0                            # how many upcoming questions are heard WHILE the reply is read (latency)
+        self.file_days = 0                             # how old a fact from an earlier call may be and still be SAID (0 = any)
         self._rng = random.Random(seed)
         self._last: tuple[str, str] = ("", "")
         self._pending_line = ""
@@ -285,6 +351,90 @@ class DebriefEngine:
         self.roster_hit: Optional[dict] = None
         self._summaries: dict[tuple[str, str], object] = {}   # (node, words) -> the restatement being prepared
         self.turn_ms = 0
+
+    def _hear(self, node_id: str) -> dict:
+        return hear_for(self.record, self.tree, self.comprehender, node_id)
+
+    def _file_prefix(self, node_id: str) -> str:
+        """What the LAST call left, said before the question it bears on - so the rep confirms or corrects it instead of
+        repeating it. Said once each, and never as something the rep said in THIS call."""
+        f = self.record.on_file
+        if f is None:
+            return ""
+        rep_id = self.record.rep_id_key
+        if node_id == self.tree.opening_question() and f.counts() and "counts" not in self.record.file_voiced:
+            if not f.counts_fresh(self.file_days):
+                return ""                              # still on file, but too old to read back as 'last time'
+            self.record.file_voiced.append("counts")
+            mine = f.mine(rep_id, f.counts_rep or f.rep_id)
+            return self._bridge("file_counts" if mine else "file_counts_other", counts=f.counts())
+        words = (self.record.heard.get(node_id) or {}).get("from_file") or ""
+        if words and node_id not in self.record.file_voiced:
+            item = next((i for i in f.open_items if i.node == node_id and i.restated == words), None)
+            if item is not None and not item.fresh(self.file_days):
+                return ""
+            self.record.file_voiced.append(node_id)
+            mine = f.mine(rep_id, (item.rep_id if item is not None else f.rep_id))
+            return self._bridge("from_file" if mine else "from_file_other", heard=words.rstrip("."))
+        return ""
+
+    def _heard_prefix(self, node_id: str, about_this_question: bool) -> str:
+        """What the line says BEFORE its question because of what the rep already said.
+
+        Always: whatever was taken as answered, or found not applicable, on the way here - that is about OTHER questions,
+        and it must never pass in silence. About THIS question only when `about_this_question`: the caller knows whether
+        the wording it is going to use asks for something those words do not give."""
+        taken = list(self.record.say_back[:2])
+        parts = [self._heard_line("heard_taken", x, always=True) for x in taken]
+        self.record.say_back.clear()
+        h = self.record.heard.get(node_id) or {}
+        if not parts and about_this_question and self._worth_saying(node_id, h):
+            parts.append(self._heard_line("heard_part", h))
+        for x in taken + ([h] if parts and not taken else []):
+            self.record.said_back += [s for s in _sentences(x.get("words") or "") if s not in self.record.said_back]
+        return " ".join(p for p in parts if p)
+
+    def _worth_saying(self, node_id: str, h: dict) -> bool:
+        return bool(h.get("words")) and h.get("at") == len(self.record.convo) and node_id != self.record.reask \
+            and not node_id.startswith("id_") and self._new_to_say(h["words"]) and not self._just_said(h["words"])
+
+    def _just_said(self, words: str) -> bool:
+        """Do these words cover the WHOLE of the reply just heard? Then saying them back tells the rep nothing they do not
+        know: 'You said: "Nothing more on that". What did the doctor say about ...?'
+        Saying back PART of a long reply is the opposite - it shows which part was heard, and which question it answers
+        ('You mentioned the remaining 3 are not scheduled yet. Do you know where the insertion will take place?')."""
+        last = next((line[4:] for line in reversed(self.record.convo) if line.startswith("REP:")), "")
+        quoted = set(_sentences(words))
+        last_sentences = _sentences(last)
+        return bool(last_sentences) and all(s in quoted for s in last_sentences)
+
+    def _new_to_say(self, words: str) -> bool:
+        """The bot says a thing back ONCE. Live, 'the office isn't ready to put anything on the calendar' was said back before
+        three questions in a row - a person acknowledges it once and moves on."""
+        return any(s not in self.record.said_back for s in _sentences(words))
+
+    def _heard_line(self, bridge: str, heard: dict, always: bool = False) -> str:
+        """What was heard, said aloud: the checked restatement; else the rep's OWN words when they are short; else - only for
+        something taken or dropped, which must never pass in silence - a plain line that claims nothing."""
+        if heard.get("restated"):
+            return self._bridge(bridge, heard=heard["restated"])
+        words = (heard.get("words") or "").split(" ... ")[-1].strip().rstrip(".")       # joined passages: the latest one
+        if words and len(words.split()) <= 16:
+            return self._bridge("heard_quote", heard=words)
+        return self._bridge("heard_taken_plain", topic=heard.get("topic") or "") if always else ""
+
+    def _missing_part(self, node_id: str, slots: dict) -> Optional[str]:
+        """A question that asks for TWO things, one of which the rep already gave: only the other is asked."""
+        h, parts = self.record.heard.get(node_id) or {}, self.tree.parts(node_id)
+        missing = [m for m in (h.get("missing") or []) if m in parts]
+        if not parts or h.get("at") != len(self.record.convo) or h.get("gives") != "PART" or not (0 < len(missing) < len(parts)):
+            return None
+        for wording in parts[missing[0]].get("ask") or []:
+            try:
+                return wording.format(**{k: v for k, v in slots.items() if v})
+            except (KeyError, IndexError):
+                continue
+        return None
 
     def _slots(self) -> dict:
         r, ident = self.record, self.record.identity
@@ -331,13 +481,32 @@ class DebriefEngine:
         """(the spoken line, the bare tree question inside it - "" when none was freshly asked)."""
         slots = self._slots()
         prefix = self._prefix(reading, reply)
+        if node_id.startswith("id_") and reading is not None and reading.move not in ("question", "off_topic", "correction"):
+            # who was visited is said back by the confirmation line itself; a generated 'Noted - ...' here once turned
+            # 'no account is boston medical center' into 'there is no account for that medical center'
+            prefix = ""
         if node_id == "presence_repeat":
             return self.inv.render(node_id, {**slots, "pending_question": self._pending_line}, rng=self._rng), ""
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
-            return f"{prefix} {again}".strip(), ""
-        bare = None
-        for tier in self.tree.tiers(node_id, self.record.present(), self.record):
+            heard = self._heard_prefix(node_id, about_this_question=False)
+            return " ".join(x for x in (prefix, heard, again) if x).strip(), ""
+        # WHICH wording, before deciding whether to say anything back: a say-back earns its place only when the wording
+        # that follows asks for something the heard words do not give (the missing half; a catch-all with OTHER).
+        bare = self._missing_part(node_id, slots)
+        heard_here = self._worth_saying(node_id, self.record.heard.get(node_id) or {})
+        if bare is None and heard_here and self.tree.after_heard(node_id):
+            bare = next((w for w in self.tree.after_heard(node_id) if "{" not in w), None)
+        heard = " ".join(x for x in (self._file_prefix(node_id),
+                                     self._heard_prefix(node_id, about_this_question=bare is not None)) if x)
+        # What the rep VOLUNTEERED this turn is news and is said back first; the heard say-back only replaces a prefix that
+        # says nothing of its own ('Noted - I've captured that.'), and otherwise follows it.
+        says_nothing = not prefix or prefix == self._bridge("noted", reflection="")
+        if heard and says_nothing:
+            prefix = heard
+        elif heard:
+            prefix = f"{prefix} {heard}"
+        for tier in ([] if bare else self.tree.tiers(node_id, self.record.present(), self.record)):
             try:                                      # a tier nobody can fill (an unknown pronoun) must not lose the question
                 bare = self.inv.render(node_id, slots, rng=self._rng, only=tier)
                 break
@@ -355,7 +524,7 @@ class DebriefEngine:
 
     def _next(self, reading: Optional[TurnReading] = None, reply: str = "") -> Optional[str]:
         for _ in range(8):
-            node_id = next_node(self.record, self.tree, self.env, self.richness)
+            node_id = decide(self.record, self.tree, self.env, self.richness, self._hear if self.record.memory else None)
             if node_id is None:
                 return None
             try:
@@ -428,8 +597,30 @@ class DebriefEngine:
         noted = self._bridge("noted", reflection=last.reflection) if (last is not None and last.says_more) else ""
         return " ".join(x for x in (noted, self._bridge("signoff", rep=self._slots()["rep"])) if x)
 
+    def _start_hearing_ahead(self, asked: str, question: str, reply: str) -> None:
+        """Guess the next questions on a COPY of the record (the one just asked taken as answered) and start their memory
+        readings now. A wrong guess is only tokens; a right one takes the reading off the turn's critical path."""
+        if not (self.hear_ahead and self.record.memory and (reply or "").strip()
+                and callable(getattr(self.comprehender, "hear_ahead", None))):
+            return
+        sim = self.record.model_copy(deep=True)
+        sim.asked.append(asked)
+        sim.reask = ""
+        convo = sim.convo + ([f"AI : {question.strip()}"] if (question or "").strip() else []) + [f"REP: {reply.strip()}"]
+        ahead: list[tuple[str, str]] = []
+        for _ in range(self.hear_ahead + 2):
+            nxt = next_node(sim, self.tree, self.env, self.richness)
+            if nxt is None or nxt == "close" or len(ahead) >= self.hear_ahead:
+                break
+            if self.tree.asks_for(nxt):
+                ahead.append((nxt, self.tree.canonical(nxt)))
+            sim.asked.append(nxt)
+        if ahead:
+            self.comprehender.hear_ahead(convo, ahead)
+
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last
+        self._start_hearing_ahead(asked, question, reply)
         reading = fold(self.record, self.tree, self.comprehender, asked, question, reply)
         self.last_reading, self.turn_ms = reading, reading.ms
         self._prepare_recap()
@@ -440,25 +631,32 @@ class ReplaySystem:
     """The gate's view of the core: the next node at every scripted turn."""
 
     def __init__(self, inventory: Inventory, tree: Optional[DebriefTree] = None, workers: int = 16,
-                 richness: Optional[int] = None) -> None:
+                 richness: Optional[int] = None, memory: bool = True) -> None:
         from callbot.config import Settings
         from callbot.llm.factory import build_llm_from_settings
         self.inv, self.tree = inventory, tree or DebriefTree.load()
-        self.comprehender = Comprehender(build_llm_from_settings(Settings(), "classifier"), self.tree)
+        st = Settings()
+        self.comprehender = Comprehender(build_llm_from_settings(st, "classifier"), self.tree,
+                                         memory=build_llm_from_settings(st, "memory"))
         self.workers, self.richness = workers, richness
+        self.memory = memory        # decide WITH the conversation, exactly as the live engine does (policy.decide)
         self.preds: dict[str, list[str]] = {}
         self.told: dict[str, list[set[str]]] = {}      # per turn: the questions the rep had ALREADY answered unasked
         self.records: dict[str, VisitRecord] = {}
 
     def _run(self, script: Script, seq: list[str]) -> None:
         record = VisitRecord(rep_name=script.rep)
+        record.memory = self.memory
         env = Env(roster_match="id_spell_last" not in seq, others_matched="other_hcps_confirm" in seq)
         walkable = self.tree.branch_node_ids()
         preds, told = [], []
+        hear = (lambda node_id: hear_for(record, self.tree, self.comprehender, node_id)) if self.memory else None
         for i, t in enumerate(script.turns):
-            pred = next_node(record, self.tree, env, self.richness) or "<end>"
+            pred = decide(record, self.tree, env, self.richness, hear) or "<end>"
             preds.append(pred)
-            told.append(set(record.volunteered))
+            # not asked because of what the rep had ALREADY said: the scripts always ask, the domain team allows the skip
+            told.append(set(record.volunteered) | set(record.taken) | set(record.not_applicable))
+            record.say_back.clear()
             if pred != seq[i] and pred in walkable and pred not in seq[i:]:
                 # The script never asks this. Live, it would have been asked and answered and the
                 # call would go on; teacher forcing must not let it block every later turn.

@@ -91,6 +91,7 @@ class DebriefTree:
     persist: dict = field(default_factory=dict)               # record -> the Flow NBQ stage written back
     recap: dict = field(default_factory=dict)                 # what is read back before closing
     bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
+    questions: dict[str, dict] = field(default_factory=dict)  # question id -> {asks_for, premise}: what the question IS
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_PATH) -> "DebriefTree":
@@ -109,13 +110,50 @@ class DebriefTree:
                    moves=dict(d.get("moves") or {}), bridges=dict(d.get("bridges") or {}),
                    facts=dict((d.get("facts") or {}).get("said") or {}),
                    fact_opposites=dict(((d.get("facts") or {}).get("opposites") or {}).get("said") or {}),
-                   persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}))
+                   persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}),
+                   questions={k: dict(v) for k, v in (d.get("questions") or {}).items() if not k.startswith("_")})
 
     def nodes(self) -> Iterator[Node]:
         yield from self.frame.values()
         for b in self.branches:
             for n in b.nodes:
                 yield from n.walk()
+
+    def asks_for(self, nid: str) -> str:
+        """What this question asks for, in plain words ('' for a line that asks for nothing: a pause, a lookup)."""
+        base = next((n.id for n in self.nodes() if (n.besides or {}).get("id") == nid), nid)     # an alternative wording IS its question
+        return (self.questions.get(base) or {}).get("asks_for", "")
+
+    def opening_question(self) -> str:
+        """The first question about the visit itself - where continuity belongs ('Last time you logged ...')."""
+        return "opener_broad" if self.node("opener_broad") is not None else ""
+
+    def after_heard(self, nid: str) -> list[str]:
+        """The wording(s) to use right after saying back what the rep already raised on this question."""
+        return list((self.questions.get(nid) or {}).get("after_heard") or [])
+
+    def parts(self, nid: str) -> dict[str, dict]:
+        """The separate things a question asks for, each with its own wording - {} for a question that asks for one thing."""
+        return dict((self.questions.get(nid) or {}).get("parts") or {})
+
+    def canonical(self, nid: str) -> str:
+        """The question in a plain form a READING can be shown: its first wording that needs no slot beyond the doctor.
+        (Replacing every slot with 'the doctor' once produced 'for the the doctor or the doctor patient'.)"""
+        node = self.node(nid)
+        asks = list(node.ask) if node is not None else []
+        if node is not None and (node.besides or {}).get("id") == nid:
+            asks = list(node.besides.get("ask") or asks)
+        for wording in asks:
+            try:
+                return wording.format(dr="the doctor", he="the doctor", his="the doctor's", rep="")
+            except (KeyError, IndexError):
+                continue
+        return node.topic if node is not None else ""
+
+    def premise(self, nid: str) -> str:
+        """What this question takes to be the case about the visit ('' when it presumes nothing)."""
+        base = next((n.id for n in self.nodes() if (n.besides or {}).get("id") == nid), nid)
+        return (self.questions.get(base) or {}).get("premise", "")
 
     def node(self, nid: str) -> Optional[Node]:
         """By id - or by the id of its alternative wording ('challenge_sweep_besides')."""

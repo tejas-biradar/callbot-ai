@@ -104,7 +104,13 @@ def test_debrief_core_answers_the_same_http_surface(client):
     assert state_gone.status_code == 200 and state_gone.json()["core"] == "debrief"
 
     end = client.post(f"/calls/{sid}/end").json()
-    assert end["written"] == {"interaction": True, "stage": True, "unmatched": False}
+    assert end["written"] == {"interaction": True, "stage": True, "unmatched": False, "state": True}
+    # the STATE OF PLAY is left for the next call: counts, where each patient stands, the rep's words per question
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    on_file = store.get_visit_state("hcp_uro_fulton", api.app.state.debrief.product_id)
+    assert on_file["identified"] == 4 and on_file["started"] == 1 and on_file["visits"] == 1
+    assert on_file["said"].get("pipeline_barriers") and on_file["stage"]
+    assert any(i["kind"] == "barrier" and i["words"] for i in on_file["open_items"])
     assert end["hcp_id"] == "hcp_uro_fulton" and end["stage"]
     assert end["interaction"]["adverse_event_flag"] is True
     assert any("buy-and-bill" in o for o in end["interaction"]["objections"])
@@ -231,7 +237,68 @@ def test_a_doctor_the_roster_does_not_have_never_lands_in_another_doctors_record
     store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
     before = store.get_product_stage("hcp_uro_fulton", "brand_inlexzo")
     end = client.post(f"/calls/{sid}/end").json()
-    assert end["hcp_id"] == "" and end["written"] == {"interaction": True, "stage": False, "unmatched": True}
+    assert end["hcp_id"] == "" and end["written"] == {"interaction": True, "stage": False, "unmatched": True, "state": False}
+    assert store.get_visit_state("hcp_uro_fulton", "brand_inlexzo") == {}, "another doctor's file was written"
     assert store.get_product_stage("hcp_uro_fulton", "brand_inlexzo") == before, "another doctor's stage was changed"
     assert any(n.startswith("NOT IN THE ROSTER") for n in end["interaction"]["notes"])
     assert state.status_code in (200, 404)
+
+
+def _a_call(c, first="Yes, ready.", more=("I met Dr. Fulton.", "Okay.", "Yes, that's him.", "He has 4 identified and 1 started.")):
+    sid = c.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    _walk(c, sid, first, list(more))
+    out = c.post(f"/calls/{sid}/end").json()
+    out["call_id"] = f"int_{sid}"
+    return out
+
+
+def test_the_state_of_play_carries_to_the_next_call_and_two_calls_cannot_drop_each_other(client):
+    """The cross-visit contract. Before this, the only thing written between calls was the stage - and `to_state` dropped
+    even that on reload, so every call started blank and every answer had to be re-extracted from free narrative."""
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    product = api.app.state.debrief.product_id
+
+    first = _a_call(client)
+    doc = store.get_visit_state("hcp_uro_fulton", product)
+    assert first["written"]["state"] and doc["visits"] == 1 and doc["version"] == 1
+    assert doc["identified"] == 4 and doc["started"] == 1
+    # every fact says where it came from: which call, which day, which rep
+    entry = next(iter(doc["said"].values()))
+    assert entry["call"] == first["call_id"] and entry["rep_id"] == "os_001" and entry["as_of"]
+    assert doc["counts_rep"] == "os_001" and doc["counts_as_of"]
+
+    # a write from somewhere else lands between the two calls; the next call must MERGE, not overwrite
+    meanwhile = dict(doc)
+    meanwhile["said"] = {**doc["said"], "education_topics": {"words": "they asked for an in-service", "as_of": doc["as_of"],
+                                                            "rep_id": "os_002", "call": "int_other"}}
+    meanwhile["version"] = 7
+    store.set_visit_state("hcp_uro_fulton", product, meanwhile)
+
+    second = _a_call(client)
+    after = store.get_visit_state("hcp_uro_fulton", product)
+    assert second["written"]["state"] and after["version"] == 8 and after["visits"] == 2   # written onto what was there
+    assert after["said"]["education_topics"]["rep_id"] == "os_002", "the other call's work was dropped"
+    assert after["said"]["opener_broad"]["call"] == second["call_id"], "this call's own answer is not on file"
+
+    # and it all survives a save + reload, which is what a durable backend does
+    reloaded = type(store)()
+    reloaded.from_state(store.to_state())
+    assert reloaded.get_visit_state("hcp_uro_fulton", product) == after
+    assert reloaded.get_product_stage("hcp_uro_fulton", product) == store.get_product_stage("hcp_uro_fulton", product)
+
+
+def test_a_patient_identifier_never_reaches_the_file(client):
+    """A control event records nothing, so a name the rep blurts cannot be written to a place we read back for years."""
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    product = api.app.state.debrief.product_id
+    _a_call(client, more=["I met Dr. Fulton.", "Okay.", "Yes, that's him.",
+                          "He has 4 identified and 1 started.", "The next one is Mr. Albert Smith, 67."])
+    assert "Smith" not in json.dumps(store.get_visit_state("hcp_uro_fulton", product))
+
+
+def test_a_file_written_by_a_version_we_do_not_understand_is_ignored_not_guessed_at(client):
+    store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
+    product = api.app.state.debrief.product_id
+    store.set_visit_state("hcp_uro_fulton", product, {"identified": "four-ish", "said": "not a dict"})
+    end = _a_call(client)                                   # the call runs normally and rewrites the file cleanly
+    assert end["written"]["state"] and store.get_visit_state("hcp_uro_fulton", product)["identified"] == 4

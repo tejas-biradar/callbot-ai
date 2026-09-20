@@ -16,10 +16,25 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import typing
 from typing import Any, Iterator, Optional
 
 from callbot.interfaces import LLMClient
+
+# One limit PER ENDPOINT, shared by every client object in the process: a plan with a throughput cap (MiniMax's
+# subscription 'Token Plan' answers 429 to a burst) is only usable when the whole process stays under it. A debrief turn
+# fires ~10 readings at once and a gate runs many calls side by side, each through its own client object.
+_LIMITS: dict[str, threading.BoundedSemaphore] = {}
+_LIMITS_LOCK = threading.Lock()
+
+
+def _limit_for(key: str, n: int) -> Optional[threading.BoundedSemaphore]:
+    if n <= 0:
+        return None
+    with _LIMITS_LOCK:
+        return _LIMITS.setdefault(f"{key}|{n}", threading.BoundedSemaphore(n))
+
 
 _THINK_OPEN = "<think>"
 _THINK_CLOSE = "</think>"
@@ -105,6 +120,7 @@ class OpenAIClient(LLMClient):
                        compatible vendors reject it; ValidatingLLM still extracts JSON)
       extra_body     - vendor-specific request fields (e.g. MiniMax reasoning_split)
       strip_thinking - drop inline <think>...</think> from replies (complete + stream)
+      max_concurrency - at most N requests in flight to this endpoint, process-wide (0 = no limit)
     """
 
     def __init__(
@@ -119,6 +135,7 @@ class OpenAIClient(LLMClient):
         json_mode: bool = True,
         extra_body: Optional[dict] = None,
         strip_thinking: bool = True,
+        max_concurrency: int = 0,
     ) -> None:
         self._model_id = model_id
         self._api_key = api_key
@@ -129,6 +146,7 @@ class OpenAIClient(LLMClient):
         self._json_mode = json_mode
         self._extra_body = dict(extra_body) if extra_body else {}
         self._strip_thinking = strip_thinking
+        self._limit = _limit_for(base_url or (azure or {}).get("endpoint") or "openai", int(max_concurrency or 0))
         # Lazy import: resolved on first use
         self._client: Any = None
 
@@ -198,7 +216,11 @@ class OpenAIClient(LLMClient):
             if self._json_mode and not is_array:
                 more["response_format"] = {"type": "json_object"}
 
-        response = client.chat.completions.create(**self._request(msg_list, **more))
+        if self._limit is None:
+            response = client.chat.completions.create(**self._request(msg_list, **more))
+        else:
+            with self._limit:                       # held through the SDK's own 429 back-off, which is the point
+                response = client.chat.completions.create(**self._request(msg_list, **more))
         content = response.choices[0].message.content or ""
         return strip_think(content) if self._strip_thinking else content
 
@@ -209,6 +231,15 @@ class OpenAIClient(LLMClient):
             {"role": "system", "content": system},
             *messages,
         ]
+        if self._limit is not None:                 # one slot for the whole stream
+            self._limit.acquire()
+        try:
+            yield from self._stream(client, msg_list)
+        finally:
+            if self._limit is not None:
+                self._limit.release()
+
+    def _stream(self, client: Any, msg_list: list[dict[str, str]]) -> Iterator[str]:
         resp = client.chat.completions.create(**self._request(msg_list, stream=True))
         filt = _ThinkFilter() if self._strip_thinking else None
         for chunk in resp:

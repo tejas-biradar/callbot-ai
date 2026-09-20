@@ -189,7 +189,7 @@ def _repeated(args, tree, inv, comp) -> int:
 
     def one(job):
         name, k = job
-        comp_k = Comprehender(comp._llm, tree, cache_path=None, speaker=comp._speaker)     # nothing shared, nothing cached
+        comp_k = Comprehender(comp._llm, tree, cache_path=None, speaker=comp._speaker, memory=comp._memory)     # nothing shared, nothing cached
         run = run_scenario(specs[name], tree, inv, comp_k, seed=11 + k)
         checks = dict(specs[name]["checks"])
         checks["every question is still a tree wording"] = Run.every_question_is_a_tree_wording
@@ -239,7 +239,8 @@ def main() -> int:
     # A cached reading hides the model's run-to-run variance (a scenario failed once and passed on the
     # re-run). With --repeats the readings are fresh every time and the result is a pass RATE.
     comp = Comprehender(build_llm_from_settings(st, "classifier"), tree, speaker=build_llm_from_settings(st, "small"),
-                        cache_path=None if args.repeats > 1 else ".debrief_cache/readings.jsonl")
+                        memory=build_llm_from_settings(st, "memory"),
+                        cache_path=None if args.repeats > 1 else ".debrief_cache/readings.jsonl")       # one file per reader model
     if args.repeats > 1:
         return _repeated(args, tree, inv, comp)
 

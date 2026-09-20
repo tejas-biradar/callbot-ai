@@ -99,6 +99,55 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
 - **The record IS the call log** - `DebriefCall.end` writes the Interaction (recap, barriers, notes,
   AE flag) and the Flow NBQ stage derived from the record (`tree.persist`). The rep hears a recap and
   confirms it before the note closes; a correction lands on the question it corrects.
+- **THE DECISION READS THE CONVERSATION (root cause, user ruling 2026-09-19).** Until then the next line was `node id -> one of
+  its wordings`: `policy.next_node` never read the rep's words (only 24 outcome labels, 2 said-facts, case phases), and a day
+  of guards AROUND that core (wording conditions, proof checks, second looks) took false claims 12% -> 3% while 'asks as if it
+  had not heard' stayed at 11-17% of bot lines ('That did not come up.' -> 'Coming back to my question - ...'). Removing the
+  'staff training you mentioned' line was a SYMPTOM fix; never report one as the fix. Now:
+  (1) every question states ONCE what it `asks_for` and its `premise` (tree `questions`, plain domain words; two-part
+  questions list `parts`, each with its own wording); (2) the record REMEMBERS the conversation (`record.convo`) and
+  `Comprehender.hear(convo, question)` reads, per proposed question, what the rep ALREADY said to it anywhere in the call
+  (`rep_words` copied, `restated`, `gives` NOTHING | PART | ALL, which parts are `missing`) and whether the rep RULED OUT its
+  premise - PROOF not trust: words not found in the rep's own lines count as nothing heard; (3) `policy.decide` = the tree
+  PROPOSES (its open questions, the domain's order), the memory DECIDES: premise ruled out -> not applicable (logged with the
+  rep's words), ALL -> taken as answered (the rep's words are filed under it, its outcome is read from them), otherwise
+  asked - and the LINE builds on what was heard: 'You mentioned <restated>. <the domain's question>', only the missing part of
+  a two-part question is asked, and whatever was taken or dropped is ALWAYS said aloud first (`record.say_back`: checked
+  restatement -> the rep's own short words -> a plain line), so a wrong reading is heard and corrected - nothing is skipped
+  in silence. The model still never writes a question; the say-back is a restatement held to the recap's faithfulness check.
+  Catch-all sweeps (`ask_always`) are never answered by earlier words - they say back the challenges already raised.
+  Routing's `volunteered` no longer skips a question once a memory is kept: ONE authority decides. The script gate decides
+  the same way (`ReplaySystem(memory=True)`, `replay_eval --no-memory` for the plain walk). Measured BEFORE building
+  (scratch prototype, 84 live dev positions): deaf re-asks 16.7% -> 4.8%, false claims 7.1% -> 2.4%, but a SILENT ask/skip
+  verdict lost ~1 in 4 skipped questions and a free-form per-wording check by the small model rejected even the opening
+  question - hence say-back instead of silent skips, and the authored wording conditions stay. Telling the reader what the
+  question asks for raised agreement 66% -> 78% (225 pairs); a reasoning-model 'reference' was wrong on obvious premise cases,
+  so disagreements are READ, not counted. 'Upcoming / next insertion' wordings are licensed by what the rep said or by
+  patients on treatment, never by position C. Done = the domain team's own calls, replayed, read right to a person.
+- **THE BACKEND IS THE OTHER HALF OF THE MEMORY (2026-09-20, user: 'why do you want to make it backend-less? you will have
+  access to database of account, rep, role').** Awareness within a call was only half the crux: every call still started
+  blank. Evidence: the domain's own wording *'What changed since the earlier count?'* appears 124 times in their scripts,
+  68 of them right after the rep states a count with no correction anywhere in the call - it can only mean the count from
+  the LAST visit; 375 held-out (rep, doctor) pairs are repeat visits. And the one cross-visit fact we did write, the Flow
+  NBQ stage, was dropped by `store.to_state()`, so it never survived a reload.
+  Now: **one state-of-play document per (HCP, product)** - `store.get_visit_state` / `set_visit_state`, carried in the SAME
+  backend-neutral state document that the file snapshot and the SQL backends already share, so durable storage stays
+  pluggable. The store keeps it opaque; its shape is the core's (`debrief/record.py:OnFile`): counts, where each patient
+  stands, the outcome and the rep's words per question, `open_items` (barrier / support / AE follow-up), other physicians,
+  the stage. **Every fact carries its provenance** (`FileEntry`: words, the short spoken form, date, rep, call id).
+  Rules that make it safe to speak from: it is an EXPECTATION, never an answer (a question with an answer on file is still
+  asked, as a confirmation - `on_file:` conditions license the domain's own wording); the rep's word always wins; only a
+  SHORT restatement made AFTER the call (faithfulness-checked, off every latency path) may be spoken, never a raw quote of
+  a previous answer; a settled answer is never read back, only the counts at the opener and items left OPEN; nothing older
+  than `DEBRIEF_FILE_DAYS` is spoken; another rep's words are never 'you logged'; the write MERGES onto the document as it
+  stands at write time (two calls on one doctor cannot drop each other, `version` counts writes); a doctor the roster does
+  not have gets no file; an unreadable or future document is ignored, not guessed at; and a patient identifier has a
+  second, independent defence before anything durable is written (`_names_a_patient`, a fail-safe backstop next to the AE
+  detector - the reading is still the primary defence).
+  Measured on two visits to the same doctor from HELD-OUT domain scripts: visit 2 opens *'Last time you logged 5
+  identified, 1 started.'*, uses *'What changed since the earlier count?'*, and follows up last call's pending benefits
+  verification. Two readings of the same line are worth keeping: the file spoke on EVERY question at first (noise -
+  narrowed to counts + open items), and it quoted whole previous answers (now only a short checked form, or silence).
 - **The scripts and the tree CONFINE the bot to the domain; they are NEVER followed blindly** (user directive after
   the domain review of 2026-09-19: the bot said "Outside of that access step and the staff training you mentioned"
   to a rep who never mentioned staff training - a false claim about the call). Every scripted wording was written
@@ -187,6 +236,12 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   `*** INVALID RUN ... ***` when any call failed (quota, network) and live turns carry `read_failures` -
   look for that line before believing a number. (An exhausted OpenAI balance once produced a plausible
   94.9% / 52% / "19%" and a prompt was rewritten on it before it was noticed.)
+- **A cached reading belongs to the MODEL that made it**: the on-disk cache is one file per reader model
+  (`.debrief_cache/readings.<model>.jsonl`, `comprehend.cache_file`). With one shared file, switching
+  `CLASSIFIER_PROVIDER` in `.env` replayed the previous model's readings and every cached gate (script gate,
+  grounding, filing) would have reported the OLD model's numbers under the new model's name. The `*_bank.json`
+  files are the TEST SETS (written by the large model) and are shared on purpose, so two readers are compared on
+  the same items.
 - **Live check over HTTP**: `python -m callbot.apps.debrief_call_check` (API running with
   `DIALOGUE_CORE=debrief`) - a rep that answers the node actually asked, four deliberate off-script
   replies, per-turn wall-clock and the write-back. Read the transcript; the exit code only covers the
@@ -207,6 +262,9 @@ OpenAI-protocol vendor; `Settings.client_options_for` supplies base URL / Azure 
 json_mode / vendor extra_body). `*_PROVIDER` accepts `openai | azure | minimax |
 openai_compat | google | anthropic | mock` — switching vendor or model is a `.env` edit,
 never a code change. Azure: `*_MODEL_ID` is the DEPLOYMENT name + `AZURE_OPENAI_ENDPOINT`.
+A subscription 'Token Plan' MiniMax key answers 429 to a burst (one debrief turn fires ~10 readings): `MINIMAX_MAX_CONCURRENCY`
+caps requests in flight per endpoint process-wide (`llm/openai_client.py`), with `LLM_MAX_RETRIES` for the SDK's back-off -
+cap 4 + 6 retries ran whole gates with no failed call (~3 calls/s; one gate at a time, the cap is per process).
 MiniMax: M2.x always think (inline `<think>…</think>`; the client strips it in both
 `complete` and `stream`), only M3 can disable thinking — measured M3 + `thinking:disabled`
 is ~2-4x faster than M2.x on both on-path shapes, so `.env` currently runs **MiniMax-M3**

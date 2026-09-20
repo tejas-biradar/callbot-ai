@@ -249,7 +249,8 @@ class TestPluggableProviders:
         assert s.api_key_for("azure") == "ak"
         assert s.client_options_for("minimax") == {
             "base_url": "https://api.minimax.io/v1", "json_mode": False,
-            "extra_body": {"reasoning_split": True}}
+            "extra_body": {"reasoning_split": True}, "max_concurrency": 0}
+        assert Settings(_env_file=None, minimax_max_concurrency=4).client_options_for("minimax")["max_concurrency"] == 4
         assert s.client_options_for("azure")["azure"]["endpoint"] == "https://r.openai.azure.com"
         assert s.client_options_for("openai") == {}
         assert s.provider_for("small") == "minimax"
@@ -325,3 +326,36 @@ def test_priority_tier_applies_to_the_turn_path_only():
     assert st.client_options_for("openai", "writeback") == {}
     assert st.client_options_for("openai", "extract") == {}
     assert Settings(openai_service_tier_hot="").client_options_for("openai", "classifier") == {}
+
+
+def test_a_capped_endpoint_never_has_more_requests_in_flight_than_the_cap():
+    """MiniMax's subscription plan answers 429 to a burst; the cap is per ENDPOINT and shared by every client object."""
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from callbot.llm.openai_client import OpenAIClient
+
+    in_flight, peak, lock = [0], [0], threading.Lock()
+
+    class _Completions:
+        def create(self, **kwargs):
+            with lock:
+                in_flight[0] += 1
+                peak[0] = max(peak[0], in_flight[0])
+            time.sleep(0.02)
+            with lock:
+                in_flight[0] -= 1
+            msg = type("M", (), {"content": "ok"})()
+            return type("R", (), {"choices": [type("C", (), {"message": msg})()]})()
+
+    fake = type("Client", (), {"chat": type("Chat", (), {"completions": _Completions()})()})()
+    clients = [OpenAIClient("m", "k", base_url="https://capped.example/v1", max_concurrency=3) for _ in range(4)]
+    for c in clients:
+        c._client = fake
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(lambda i: clients[i % 4].complete("s", [{"role": "user", "content": "u"}]), range(40)))
+    assert 1 <= peak[0] <= 3
+
+    free = OpenAIClient("m", "k", base_url="https://free.example/v1")
+    assert free._limit is None

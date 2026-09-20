@@ -14,7 +14,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # write-back runs after it. They can afford the strongest configuration available. The in-call
 # background lanes (incall/extract) are deliberately NOT here — they run DURING the call and
 # have to finish inside the gap between turns.
-SLOW_ROLES: frozenset[str] = frozenset({"large", "writeback"})
+# `memory` (the debrief core's reading of the conversation per question) is here too: it decides what the bot says next, it
+# was only consistent with reasoning on, and its latency is hidden by starting it ahead of the turn (`debrief_hear_ahead`).
+SLOW_ROLES: frozenset[str] = frozenset({"large", "writeback", "memory"})
 # The roles ON the turn path: the synchronous classifier and user-facing phrasing.
 HOT_ROLES: frozenset[str] = frozenset({"classifier", "small"})
 
@@ -73,6 +75,14 @@ class Settings(BaseSettings):
     # Applied INSTEAD of the above for the off-path roles (agenda generation, end-of-call
     # write-back). Those have no latency budget, so this is where thinking belongs.
     minimax_extra_body_slow: dict = Field(default_factory=dict)
+    # requests in flight to MiniMax, process-wide (0 = no limit). The subscription 'Token Plan' answers 429 to a burst.
+    minimax_max_concurrency: int = 0
+    # debrief core: how many upcoming questions get their memory reading started WHILE the reply is read (latency for
+    # tokens). 0 on a rate-limited key - the extra calls would only queue behind the cap.
+    debrief_hear_ahead: int = 2
+    # debrief core: how old (days) a fact from an earlier call may be and still be SAID BACK. It stays on file either way;
+    # this only governs speech, because 'last time you logged ...' about something months old is not continuity, it is noise.
+    debrief_file_days: int = 120
     # Azure OpenAI: *_MODEL_ID is the DEPLOYMENT name; auth = key + resource endpoint.
     azure_openai_api_key: str = ""
     azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com
@@ -155,6 +165,10 @@ class Settings(BaseSettings):
     incall_reasoning_enabled: bool = False
     incall_provider: str = ""
     incall_model_id: str = ""
+    # debrief core: the model that reads the CONVERSATION per question (what was already said, what is still missing).
+    # Unset = the CLASSIFIER model. Size it on evidence (`apps/hear_eval`): the fast reader flipped PART/ALL on the same input.
+    memory_provider: str = ""
+    memory_model_id: str = ""
 
     # ---- hot-load / warming (§19.8) ----
     warm_strategy: str = "eager"  # eager | scheduled | lazy
@@ -182,6 +196,8 @@ class Settings(BaseSettings):
             return self.classifier_provider or self.small_provider
         if role == "writeback":
             return self.writeback_provider or self.extractor_provider or self.large_provider
+        if role == "memory":
+            return self.memory_provider or self.classifier_provider or self.small_provider
         raise ValueError(f"unknown role: {role}")
 
     def model_for(self, role: str) -> str:
@@ -197,6 +213,8 @@ class Settings(BaseSettings):
             return self.classifier_model_id or self.small_model_id
         if role == "writeback":
             return self.writeback_model_id or self.extractor_model_id or self.large_model_id
+        if role == "memory":
+            return self.memory_model_id or self.classifier_model_id or self.small_model_id
         raise ValueError(f"unknown role: {role}")
 
     def api_key_for(self, provider: str) -> str:
@@ -224,7 +242,7 @@ class Settings(BaseSettings):
             extra = (self.minimax_extra_body_slow if slow and self.minimax_extra_body_slow
                      else self.minimax_extra_body)
             return {"base_url": self.minimax_base_url, "json_mode": self.minimax_json_mode,
-                    "extra_body": dict(extra)}
+                    "extra_body": dict(extra), "max_concurrency": self.minimax_max_concurrency}
         if p == "openai":
             tier = self.openai_service_tier_hot if role in HOT_ROLES else ""
             return {"extra_body": {"service_tier": tier}} if tier else {}

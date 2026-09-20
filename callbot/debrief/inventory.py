@@ -106,6 +106,14 @@ class Inventory:
         for b in data["branches"]:
             for n in b["nodes"]:
                 add(n, b["id"])
+        # a two-part question's PART wordings ('Do you know where the insertion will take place?') are tree wordings too:
+        # indexed under their question, so a spoken part is matched back to it. They are never picked as a wording of the
+        # whole question - the engine renders from the tree's tiers (`only=`), which hold the node's own `ask`.
+        for qid, q in (data.get("questions") or {}).items():
+            if isinstance(q, dict) and qid in intents:
+                for part in (q.get("parts") or {}).values():
+                    intents[qid]["variants"] += [v for v in part.get("ask") or [] if v not in intents[qid]["variants"]]
+                intents[qid]["variants"] += [v for v in q.get("after_heard") or [] if v not in intents[qid]["variants"]]
         inv = cls({"acks": data.get("acks") or [], "intents": list(intents.values())})
         inv.drafts = {w for ws in (data.get("draft_wordings") or {}).values() if isinstance(ws, list) for w in ws}
         return inv

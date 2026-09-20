@@ -92,7 +92,8 @@ def main() -> int:
 
     def play(job):
         k, card = job
-        comp = Comprehender(build_llm_from_settings(st, "classifier"), tree, cache_path=None, speaker=build_llm_from_settings(st, "small"))
+        comp = Comprehender(build_llm_from_settings(st, "classifier"), tree, cache_path=None, speaker=build_llm_from_settings(st, "small"),
+                            memory=build_llm_from_settings(st, "memory"))
         eng = DebriefEngine(tree, inv, comp, rep_name="Carlos Diaz", env=Env(roster_match=True), seed=100 + k)
         system = ("You ARE a pharmaceutical sales rep dictating notes about a visit to a voice assistant. Reply as you would SAY it "
                   "(spoken, one to three sentences). Answer what the assistant actually asked, using ONLY the facts of your "

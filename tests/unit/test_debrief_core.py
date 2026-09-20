@@ -16,6 +16,7 @@ from callbot.debrief.inventory import Inventory, strip_ack
 from callbot.debrief.policy import Env, applies, next_node, pending_question
 from callbot.debrief.record import Case, PlacementReading, VisitRecord
 from callbot.debrief.tree import DEFAULT_PATH, DebriefTree, Node
+from datetime import date
 
 FLOW_NBQ = "fixtures/jnj/query_graphs/inlexzo_os.json"
 
@@ -763,7 +764,14 @@ def test_the_earlier_count_is_only_mentioned_when_a_count_is_on_record(tree):
     r = identified([M(1), B(2)])
     assert "What changed since the earlier count?" not in tree.wordings("pipeline_next_status", r.present(), r)
     r.identified, r.started = 3, 1
+    # a count given in THIS call is not an 'earlier count' - the hand suite showed the line after 'He has 4 identified and
+    # 1 started'. The domain's wording presumes a count from the LAST visit: it is licensed by the file, nothing else.
+    assert "What changed since the earlier count?" not in tree.wordings("pipeline_next_status", r.present(), r)
+    from callbot.debrief.record import OnFile
+    r.on_file = OnFile(as_of="2026-09-01", identified=3, started=1)
     assert "What changed since the earlier count?" in tree.wordings("pipeline_next_status", r.present(), r)
+    r.on_file = OnFile(as_of="2026-09-01")                                          # a file with no count licenses nothing
+    assert "What changed since the earlier count?" not in tree.wordings("pipeline_next_status", r.present(), r)
 
 
 def test_matches_for_other_physicians_are_only_claimed_after_a_lookup_found_them(tree):
@@ -807,3 +815,757 @@ def test_a_question_to_the_assistant_is_answered_not_paused(tree):
     r = identified([M(1), B(3)])
     out = fold(r, tree, _Reads(TurnReading(waits=True, move="question")), "pipeline_next_status", "What is the status?", "Wait, repeat that for me, please.")
     assert out.acted == [] and next_node(r, tree) == "pipeline_next_status"
+
+
+def test_a_reading_is_cached_under_the_model_that_made_it(tmp_path, tree):
+    """One shared cache file replayed the PREVIOUS model's readings after a provider switch in .env: every gate then
+    reported the old model's numbers under the new model's name."""
+    from callbot.debrief.comprehend import Comprehender, cache_file
+    from callbot.debrief.record import MoveReading
+
+    class Model:
+        def __init__(self, model_id):
+            self.model_id = model_id
+
+        def complete(self, system, messages, response_model=None):
+            return json.dumps({"move": "answers"})
+
+    base = str(tmp_path / "readings.jsonl")
+    a, b = Model("gpt-5.4-mini"), Model("MiniMax-M3")
+    assert cache_file(base, a) != cache_file(base, b)
+    assert cache_file(base, a).name == "readings.gpt-5.4-mini.jsonl"
+    assert cache_file(None, a) is None
+    assert cache_file(base, Model("vendor/some model:v1")).name == "readings.vendor_some_model_v1.jsonl"
+
+    first = Comprehender(a, tree, cache_path=base)
+    first._call("system", "user", MoveReading)
+    assert cache_file(base, a).exists() and not cache_file(base, b).exists()
+    other = Comprehender(b, tree, cache_path=base)
+    assert other._cache == {}                       # the other model starts with nothing of the first model's
+    again = Comprehender(Model("gpt-5.4-mini"), tree, cache_path=base)
+    assert len(again._cache) == 1                   # the same model finds its own reading again
+
+
+# ---- the decision READS THE CONVERSATION (2026-09-19, domain review 4: "the bot is picking the questions directly from the
+# ---- node id, due to this context is missing") ----
+
+def _heard(gives="NOTHING", words="", restated="", ruled_out=None, missing=()):
+    return {"words": words, "gives": gives, "restated": restated, "ruled_out": ruled_out, "missing": list(missing)}
+
+
+def _memory(r: VisitRecord, *lines: str) -> VisitRecord:
+    r.memory, r.convo = True, list(lines)
+    return r
+
+
+def test_every_question_the_tree_can_ask_states_what_it_asks_for(tree):
+    """A question the bot cannot describe is a question it emits blindly. Identity and flow lines ask for nothing."""
+    content = {n.id for b in tree.branches for top in b.nodes for n in top.walk()} | {"opener_broad", "ae_reported", "pqc_reported"}
+    content -= {"id_lookup", "other_hcps_names", "other_hcps_confirm"}              # the identity flow has its own readings
+    missing = sorted(n for n in content if not tree.asks_for(n))
+    assert not missing, f"no `asks_for` in the tree's `questions` for: {missing}"
+    unknown = sorted(q for q in tree.questions if tree.node(q) is None)
+    assert not unknown, f"`questions` describes nodes that do not exist: {unknown}"
+    slots = {"dr": "Doctor Kim", "he": "he", "his": "his", "rep": "Lauren"}
+    for q in tree.questions:
+        assert "{" not in tree.canonical(q), f"{q}: no wording a reading can be shown"
+        for pid, part in tree.parts(q).items():
+            assert part.get("asks_for") and part.get("ask"), f"{q}.{pid}: a part needs what it asks for and a wording"
+            for wording in part["ask"]:
+                wording.format(**slots)                                              # a part's wording needs no slot we may not have
+
+
+def test_without_a_memory_the_decision_is_the_plain_walk(tree):
+    from callbot.debrief.policy import decide
+    r = identified([M(1), B(3)])
+    assert decide(r, tree) == next_node(r, tree) == "pipeline_next_status"
+
+
+def test_a_question_whose_premise_the_rep_ruled_out_is_not_asked_and_that_is_said_aloud(tree):
+    """'No insertions scheduled right now - he wants the follow-up cystoscopy before deciding' was followed by 'is there a
+    specific upcoming insertion timing already on the calendar?'."""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : ...", "REP: No insertions are planned, he wants the cystoscopy first.")
+    ask(r, "pipeline_next_status")
+
+    def hear(node):
+        if node == "insertion_timing_site":
+            return _heard(ruled_out={"words": "No insertions are planned", "restated": "no insertions are planned for now"})
+        return _heard()
+
+    nxt = decide(r, tree, hear=hear)
+    assert nxt != "insertion_timing_site" and "insertion_timing_site" in r.not_applicable
+    assert r.not_applicable["insertion_timing_site"]["words"] == "No insertions are planned"      # the log keeps WHY
+    assert r.say_back and r.say_back[0]["restated"] == "no insertions are planned for now"         # never skipped in silence
+    assert next_node(r, tree) == nxt                                                               # and it stays dropped
+
+
+def test_what_the_rep_already_gave_is_taken_filed_and_said_back(tree):
+    from callbot.debrief.policy import decide
+    r = _memory(identified([B(1)]), "AI : ...", "REP: The office wasn't ready to put anything on the calendar.")
+    ask(r, "decision_status", "delaying")
+    ask(r, "access_blocker")
+    assert next_node(r, tree) == "insertion_scheduled"
+    nxt = decide(r, tree, hear=lambda n: _heard("ALL", "wasn't ready to put anything on the calendar", "nothing is on the calendar yet")
+                 if n == "insertion_scheduled" else _heard())
+    assert nxt == "site_and_support" and r.taken == ["insertion_scheduled"]
+    assert r.said["insertion_scheduled"] == ["wasn't ready to put anything on the calendar"]       # the rep's words ARE the answer
+    assert r.say_back[0]["restated"] == "nothing is on the calendar yet"
+
+
+def test_a_final_anything_else_is_never_answered_by_earlier_words(tree):
+    from callbot.debrief.policy import decide
+    r = _memory(identified([B(1)]), "AI : ...", "REP: The main issue is the coverage change.")
+    for n in ("decision_status", "access_blocker", "insertion_scheduled", "site_and_support", "insertion_support",
+              "profile_criteria", "profile_post_bcg"):
+        ask(r, n, "delaying" if n == "decision_status" else "")
+    assert next_node(r, tree) == "challenge_sweep"
+    nxt = decide(r, tree, hear=lambda n: _heard("ALL", "The main issue is the coverage change", "coverage is the main issue"))
+    assert nxt == "challenge_sweep" and not r.taken                                  # asked - building on what was heard
+    assert r.heard["challenge_sweep"]["restated"] == "coverage is the main issue"
+
+
+def test_that_did_not_come_up_is_an_answer_not_a_reason_to_ask_again(tree):
+    """Live: 'That did not come up.' -> 'Coming back to my question - what does she usually do after BCG failure?'"""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : What does he usually do after BCG failure?", "REP: That did not come up.")
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers", "profile_criteria", "profile_post_bcg"):
+        ask(r, n)
+    r.reask = "profile_post_bcg"                                                      # the answers reading left it open
+    nxt = decide(r, tree, hear=lambda n: _heard("ALL", "That did not come up", "that did not come up") if n == "profile_post_bcg" else _heard())
+    assert nxt != "profile_post_bcg" and r.reask == "" and "profile_post_bcg" in r.taken
+
+
+def test_words_that_are_not_the_reps_own_count_as_nothing_heard(tree):
+    """PROOF, not trust: a reading that 'quotes' what the rep never said must not drop a question."""
+    from callbot.debrief.comprehend import Comprehender, _all_in
+
+    said = "the main issue right now is coverage change. They were not ready to lock procedure timing."
+    assert _all_in("the main issue right now is coverage change ... not ready to lock procedure timing", said)
+    assert not _all_in("the main issue right now is coverage change ... the doctor decided against it", said)
+
+    class Model:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            if response_model.__name__ == "HeardReading":
+                return json.dumps({"rep_words": "nothing will ever be scheduled", "restated": "nothing will be scheduled", "gives": "ALL"})
+            return json.dumps({"ruling_words": "the doctor decided against it", "premise": "RULED_OUT", "restated": "the doctor decided against it"})
+
+    comp = Comprehender(Model(), tree, cache_path=None)
+    h = comp.hear(["AI : ...", "REP: " + said], "insertion_timing_site", tree.canonical("insertion_timing_site"))
+    assert h["gives"] == "NOTHING" and h["words"] == "" and h["ruled_out"] is None
+
+
+def test_a_two_part_question_asks_only_for_the_part_still_missing(tree, inv):
+    """'The remaining 3 are not scheduled yet' -> 'Is there a specific upcoming insertion timing already on the calendar, and
+    where does the insertion take place?'. Now: what was heard is said back, and only the site is asked."""
+    from callbot.debrief.engine import DebriefEngine
+
+    class Hears:
+        def hear(self, convo, node_id, question):
+            if node_id == "insertion_timing_site":
+                return _heard("PART", "the remaining 3 are not scheduled yet", "the remaining 3 are not scheduled yet", missing=["site"])
+            return _heard()
+
+        def outcome(self, *a, **k):
+            return ""
+
+    eng = DebriefEngine(tree, inv, Hears(), rep_name="Lauren Reyes", seed=1)
+    eng.record = _memory(identified([M(1), B(3)]), "AI : ...",
+                         "REP: He talked us through the week. The remaining 3 are not scheduled yet. He wants the tumour board first.")
+    eng.record.identified, eng.record.started = 4, 1
+    ask(eng.record, "pipeline_next_status", "none_moving")
+    line = eng._next()
+    assert eng._last[0] == "insertion_timing_site"
+    assert line == "You mentioned the remaining 3 are not scheduled yet. Do you know where the insertion will take place?"
+
+
+def test_whatever_is_taken_is_always_audible(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=1)
+    assert eng._heard_line("heard_taken", {"restated": "nothing is on the calendar yet"}, always=True) == "Understood - nothing is on the calendar yet."
+    assert eng._heard_line("heard_taken", {"restated": "", "words": "not at the moment"}, always=True) == 'You said: "not at the moment".'
+    long_words = " ".join(["word"] * 30)
+    assert eng._heard_line("heard_taken", {"restated": "", "words": long_words}, always=True) == "I have that from what you said earlier."
+    assert eng._heard_line("heard_part", {"restated": "", "words": long_words}) == ""              # nothing HAS to be said before an asked question
+
+
+def test_the_next_insertion_is_licensed_by_what_the_rep_said_never_by_position(tree):
+    """Domain review 4, call 2: nothing was scheduled, yet 'is the next insertion clear?' - licensed by the patient's place
+    on the pathway (C)."""
+    r = identified([C(1)])
+    r.outcomes["insertion_scheduled"] = "not_scheduled"
+    allowed = tree.wordings("challenge_sweep", r.present(), r)
+    assert allowed and not any("upcoming" in w or "next insertion" in w for w in allowed)
+    r2 = identified([C(1)])
+    r2.outcomes["insertion_scheduled"] = "scheduled"
+    assert any("upcoming" in w or "next insertion" in w for w in tree.wordings("challenge_sweep", r2.present(), r2))
+
+
+def test_the_recap_reads_everything_the_rep_said_on_a_question():
+    r = VisitRecord(rep_name="x")
+    # the fullest answer wins: the short fragment filed before the question was asked no longer hides it
+    r.said["access_blocker"] = ["the main issue right now is coverage change",
+                                "Coverage changed recently, so the office is rechecking what the patient responsibility will look like."]
+    assert "rechecking" in r.recap_words("access_blocker")
+    r.said["site"] = ["ASC Princeton", "ASC Princeton"]
+    assert r.recap_words("site") == "ASC Princeton"
+
+
+def test_a_memory_reading_started_ahead_is_joined_not_repeated(tree):
+    """Latency: the reading for the likely next question starts while the reply is still being read. The decision must
+    then FIND it (or wait for it) - never pay for the same reading twice."""
+    import threading
+    import time
+
+    from callbot.debrief.comprehend import Comprehender
+
+    calls, lock = [], threading.Lock()
+
+    class Slow:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            with lock:
+                calls.append(response_model.__name__)
+            time.sleep(0.15)
+            if response_model.__name__ == "HeardReading":
+                return json.dumps({"rep_words": "nothing is scheduled yet", "restated": "", "still_missing": "site", "gives": "PART"})
+            return json.dumps({"ruling_words": "", "premise": "STANDS", "restated": ""})
+
+    comp = Comprehender(Slow(), tree, cache_path=None)
+    convo = ["AI : What is the status of the next identified patients?", "REP: nothing is scheduled yet"]
+    question = tree.canonical("insertion_timing_site")
+    comp.hear_ahead(convo, [("insertion_timing_site", question)])
+    time.sleep(0.03)                                   # the guess is in flight
+    h = comp.hear(convo, "insertion_timing_site", question)
+    assert h["gives"] == "PART" and h["missing"] == ["site"]
+    assert sorted(calls) == ["HeardReading", "PremiseReading"]          # each reading made ONCE
+
+
+# ---- from READING the live gate's flagged lines (dev, 2026-09-19): the memory reaches identity, re-asks and the sweep ----
+
+def test_a_question_is_asked_again_only_when_the_rep_said_nothing_to_it(tree):
+    """Live: 'we didn't get deep into his algorithm ... he's moving directly to INLEXZO for the approved patient' ->
+    'Coming back to my question - how does he think through options once BCG is no longer working?'"""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : How does he think through options?", "REP: we didn't get deep into that, he goes straight to INLEXZO")
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers", "profile_criteria", "profile_post_bcg"):
+        ask(r, n)
+    r.reask = "profile_post_bcg"
+    nxt = decide(r, tree, hear=lambda n: _heard("ALL", "we didn't get deep into that", "that did not come up") if n == "profile_post_bcg" else _heard())
+    assert nxt != "profile_post_bcg" and "profile_post_bcg" in r.taken and r.reask == ""
+    assert r.say_back == []                                  # the reply was just given: no 'you mentioned' about it
+
+    # 'partly' never closes a question: a tangent that merely sits near it must not let the rep walk past it
+    r1 = _memory(identified([M(1), B(3)]), "AI : How does he think through options?", "REP: the hospital just switched GPO contracts")
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers", "profile_criteria", "profile_post_bcg"):
+        ask(r1, n)
+    r1.reask = "profile_post_bcg"
+    assert decide(r1, tree, hear=lambda n: _heard("PART", "the hospital just switched GPO contracts")) == "profile_post_bcg"
+    assert "profile_post_bcg" not in r1.taken
+
+    r2 = _memory(identified([M(1), B(3)]), "AI : How does he think through options?", "REP: sorry, one second")
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers", "profile_criteria", "profile_post_bcg"):
+        ask(r2, n)
+    r2.reask = "profile_post_bcg"
+    assert decide(r2, tree, hear=lambda n: _heard()) == "profile_post_bcg"            # nothing was said to it: once more
+
+
+def test_a_sweep_that_was_asked_is_answered_by_its_reply(tree):
+    """Live: 'Just the weather piece - no other concerns came up.' -> 'Coming back to my question - Any other challenges or
+    concerns to note for this account?'. The sweep is protected from EARLIER words only until it has been asked."""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([B(1)]), "AI : Any other challenges?", "REP: Just the weather piece - no other concerns came up.")
+    for n in ("decision_status", "access_blocker", "insertion_scheduled", "site_and_support", "insertion_support",
+              "profile_criteria", "profile_post_bcg", "challenge_sweep"):
+        ask(r, n, "delaying" if n == "decision_status" else "")
+    r.reask = "challenge_sweep"
+    nxt = decide(r, tree, hear=lambda n: _heard("ALL", "no other concerns came up", "no other concerns came up"))
+    assert nxt == "close" and r.reask == ""
+
+
+def test_who_was_visited_is_heard_at_the_ready_check(tree):
+    """Live, 6 of 12 flagged re-asks: 'Yeah, ready. Just saw Dr. Lauren Bishop at Metro Regional Urology in Atlanta.' ->
+    'Who did you meet with, and what was the account name and location?'"""
+    from callbot.debrief.engine import hear_for
+    from callbot.debrief.policy import decide
+    from callbot.debrief.record import IdentityReading
+
+    class Hears:
+        def hear(self, convo, node_id, question):
+            return _heard("PART", "Just saw Dr. Lauren Bishop at Metro Regional Urology in Atlanta") if node_id == "id_who" else _heard()
+
+        def identity(self, question, words):
+            return IdentityReading(hcp_name="Dr. Lauren Bishop", last_name="Bishop", account="Metro Regional Urology",
+                                   location="Atlanta", has_first_and_last_name=True)
+
+        def outcome(self, *a, **k):
+            return ""
+
+    r = _memory(VisitRecord(rep_name="Carlos Diaz", ready=True), "AI : Ready to capture the call notes?",
+                "REP: Yeah, ready. Just saw Dr. Lauren Bishop at Metro Regional Urology in Atlanta.")
+    ask(r, "greet_ready", "yes")
+    comp = Hears()
+    nxt = decide(r, tree, hear=lambda n: hear_for(r, tree, comp, n))
+    assert nxt == "id_lookup" and "id_who" in r.taken                      # neither who, nor the full name, is asked again
+    assert r.identity.hcp_name == "Dr. Lauren Bishop" and r.identity.account == "Metro Regional Urology"
+    assert r.say_back == []                                                 # the roster confirmation says the identity back
+
+
+def test_the_label_follows_what_the_reading_itself_says_is_missing(tree):
+    """Live: 'You mentioned she is proceeding with INLEXZO ... is Doctor O'Dell proceeding, delaying, not starting, or still
+    undecided?' - the reading said PART while naming nothing that was missing."""
+    from callbot.debrief.comprehend import Comprehender
+
+    def model(still_missing):
+        class Model:
+            model_id = "fake"
+
+            def complete(self, system, messages, response_model=None):
+                if response_model.__name__ == "HeardReading":
+                    return json.dumps({"rep_words": "she decided to start INLEXZO", "restated": "", "still_missing": still_missing, "gives": "PART"})
+                if response_model.__name__ == "PremiseReading":
+                    return json.dumps({"ruling_words": "", "premise": "STANDS"})
+                if response_model.__name__ == "NothingLeftReading":
+                    return json.dumps({"would_say": "", "verdict": "NOTHING_NEW"})
+                return json.dumps({})
+        return Model()
+
+    convo = ["AI : What came up?", "REP: she decided to start INLEXZO for the one patient"]
+    q = tree.canonical("decision_status")
+    assert Comprehender(model(""), tree, cache_path=None).hear(convo, "decision_status", q)["gives"] == "ALL"
+    assert Comprehender(model("whether she is delaying"), tree, cache_path=None).hear(convo, "decision_status", q)["gives"] == "PART"
+
+
+def test_a_whether_question_is_answered_when_the_reps_words_state_one_of_its_outcomes(tree):
+    """The memory reading flipped between PART and ALL on "the office wasn't ready to put anything on the calendar". The
+    outcome reading (the rep's words as proof) decides: a stated outcome IS the answer to a 'whether' question."""
+    from callbot.debrief.engine import hear_for
+
+    class Hears:
+        def __init__(self, stated):
+            self.stated = stated
+
+        def hear(self, convo, node_id, question):
+            return _heard("PART", "the office was not ready to put anything on the calendar")
+
+        def outcome(self, node, question, words, options):
+            return self.stated
+
+    r = _memory(identified([B(1)]), "AI : ...", "REP: the office was not ready to put anything on the calendar")
+    h = hear_for(r, tree, Hears("not_scheduled"), "insertion_scheduled")
+    assert h["gives"] == "ALL" and r.outcomes["insertion_scheduled"] == "not_scheduled"
+    r2 = _memory(identified([B(1)]), "AI : ...", "REP: the office was not ready to put anything on the calendar")
+    assert hear_for(r2, tree, Hears(""), "insertion_scheduled")["gives"] == "PART"          # nothing stated: it is asked
+    r3 = _memory(identified([M(1), B(3)]), "AI : ...", "REP: the remaining 3 are not scheduled yet")
+    assert hear_for(r3, tree, Hears("none_moving"), "pipeline_next_status")["gives"] == "PART"   # an OPEN question stays open
+
+
+def test_the_line_after_a_say_back(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=3)
+    eng.record = _memory(identified([M(1), B(3)]), "AI : ...",
+                         "REP: Two are moving. The 4th patient still has no prior authorization. The others are fine.")
+    now = len(eng.record.convo)
+    eng.record.heard["challenge_sweep"] = {"words": "the 4th patient still has no prior authorization",
+                                           "restated": "the 4th patient still has no prior authorization", "gives": "PART", "at": now}
+    line, _bare = eng._say("challenge_sweep")
+    # not '... like prior authorization, coverage ...' right after saying the prior authorization back
+    assert line == "You mentioned the 4th patient still has no prior authorization. Any other challenges or concerns to note for this account?"
+    eng.record.heard["id_name"] = {"words": "I have met dr.fulton", "restated": "you met with dr. fulton", "gives": "PART", "at": now}
+    assert "You mentioned" not in eng._say("id_name")[0]                  # who was visited is said back by the roster line
+
+
+def test_a_question_is_dropped_only_when_nothing_confirms_its_premise_and_a_second_look_agrees(tree):
+    """Domain review call 2, replayed: 'what is the specific blocker?' was dropped as not applicable on the words 'the main
+    issue right now is coverage change' - words that CONFIRM an access issue. A dropped question is a lost question."""
+    from callbot.debrief.comprehend import Comprehender
+
+    def model(confirming, second_look):
+        class Model:
+            model_id = "fake"
+
+            def complete(self, system, messages, response_model=None):
+                name = response_model.__name__
+                if name == "HeardReading":
+                    return json.dumps({"rep_words": "", "gives": "NOTHING"})
+                if name == "PremiseReading":
+                    return json.dumps({"confirming_words": confirming, "ruling_words": "nothing will be scheduled",
+                                       "premise": "RULED_OUT", "restated": "nothing will be scheduled"})
+                if name == "RulesOutReading":
+                    return json.dumps({"says_about_it": "x", "verdict": second_look})
+                return json.dumps({"differs": "", "outcome": "FAITHFUL"})
+        return Model()
+
+    convo = ["AI : ...", "REP: the main issue is coverage, and nothing will be scheduled"]
+    q = tree.canonical("insertion_timing_site")
+    hear = lambda m: Comprehender(m, tree, cache_path=None).hear(convo, "insertion_timing_site", q)["ruled_out"]
+    assert hear(model("", "NOT_THE_CASE")) is not None                       # nothing confirms it, the second look agrees
+    assert hear(model("the main issue is coverage", "NOT_THE_CASE")) is None  # something CONFIRMS what is presumed: it stands
+    assert hear(model("", "STILL_POSSIBLE")) is None                          # the second look does not agree: it is asked
+
+
+def test_the_memory_of_the_conversation_never_keeps_a_patient_identifier_or_chatter(tree):
+    """The hand suite caught it: `record.convo` kept the rep's raw words, so a blurted patient name was stored after all."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = identified([M(1), B(3)])
+    fold(r, tree, _Reads(TurnReading(events=["patient_identifier"], identifier_quote="Mr. Smith")), "pipeline_next_status",
+         "What is the status?", "Mr. Smith is next, he is 67.")
+    assert "Smith" not in json.dumps(r.model_dump())
+    r2 = identified([M(1), B(3)])
+    fold(r2, tree, _Reads(TurnReading(move="off_topic")), "pipeline_next_status", "What is the status?", "Did you catch the game last night?")
+    assert "game last night" not in json.dumps(r2.model_dump())
+    assert r2.convo[-1].startswith("REP: [") and r2.convo[-2] == "AI : What is the status?"
+
+
+def test_proof_is_per_sentence_so_a_quote_gathered_from_two_replies_still_counts():
+    """A CORRECT reading was thrown away: the model quoted two of the rep's sentences from different replies joined with a
+    full stop, the proof check wanted them side by side, and 'has an insertion been scheduled yet?' was asked anyway."""
+    from callbot.debrief.comprehend import _all_in
+    said = ("The main issue right now is coverage change. The office wasn't ready to put anything on the calendar until that step "
+            "is clearer. He is delayed until the access step is resolved. They were not ready to lock procedure timing until that is resolved.")
+    assert _all_in("The office wasn't ready to put anything on the calendar until that step is clearer. "
+                   "They were not ready to lock procedure timing until that is resolved.", said)
+    assert not _all_in("The office wasn't ready to put anything on the calendar until that step is clearer. "
+                       "The doctor decided against INLEXZO.", said)                       # every sentence must be the rep's
+
+
+def test_a_number_corrected_inside_the_opening_narrative_is_the_answer_not_a_correction(tree):
+    """'Currently he has 3 patients - actually 4 identified now.' was met with 'Thanks - I've corrected that.' although
+    nothing was on record yet to correct."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+    r = VisitRecord(rep_name="Carlos Diaz", ready=True)
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match"):
+        ask(r, n)
+    r.identity.confirmed = True
+    reading = TurnReading(move="correction", placement=PlacementReading(cases=[B(4), M(1)], identified=4, started=1))
+    out = fold(r, tree, _Reads(reading), "opener_broad", "What came up?", "He has 3 patients - actually 4 identified now. 1 started.")
+    assert out.move == "answers" and r.corrections == [] and r.identified == 4
+    # later in the call the same move IS a correction: there is something on record to correct
+    later = TurnReading(move="correction", placement=PlacementReading(cases=[B(5), M(1)], identified=5, started=1))
+    out2 = fold(r, tree, _Reads(later), "pipeline_next_status", "What is the status?", "Actually it is 5 identified, not 4.")
+    assert out2.move == "correction" and r.identified == 5
+
+
+def test_a_question_is_taken_as_answered_only_when_a_second_look_agrees(tree):
+    """The small model, 1 time in 6, took 'any barriers?' as answered on 'they are still confirming timing and readiness' -
+    a status, not a barrier. A skipped question is a LOST question; asking once too often, with a say-back, is cheap."""
+    from callbot.debrief.comprehend import Comprehender
+
+    def model(second_look):
+        class Model:
+            model_id = "fake"
+
+            def complete(self, system, messages, response_model=None):
+                name = response_model.__name__
+                if name == "HeardReading":
+                    return json.dumps({"rep_words": "They are still confirming timing and readiness", "restated": "", "still_missing": "", "gives": "ALL"})
+                if name == "NothingLeftReading":
+                    return json.dumps({"would_say": "the same thing again", "verdict": second_look})
+                return json.dumps({"ruling_words": "", "confirming_words": "", "premise": "STANDS"})
+        return Model()
+
+    convo = ["AI : What is the status?", "REP: They are still confirming timing and readiness before moving forward."]
+    q = tree.canonical("pipeline_barriers")
+    assert Comprehender(model("SOMETHING_NEW"), tree, cache_path=None).hear(convo, "pipeline_barriers", q)["gives"] == "PART"   # it is asked
+    assert Comprehender(model("NOTHING_NEW"), tree, cache_path=None).hear(convo, "pipeline_barriers", q)["gives"] == "ALL"
+
+
+def test_the_bot_says_a_thing_back_once_not_before_every_question(tree, inv):
+    """Live on the small model: 'the office isn't ready to put anything on the calendar' was said back before three
+    questions in a row. A person acknowledges it once."""
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=2)
+    eng.record = _memory(identified([B(1)]), "AI : ...",
+                         "REP: We went through the list. The office is not ready to put anything on the calendar. He wants the approval first.")
+    now = len(eng.record.convo)
+    heard = {"words": "The office is not ready to put anything on the calendar.", "restated": "the office is not ready to put anything on the calendar",
+             "gives": "PART", "at": now}
+    eng.record.heard["challenge_sweep"] = dict(heard)
+    assert eng._say("challenge_sweep")[0].startswith("You mentioned the office is not ready")
+    eng.record.heard["pipeline_barriers"] = dict(heard)
+    assert "You mentioned" not in eng._say("pipeline_barriers")[0]           # the same words: not said back again
+    eng.record.heard["pipeline_barriers"] = {**heard, "words": heard["words"] + " The site may be the main office.",
+                                             "restated": "the site may be the main office"}
+    assert eng._say("pipeline_barriers")[0].startswith("You mentioned the site may be the main office")   # something NEW
+
+
+def test_a_restatement_never_carries_the_join_marks_into_speech(tree):
+    from callbot.debrief.comprehend import Comprehender
+
+    class Model:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return json.dumps({"differs": "", "outcome": "FAITHFUL"})
+
+    comp = Comprehender(Model(), tree, cache_path=None)
+    assert comp._speakable("x", "nothing is on the calendar yet ... the fourth patient awaits prior authorization") == \
+        "nothing is on the calendar yet, and the fourth patient awaits prior authorization"
+
+
+def _file(open_items=(), said=None, rep_id="os_001", **kw):
+    """A file left by an earlier call. Everything carries its provenance: whose words, from which call, how old."""
+    from callbot.debrief.record import FileEntry, OnFile, OpenItem
+    day = date.today().isoformat()
+    items = [OpenItem(kind="barrier", node=n, words=w, restated=w, as_of=day, rep_id=rep_id, call="int_1")
+             for n, w in open_items]
+    entries = {n: FileEntry(words=w, restated=w, as_of=day, rep_id=rep_id, call="int_1") for n, w in (said or {}).items()}
+    return OnFile(as_of=day, counts_as_of=day, counts_rep=rep_id, from_call="int_1", rep_id=rep_id, visits=1,
+                  open_items=items, said=entries, **kw)
+
+
+def test_a_doctor_visited_before_is_greeted_with_what_is_on_file(tree, inv):
+    """The domain's own wording 'What changed since the earlier count?' presumes a count from the LAST visit (124 uses in
+    their scripts). Without a file the bot cannot say it; with one it says what it has and asks what changed."""
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=5)
+    r = eng.record
+    r.ready = True
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match"):
+        ask(r, n)
+    r.identity.hcp_name, r.identity.confirmed, r.identity.has_first_and_last_name = "Dr. Lawrence Kim", True, True
+    r.rep_id_key = "os_001"
+    r.on_file = _file(identified=4, started=1)
+    line, _ = eng._say("opener_broad")
+    assert line.startswith("Last time you logged 4 identified, 1 started.")
+    assert "counts" in r.file_voiced
+    assert not eng._say("opener_broad")[0].startswith("Last time")              # said once, not before every question
+
+
+def test_a_question_with_an_answer_on_file_is_asked_as_a_confirmation(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    from callbot.debrief.policy import decide
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=5)
+    eng.record = _memory(identified([M(1), B(3)]), "AI : ...", "REP: He has 4 identified and 1 started.")
+    eng.record.identified, eng.record.started = 4, 1
+    eng.record.rep_id_key = "os_001"
+    eng.record.on_file = _file(identified=3, started=1,
+                               open_items=[("pipeline_barriers", "the ASC has no buy-and-bill process yet")])
+    nxt = decide(eng.record, tree, hear=lambda n: _heard())                      # the rep has said nothing to these yet
+    assert nxt == "pipeline_next_status" and "pipeline_next_status" not in eng.record.taken   # the file never ANSWERS
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support"):
+        ask(eng.record, n)
+    assert decide(eng.record, tree, hear=lambda n: _heard()) == "pipeline_barriers"
+    line, _ = eng._say("pipeline_barriers")
+    assert line.startswith("Last time you logged the ASC has no buy-and-bill process yet.")
+    assert "You mentioned" not in line                                            # never claimed as said in THIS call
+
+
+def test_the_file_is_only_used_where_the_rep_has_not_spoken(tree):
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : ...", "REP: the ASC sorted out buy-and-bill last week.")
+    r.on_file = _file(open_items=[("pipeline_barriers", "the ASC has no buy-and-bill process yet")])
+    ask(r, "pipeline_next_status")
+    decide(r, tree, hear=lambda n: _heard("PART", "the ASC sorted out buy-and-bill last week", "the ASC sorted that out"))
+    assert (r.heard.get("insertion_timing_site") or {}).get("from_file") in (None, "")   # the rep spoke: no file line
+
+
+def test_the_domains_what_changed_wording_is_preferred_when_a_count_is_on_file(tree):
+    r = identified([M(1), B(3)])
+    r.identified, r.started = 4, 1
+    r.on_file = _file(identified=3, started=1)
+    assert tree.wordings("pipeline_next_status", r.present(), r) == ["What changed since the earlier count?"]
+
+
+def test_a_barrier_left_open_last_time_is_followed_up_even_when_the_rep_spoke_to_that_question(tree):
+    """The two-visit run: last call's 'benefits verification not completed' was never mentioned again, because the file
+    only spoke where the rep had said nothing at all."""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : ...", "REP: the navigator asked for general education.")
+    r.on_file = _file(open_items=[("pipeline_barriers", "the 3rd patient still has no benefits verification")])
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support"):
+        ask(r, n)
+    assert decide(r, tree, hear=lambda n: _heard("PART", "the navigator asked for general education")) == "pipeline_barriers"
+    assert r.heard["pipeline_barriers"]["from_file"] == "the 3rd patient still has no benefits verification"
+    # but a question the rep HAS fully answered here is not re-opened with last call's words
+    r2 = _memory(identified([M(1), B(3)]), "AI : ...", "REP: no barriers at all now, that is cleared.")
+    r2.on_file = _file(open_items=[("pipeline_barriers", "the 3rd patient still has no benefits verification")])
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support"):
+        ask(r2, n)
+    decide(r2, tree, hear=lambda n: _heard("ALL", "no barriers at all now, that is cleared", "that is cleared"))
+    assert not (r2.heard.get("pipeline_barriers") or {}).get("from_file")
+
+
+def test_a_settled_answer_is_never_read_back_from_the_file(tree):
+    """'Last time you logged For appropriate post-BCG failure patients, he is comfortable considering INLEXZO.' - how a
+    doctor picks patients does not change between visits, and the domain asks it fresh every call."""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([M(1), B(3)]), "AI : ...", "REP: nothing new there.")
+    r.on_file = _file(said={"profile_post_bcg": "he is comfortable considering INLEXZO after BCG failure"})
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers", "profile_criteria"):
+        ask(r, n)
+    assert decide(r, tree, hear=lambda n: _heard()) == "profile_post_bcg"
+    assert not (r.heard.get("profile_post_bcg") or {}).get("from_file")
+
+
+def test_an_open_item_with_no_checked_short_form_is_kept_but_never_spoken(tree):
+    from callbot.debrief.policy import decide
+    from callbot.debrief.record import OnFile, OpenItem
+    r = _memory(identified([M(1), B(3)]), "AI : ...", "REP: nothing new there.")
+    r.on_file = OnFile(open_items=[OpenItem(kind="barrier", node="pipeline_barriers", words="a long unchecked answer", restated="")])
+    for n in ("pipeline_next_status", "insertion_timing_site", "insertion_support"):
+        ask(r, n)
+    assert decide(r, tree, hear=lambda n: _heard()) == "pipeline_barriers"
+    assert not (r.heard.get("pipeline_barriers") or {}).get("from_file")
+
+
+def test_the_bot_never_says_back_the_reply_it_has_just_heard(tree, inv):
+    """Live: 'You said: "Nothing more on that". What did Doctor Fulton say about which patients are appropriate?' - the rep
+    knows what they said a second ago. A say-back is for what was understood EARLIER in the call."""
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=4)
+    eng.record = _memory(identified([M(1), B(3)]), "AI : Any barriers?", "REP: Nothing more on that.")
+    now = len(eng.record.convo)
+    eng.record.heard["challenge_sweep"] = {"words": "Nothing more on that", "restated": "there is nothing more", "gives": "PART", "at": now}
+    assert "You mentioned" not in eng._say("challenge_sweep")[0]           # the whole of what was just said: nothing to add
+
+    # PART of a long reply IS worth saying back - it shows which part was heard and which question it bears on
+    eng2 = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=4)
+    eng2.record = _memory(identified([M(1), B(3)]), "AI : What came up?",
+                          "REP: He talked us through the week. The ASC has no buy-and-bill process yet. Two patients are fine.")
+    eng2.record.heard["challenge_sweep"] = {"words": "The ASC has no buy-and-bill process yet", "restated": "the ASC has no buy-and-bill process",
+                                            "gives": "PART", "at": len(eng2.record.convo)}
+    assert eng2._say("challenge_sweep")[0].startswith("You mentioned the ASC has no buy-and-bill process")
+
+
+def test_the_file_carries_who_said_it_when_and_is_not_read_back_once_it_is_old(tree, inv):
+    """Saying 'last time you logged ...' about another rep's words, or about something months old, is worse than silence."""
+    from callbot.debrief.engine import DebriefEngine
+    from callbot.debrief.record import OnFile
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=5)
+    eng.file_days = 120
+    r = eng.record
+    r.ready, r.rep_id_key = True, "os_001"
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match"):
+        ask(r, n)
+    r.identity.hcp_name, r.identity.confirmed, r.identity.has_first_and_last_name = "Dr. Lawrence Kim", True, True
+
+    r.on_file = _file(identified=4, started=1)                                  # this rep, recent
+    assert eng._say("opener_broad")[0].startswith("Last time you logged 4 identified, 1 started.")
+
+    r.file_voiced.clear()
+    r.on_file = _file(identified=4, started=1, rep_id="os_002")                 # ANOTHER rep: never 'you logged'
+    line = eng._say("opener_broad")[0]
+    assert "you logged" not in line and "4 identified, 1 started" in line
+
+    r.file_voiced.clear()
+    r.on_file = OnFile(identified=4, started=1, as_of="2024-01-05", counts_as_of="2024-01-05", rep_id="os_001")
+    assert "identified" not in eng._say("opener_broad")[0]                      # too old to read back as 'last time'
+
+
+def test_a_say_back_is_only_used_when_the_question_that_follows_asks_for_something_else(tree, inv):
+    """Measured on 12 unseen calls: lines beginning with a say-back were judged 'asks what the rep already gave' 27.6% of
+    the time, against 5.0% for lines without one. 'You mentioned the main barrier is incomplete outside records. What is
+    holding that case back right now?' is worse than simply asking."""
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=6)
+    eng.record = _memory(identified([M(1), B(3)]), "AI : What came up?",
+                         "REP: He walked us through it. The outside records are incomplete. Two are fine.")
+    now = len(eng.record.convo)
+    heard = {"words": "The outside records are incomplete", "restated": "the outside records are incomplete", "gives": "PART", "at": now}
+
+    eng.record.heard["access_blocker"] = dict(heard)                 # same subject, no missing part, no 'other' wording
+    ask(eng.record, "decision_status", "delaying")
+    assert "You mentioned" not in eng._say("access_blocker")[0]
+
+    eng.record.heard["challenge_sweep"] = dict(heard)                # a catch-all: 'any OTHER challenges' needs the say-back
+    line = eng._say("challenge_sweep")[0]
+    assert line.startswith("You mentioned the outside records are incomplete.") and "other challenges" in line
+
+    eng2 = DebriefEngine(tree, inv, _Reads(None), rep_name="Lauren Reyes", seed=6)
+    eng2.record = _memory(identified([M(1), B(3)]), "AI : ...",
+                          "REP: He walked us through it. The remaining 3 are not scheduled yet. Two are fine.")
+    eng2.record.identified, eng2.record.started = 4, 1
+    ask(eng2.record, "pipeline_next_status", "none_moving")
+    eng2.record.heard["insertion_timing_site"] = {"words": "The remaining 3 are not scheduled yet", "restated": "the remaining 3 are not scheduled yet",
+                                                  "gives": "PART", "missing": ["site"], "at": len(eng2.record.convo)}
+    line2 = eng2._say("insertion_timing_site")[0]                     # the missing half IS asked, so the say-back helps
+    assert line2 == "You mentioned the remaining 3 are not scheduled yet. Do you know where the insertion will take place?"
+
+
+def test_a_short_reply_belongs_to_the_question_it_answered(tree):
+    """'not at the moment' was the answer to the SUPPORT question, and it closed the BARRIERS question too - a wrong skip,
+    which is the costly mistake. The record knows which question those words were recorded under."""
+    from callbot.debrief.engine import hear_for
+
+    class Hears:
+        def hear(self, convo, node_id, question):
+            return _heard("ALL", "not at the moment", "there is nothing at the moment")
+
+        def outcome(self, *a, **k):
+            return ""
+
+    r = _memory(identified([M(1), B(3)]), "AI : What support did they ask for?", "REP: not at the moment")
+    ask(r, "insertion_support", reply="not at the moment")
+    assert hear_for(r, tree, Hears(), "pipeline_barriers")["gives"] == "NOTHING"      # it answered the support question
+    assert hear_for(r, tree, Hears(), "insertion_support")["gives"] == "ALL"          # ...and it answers that one
+
+
+def test_a_restatement_that_attributes_for_itself_is_dropped_not_repaired(tree):
+    """'You mentioned you said the 2nd patient should be scheduled in about two weeks.' The restatement is spliced into the
+    domain's own line, so it must be the clause alone. Stripping known openers only ever catches the openers it lists -
+    'as you noted' would be spliced in just the same - so such a restatement is DROPPED and the bot simply asks."""
+    from callbot.debrief.comprehend import Comprehender, _attributes
+
+    assert _attributes("you said the 2nd patient should be scheduled")
+    assert _attributes("As you noted, the ASC has no buy-and-bill process")
+    assert _attributes("From what you shared, nothing is on the calendar")
+    assert not _attributes("the 2nd patient should be scheduled in about two weeks")
+
+    class Model:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return json.dumps({"differs": "", "outcome": "FAITHFUL"})
+
+    comp = Comprehender(Model(), tree, cache_path=None)
+    assert comp._speakable("x", "you said the 2nd patient is next") == ""
+    assert comp._speakable("x", "the 2nd patient is next") == "the 2nd patient is next"
+
+
+def test_a_lead_in_is_judged_by_meaning_not_by_a_list_of_openers(tree):
+    """A list of openers can never be finished. The restatement already goes through a faithfulness check before it may be
+    spoken; that check now also says whether it attributes the point to the rep, in whatever words."""
+    from callbot.debrief.comprehend import Comprehender
+
+    def model(lead_in):
+        class Model:
+            model_id = "fake"
+
+            def complete(self, system, messages, response_model=None):
+                return json.dumps({"differs": "", "lead_in": lead_in, "outcome": "FAITHFUL"})
+        return Model()
+
+    wording = "per our chat, the 2nd patient is next"                       # no listed opener matches this
+    assert Comprehender(model("per our chat"), tree, cache_path=None)._speakable("x", wording) == ""
+    assert Comprehender(model(""), tree, cache_path=None)._speakable("x", "the 2nd patient is next") == "the 2nd patient is next"
+
+
+def test_the_recap_reads_as_sentences_not_as_stitched_fragments():
+    """Live: 'Decision: he decided to use INLEXZO for one of them For that second case, he is delaying ...' - two answers
+    run together with no sentence break read as one garbled claim."""
+    r = VisitRecord(rep_name="x")
+    r.said["decision_status"] = ["he decided to use INLEXZO for one of them.",
+                                 "For that second case, he is delaying for now",
+                                 "and a third thing said later"]
+    words = r.recap_words("decision_status")
+    assert words == "he decided to use INLEXZO for one of them."        # the fullest ONE, not two claims in one breath
+    r.said["one"] = ["just the one answer"]
+    assert r.recap_words("one") == "just the one answer"
+
+
+def test_a_wording_that_presumes_a_post_bcg_context_needs_a_patient_past_bcg(tree):
+    """'Does the doctor usually try anything before INLEXZO once the post-BCG status is clear?' was said to a rep who had
+    just answered that a broader profile never came up, and there was no patient past BCG on record."""
+    no_patient = identified()
+    no_patient.flags = ["prospects"]
+    said = tree.wordings("profile_post_bcg", no_patient.present(), no_patient)
+    assert said and not any("post-BCG status is clear" in w or "no longer working" in w for w in said)
+    with_patient = identified([B(2)])
+    assert any("post-BCG status is clear" in w or "no longer working" in w
+               for w in tree.wordings("profile_post_bcg", with_patient.present(), with_patient))

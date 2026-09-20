@@ -15,6 +15,8 @@ wording (`builds_on`) takes for granted, as conditions over what the record KNOW
     a|b                      either
     known:<field>            the record holds that field (identified, started, hcp_name, account, location, match_rejected)
     single:<phase>           exactly ONE patient is placed on that phase ('that current patient' with five on treatment)
+    on_file:<what>           the LAST call left it on file (counts, stage, answered:<node>, open_item, any) - the backend,
+                             never this call: it licenses 'what CHANGED since the earlier count?', which presumes a count
     unverifiable             nothing on the record can vouch for it: never said live (the scripts still match it)
 
 A list of conditions holds when ALL of them hold. No model is called here: selection is deterministic.
@@ -24,8 +26,11 @@ from __future__ import annotations
 
 from typing import Iterable
 
-KINDS = ("said", "outcome", "answered", "event", "phase", "flag", "known", "single")
-CONVERSATIONAL = ("said", "outcome", "answered", "event")   # what the rep SAID in this call - only that makes a wording more specific
+KINDS = ("said", "outcome", "answered", "event", "phase", "flag", "known", "single", "on_file")
+ON_FILE = ("counts", "stage", "open_item", "any")            # plus `answered:<node>`
+# What makes a wording MORE SPECIFIC: what the rep said in this call, and what the last call left on file. Position
+# (phase / flag) licenses a wording, it never ranks it.
+CONVERSATIONAL = ("said", "outcome", "answered", "event", "on_file")
 KNOWN = ("identified", "started", "hcp_name", "account", "location", "match_rejected",
          "others_named", "others_all_matched", "others_two")     # other physicians the rep named / the roster lookup found
 
@@ -57,6 +62,15 @@ def holds(cond: str, record, present: set[str]) -> bool:
     if kind == "known":
         value = getattr(record, arg, None) if arg in ("identified", "started") else getattr(record.identity, arg, None)
         return value is not None and value != "" and value is not False
+    if kind == "on_file":
+        f = getattr(record, "on_file", None)
+        if f is None:
+            return False
+        if arg.startswith("answered:"):
+            entry = f.said.get(arg.split(":", 1)[1])
+            return bool(entry and entry.words)
+        return {"counts": f.identified is not None or f.started is not None,
+                "stage": bool(f.stage), "open_item": bool(f.open_items), "any": True}.get(arg, False)
     if kind == "single":
         cases = [c for c in record.cases if c.phase == arg]
         return bool(cases) and sum(c.count or 1 for c in cases) == 1

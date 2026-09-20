@@ -45,11 +45,11 @@ def applies(rule: dict, present: set[str]) -> bool:
 
 def _identity(record: VisitRecord, env: Env) -> Optional[str]:
     asked, ident = record.asked, record.identity
-    if "id_who" not in asked:
+    if "id_who" not in asked and "id_who" not in record.taken:      # 'Yeah, ready - just saw Dr. Bishop at Metro Regional'
         return "id_who"
     if ident.confirmed:
         return None
-    if not ident.has_first_and_last_name and "id_name" not in asked:
+    if not ident.has_first_and_last_name and "id_name" not in asked and "id_name" not in record.taken:
         return "id_name"
     if "id_lookup" not in asked:
         return "id_lookup"
@@ -82,8 +82,14 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
         if n.unless_flags and any(f in present for f in n.unless_flags):
             continue
         alt = (n.besides or {}).get("id")
+        # TWO authorities, because both are measured. `volunteered` is routing's filing plus its own second look, sized on
+        # its real input (`apps/filing_eval`: 1.1% wrong skips on dev, 4.5% held-out) - it was the proven path before the
+        # memory existed, and replacing it with the memory alone cost re-asks it used to catch. `taken` /
+        # `not_applicable` come from the MEMORY of the conversation (`decide`), which sees the whole call rather than one
+        # reply. A question is passed over when EITHER says so; each carries its own second look against a wrong skip.
+        told = n.id in record.taken or n.id in record.volunteered
         done = (((asked.count(n.id) >= 2) if n.again else (n.id in asked)) or n.id in record.passed
-                or alt in asked or (n.id in record.volunteered and not n.ask_always))   # the rep already told us
+                or alt in asked or (told and not n.ask_always) or n.id in record.not_applicable)
         if not done:
             if (alt and all(a in asked for a in n.besides.get("after", []))
                     and all_hold(n.besides.get("needs"), record, present)
@@ -97,6 +103,66 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
             if nxt:
                 return nxt
     return None
+
+
+def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, richness: Optional[int] = None,
+           hear=None) -> Optional[str]:
+    """The next question, decided WITH the conversation. The tree CONFINES: it proposes its open questions in the domain's
+    order (`next_node`). What the rep has already said DECIDES: `hear(question id) -> {words, gives, restated, ruled_out}`
+    is asked about each proposal against the conversation as it stands, and the proposal is
+      - dropped as NOT APPLICABLE when the rep ruled out what it presumes (kept on record with the rep's words),
+      - TAKEN as answered when the rep already gave all it asks for (the words are filed under it),
+      - otherwise ASKED - and what was heard about it so far stays in `record.heard` for the line to build on.
+    Whatever is dropped or taken is queued in `record.say_back`: the next line says it, so a wrong reading is HEARD by the
+    rep and can be corrected - nothing is ever skipped silently. Without `hear` this is `next_node`."""
+    for _ in range(12):
+        node_id = next_node(record, tree, env, richness)
+        if node_id is None or hear is None or not tree.asks_for(node_id):
+            return node_id
+        now = len(record.convo)
+        if (record.heard.get(node_id) or {}).get("at") == now:
+            return node_id                                   # heard against the conversation as it stands: ask it
+        h = hear(node_id) or {}
+        record.heard[node_id] = {"words": h.get("words", ""), "gives": h.get("gives", "NOTHING"),
+                                 "restated": h.get("restated", ""), "missing": list(h.get("missing") or []), "at": now}
+        # An item left OPEN last time, not yet fully covered in this call: say it back, so the rep confirms or updates it.
+        # Only open items - a settled answer is never read back, and the file never answers a question.
+        on_file = getattr(record, "on_file", None)
+        if on_file is not None and h.get("gives") != "ALL" and node_id not in record.file_voiced:
+            item = next((i for i in on_file.open_items if i.node == node_id and i.restated), None)
+            if item is not None:
+                record.heard[node_id]["from_file"] = item.restated
+        node = tree.node(node_id)
+        already_asked = node_id in record.asked
+        # a final 'anything else?' is never answered by EARLIER words - once it has been asked, the rep's reply can answer it
+        catch_all = bool(node and node.ask_always) and not already_asked
+        identity = node_id.startswith("id_")                # the roster confirmation says the identity back; no say-back here
+        if h.get("ruled_out") and not catch_all:
+            record.not_applicable[node_id] = dict(h["ruled_out"])
+            if not identity:
+                record.say_back.append({"restated": h["ruled_out"].get("restated", ""), "words": h["ruled_out"].get("words", ""),
+                                        "topic": node.topic if node else ""})
+            if node_id in record.unanswered:
+                record.unanswered.remove(node_id)
+            if node_id == record.reask:
+                record.reask, record.reask_free = "", False
+            continue
+        # A question is TAKEN only when the rep gave ALL of it (a reading confirmed by a second look). 'Partly' never closes a
+        # question: on the small model 'partly' is often words that merely sit NEAR the question, and treating that as an
+        # answer on a re-ask let a rep who dodged with a tangent walk past the question with no gap on record (hand suite).
+        said_enough = h.get("gives") == "ALL"
+        if said_enough and not catch_all:
+            record.taken.append(node_id)
+            record.said.setdefault(node_id, []).append(h["words"])
+            if node_id in record.unanswered:
+                record.unanswered.remove(node_id)
+            if node_id == record.reask:
+                record.reask, record.reask_free = "", False
+            if not identity and not already_asked:           # a reply just given to the question needs no 'you mentioned'
+                record.say_back.append({"restated": h.get("restated", ""), "words": h.get("words", ""),
+                                        "topic": node.topic if node else ""})
+            continue
+    return next_node(record, tree, env, richness)
 
 
 def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,

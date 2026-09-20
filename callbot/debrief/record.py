@@ -55,7 +55,111 @@ class AnswersReading(BaseModel):
 class FaithReading(BaseModel):
     """Field ORDER matters: what differs is written BEFORE the label, and '' is a normal answer."""
     differs: str = Field("", description="what the summary says that the rep did NOT say, or says differently; '' when nothing does")
+    lead_in: str = Field("", description="the words with which the summary attributes this to the rep ('you said', 'as you "
+                                         "noted', 'from what you shared'); '' when it simply states the point")
     outcome: str = Field("", description="FAITHFUL or CHANGES_OR_ADDS")
+
+
+def _days_since(day: str) -> int:
+    """Whole days between a YYYY-MM-DD date and today; a huge number when the date is missing or unreadable."""
+    from datetime import date as _date
+    try:
+        y, m, d = (int(x) for x in (day or "").split("-"))
+        return (_date.today() - _date(y, m, d)).days
+    except Exception:
+        return 10 ** 6
+
+
+class FileEntry(BaseModel):
+    """One fact on file, with where it came from. Provenance is not decoration: the bot says these words back to a rep, so
+    it must know whose words they were, from which call, and how old they are."""
+    words: str = ""          # the rep's own words, verbatim - what makes saying it back checkable
+    restated: str = ""       # the ONLY form the bot may speak: short, checked, made after the call ('' = say nothing)
+    as_of: str = ""          # the date of the call it came from
+    rep_id: str = ""         # who logged it: 'you' only when it is this rep
+    call: str = ""           # interaction id
+
+    def fresh(self, days: int) -> bool:
+        return days <= 0 or _days_since(self.as_of) <= days
+
+
+class OpenItem(FileEntry):
+    """Something left unfinished at the last call - the thing a rep expects a colleague to remember."""
+    kind: str = ""          # barrier | commitment | support | scheduling | ae_followup
+    node: str = ""          # the question it was recorded under
+
+
+class OnFile(BaseModel):
+    """The state of play for one HCP x product, left by the calls before this one (`store.get_visit_state`).
+
+    EXPECTATIONS, never answers: nothing here is treated as something the rep said in THIS call, and the rep's word always
+    wins. It exists so a question with an answer on file is asked as a confirmation ('Last time you logged 4 identified and
+    1 started - what changed since the earlier count?') instead of being extracted again from free narrative."""
+    schema_version: int = 1                                    # a reader that does not know a version leaves the file alone
+    version: int = 0                                           # writes so far - two calls at once cannot silently drop one
+    as_of: str = ""                                            # the date of the most recent call
+    from_call: str = ""                                        # its interaction id
+    rep_id: str = ""                                           # the rep on that call
+    visits: int = 0
+    stage: str = ""
+    identified: Optional[int] = None
+    started: Optional[int] = None
+    counts_as_of: str = ""                                     # when the counts were last confirmed (they age fastest)
+    counts_rep: str = ""
+    cases: list[Case] = Field(default_factory=list)
+    outcomes: dict[str, str] = Field(default_factory=dict)     # question -> the outcome recorded then
+    said: dict[str, FileEntry] = Field(default_factory=dict)   # question -> what was answered, with its provenance
+    open_items: list[OpenItem] = Field(default_factory=list)
+    others: list[dict] = Field(default_factory=list)           # other physicians named at the account
+
+    def counts_fresh(self, days: int) -> bool:
+        return days <= 0 or _days_since(self.counts_as_of or self.as_of) <= days
+
+    def mine(self, rep_id: str, entry_rep: str) -> bool:
+        """'you logged' only for this rep's own words; another rep's are said as the account's last call."""
+        return bool(rep_id) and entry_rep == rep_id
+
+    def counts(self) -> str:
+        """'4 identified, 1 started' - '' when no count is on file."""
+        parts = [f"{self.identified} identified" if self.identified is not None else "",
+                 f"{self.started} started" if self.started is not None else ""]
+        return ", ".join(p for p in parts if p)
+
+
+class HeardReading(BaseModel):
+    """What the rep has ALREADY said, anywhere in the call, that speaks to ONE upcoming question. Field ORDER matters: the
+    rep's words come BEFORE the label, and '' is a normal answer."""
+    rep_words: str = Field("", description="the rep's own words, copied from the conversation, that SPEAK TO what this question asks "
+                                           "for; '' when the rep has not spoken to it at all")
+    # restated comes BEFORE the judgement of what is missing: written after it, the restatement picked up the model's own
+    # remark ('... but you do not yet know the specific step'), which the faithfulness check then rightly threw away
+    restated: str = Field("", description="rep_words as the assistant says them back TO THE REP after 'You mentioned': one short "
+                                          "clause, at most 14 words, lower-case start, no names; '' when rep_words is ''")
+    still_missing: str = Field("", description="the specific information this question asks for that rep_words do NOT give - for a "
+                                               "question with PARTS, the ids of the missing parts; '' when nothing is missing")
+    gives: str = Field("", description="NOTHING, PART or ALL")
+
+
+class PremiseReading(BaseModel):
+    """Did the rep rule out what a question PRESUMES? The ruling words come BEFORE the label; '' is the normal answer."""
+    confirming_words: str = Field("", description="the rep's own words, copied, that CONFIRM what the question presumes or speak of "
+                                                  "it as real; '' when none do")
+    ruling_words: str = Field("", description="the rep's own words, copied, that say the presumed thing is NOT the case; '' when none do")
+    premise: str = Field("", description="STANDS or RULED_OUT")
+    restated: str = Field("", description="ruling_words restated in ONE short clause (at most 14 words); no names; '' when none")
+
+
+class NothingLeftReading(BaseModel):
+    """The second look before a question is TAKEN as already answered. What the rep would SAY comes before the label: asking
+    'what is still missing?' always has an answer in the abstract, and it overturned every 'that did not come up'."""
+    would_say: str = Field("", description="what the rep would say if the assistant asked this question now")
+    verdict: str = Field("", description="NOTHING_NEW or SOMETHING_NEW")
+
+
+class RulesOutReading(BaseModel):
+    """The second look before a question is dropped as not applicable. What the words say comes BEFORE the label."""
+    says_about_it: str = Field("", description="what the rep's words say about the presumed thing, in a few words")
+    verdict: str = Field("", description="NOT_THE_CASE or STILL_POSSIBLE")
 
 
 class StatedReading(BaseModel):
@@ -187,6 +291,17 @@ class VisitRecord(BaseModel):
     events_open: list[str] = Field(default_factory=list)
     events_seen: list[str] = Field(default_factory=list)
     event_words: dict[str, list[str]] = Field(default_factory=dict)   # event -> the replies that raised it (same one again?)
+    # ---- the MEMORY of the conversation: the decision about the next line reads THIS, not a node id ----
+    memory: bool = False                                      # a memory is kept and DECIDES (policy.decide with a `hear`)
+    on_file: Optional[OnFile] = None                          # what the calls before this one left (None = first contact)
+    rep_id_key: str = ""                                      # which rep is on this call: 'you logged' only for their own words
+    convo: list[str] = Field(default_factory=list)            # every line so far, 'AI : ...' / 'REP: ...'
+    heard: dict[str, dict] = Field(default_factory=dict)      # question -> {words, gives, restated, at}: what the rep already said to it
+    taken: list[str] = Field(default_factory=list)            # questions answered by what the rep had ALREADY said (never asked)
+    not_applicable: dict[str, dict] = Field(default_factory=dict)   # question -> {words, restated}: the rep ruled out what it presumes
+    say_back: list[dict] = Field(default_factory=list)        # {restated, words}: what the next line must SAY BACK so a wrong reading is heard
+    said_back: list[str] = Field(default_factory=list)        # the rep's sentences the bot has ALREADY said back: said once, not every line
+    file_voiced: list[str] = Field(default_factory=list)      # what of the FILE the bot has already said aloud ('counts', a node id)
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
@@ -236,7 +351,13 @@ class VisitRecord(BaseModel):
         """What the rep said on that question, for the recap: a CORRECTION replaces what it corrects; otherwise the first
         thing they said on it stands."""
         said = self.said.get(node) or [""]
-        return said[-1] if node in self.corrected else said[0]
+        if node in self.corrected:
+            return said[-1]
+        # The FULLEST single answer, not all of them joined. The defect this solves is that the first fragment filed
+        # under a question ('the main issue is coverage') hid the fuller answer given when it was asked. Joining them
+        # instead put two claims in one breath - 'he decided to use INLEXZO for one of them For that second case, he is
+        # delaying' - and a recap the rep must confirm has to read as one clean statement per topic.
+        return max((w.strip() for w in said if w and w.strip()), key=lambda w: len(w.split()), default="")
 
     def recap(self, spec: dict, summaries: Optional[dict] = None) -> str:
         """What is read back before closing - who, the patients, then a few key answers in the rep's own

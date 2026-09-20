@@ -8,6 +8,7 @@ Flow NBQ stage persisted for the next visit is derived from it.
 
 from __future__ import annotations
 
+import re
 import json
 import time
 import uuid
@@ -34,6 +35,8 @@ class DebriefRuntime:
     def __init__(self, settings, tree_path: str = DEFAULT_PATH, cache: bool = False, compliance=None) -> None:
         from callbot.llm.factory import build_llm_from_settings
         self.compliance = compliance      # safety backstops only: the output guard + the fail-open AE detector
+        self.hear_ahead = int(getattr(settings, "debrief_hear_ahead", 0) or 0)     # memory readings started while the reply is read
+        self.file_days = int(getattr(settings, "debrief_file_days", 0) or 0)       # how old a fact may be and still be said
         self.tree = DebriefTree.load(tree_path)
         self.tree_label = f"{Path(tree_path).name} (the debrief tree - DIALOGUE_CORE=debrief)"
         self.inv = Inventory.load(tree_path)
@@ -46,7 +49,43 @@ class DebriefRuntime:
         self.comprehender = Comprehender(build_llm_from_settings(settings, "classifier"), self.tree,
                                          cache_path=".debrief_cache/readings.jsonl" if cache else None,
                                          speaker=build_llm_from_settings(settings, "small"),
-                                         guard=compliance.guard_output if compliance is not None else None)
+                                         guard=compliance.guard_output if compliance is not None else None,
+                                         memory=build_llm_from_settings(settings, "memory"))
+
+
+# SAFETY BACKSTOP for the durable file only - never a conversation decision (that is the `patient_identifier` reading).
+# A file entry is dropped when it looks like it names a patient: a courtesy title + name, a name with an age, a date of
+# birth, or a record number. Fail-safe: when in doubt the entry is dropped, because a question can be asked again and a
+# patient's name in a clinical record cannot be taken back.
+_IDENTIFIER_PATTERNS = [
+    re.compile(r"\b(mr|mrs|ms|miss)\.?\s+[A-Z][a-z]+", re.I),                       # Mr Smith, Mrs. Alvarez
+    re.compile(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\s*,?\s*(is\s+)?\d{1,3}\s*(years?\s*old|yo\b|y/o\b)?", re.X),   # Albert Smith, 67
+    re.compile(r"\b(dob|date of birth)\b", re.I),
+    re.compile(r"\b(mrn|medical record (number|no))\b", re.I),
+    re.compile(r"\b\d{2}[/-]\d{2}[/-]\d{2,4}\b"),                                   # a date of birth written out
+]
+
+
+def _names_a_patient(words: str) -> bool:
+    text = words or ""
+    for pattern in _IDENTIFIER_PATTERNS:
+        m = pattern.search(text)
+        if not m:
+            continue
+        if pattern is _IDENTIFIER_PATTERNS[1] and re.search(r"\b(dr|doctor)\b", text[max(0, m.start() - 12):m.end()], re.I):
+            continue                        # 'Doctor Lawrence Kim' is the HCP, who is named on purpose
+        return True
+    return False
+
+
+def _spoken(text: str) -> str:
+    """The only form of an old fact the bot may SAY: one short clause, lower-case, no question mark. '' = stay silent
+    rather than quote a whole previous answer back at the rep ('Last time you logged They asked for account support on
+    procedure day, mainly around setup and workflow, and wanted a short workflow review.')."""
+    out = (text or "").strip().strip('"').rstrip(".")
+    if not out or "?" in out or len(out.split()) > 16:
+        return ""
+    return out[0].lower() + out[1:]
 
 
 class DebriefCall:
@@ -60,6 +99,9 @@ class DebriefCall:
             pass
         self.engine = DebriefEngine(runtime.tree, runtime.inv, runtime.comprehender, rep_name=rep_name,
                                     env=Env(lookup=self._lookup, lookup_name=self._lookup_name), richness=richness)
+        self.engine.hear_ahead = runtime.hear_ahead
+        self.engine.file_days = runtime.file_days
+        self.engine.record.rep_id_key = rep_id
         self.transcript: list[tuple[str, str]] = []
         self.turn_ms: list[int] = []
         self.read_ms: list[int] = []
@@ -89,7 +131,21 @@ class DebriefCall:
         if best is None or best_score < 80:
             return None
         account, location = self._account(best.id)
+        self._load_file(best.id)                 # the doctor is known now: bring what the last call left
         return {"hcp_id": best.id, "name": best.name, "account": account, "location": location}
+
+    def _load_file(self, hcp_id: str) -> None:
+        """What the LAST call left for this HCP x product - expectations for this one (`record.on_file`)."""
+        from callbot.debrief.record import OnFile
+        try:
+            doc = self.store.get_visit_state(hcp_id, self.rt.product_id)
+        except Exception:
+            doc = {}                              # a store without cross-visit state: first contact, every time
+        if doc:
+            try:
+                self.engine.record.on_file = OnFile(**doc)
+            except Exception:
+                self.engine.record.on_file = None    # a document from another version is ignored, never guessed at
 
     def _lookup_name(self, name: str) -> bool:
         """Is another physician the rep named among the rep's own HCPs?"""
@@ -109,6 +165,7 @@ class DebriefCall:
         asked_node = self.engine._last[0]
         before_said = {k: len(v) for k, v in rec.said.items()}
         before_unscripted, before_reasked = len(rec.unscripted), list(rec.reasked)
+        self._memory_seen = (set(rec.taken), set(rec.not_applicable))
         self.transcript.append(("rep", text))
         line = self.engine.turn(text)
         reading = getattr(self.engine, "last_reading", None)
@@ -181,7 +238,19 @@ class DebriefCall:
                 n = tree.node(nid)
                 flow = "; ".join(self.rt.flow_label.get(i, i) for i in (n.informs if n else []))
                 how = ("corrected" if reading.move == "correction" else "filed unasked") if any(f.node == nid for f in reading.filed) else "recorded"
+                if nid in rec.taken and nid not in getattr(self, "_memory_seen", (set(), set()))[0]:
+                    continue                                   # said below, with the rep's words
                 out.append(f"{how} under \"{n.topic if n else nid}\"" + (f"   [Flow NBQ: {flow}]" if flow else ""))
+        seen_taken, seen_na = getattr(self, "_memory_seen", (set(), set()))
+        for nid in rec.taken:
+            if nid not in seen_taken and tree.node(nid) is not None:
+                out.append(f"NOT ASKED - the rep had already answered \"{tree.node(nid).topic}\": \"{(rec.heard.get(nid) or {}).get('words', '')[:160]}\"")
+        for nid, why in rec.not_applicable.items():
+            if nid not in seen_na and tree.node(nid) is not None:
+                out.append(f"NOT ASKED - \"{tree.node(nid).topic}\" does not apply, the rep said: \"{why.get('words', '')[:160]}\"")
+        heard_now = rec.heard.get(node_id or "") or {}
+        if node_id and heard_now.get("words") and heard_now.get("at") == len(rec.convo):
+            out.append(f"the question builds on what the rep already said: \"{heard_now['words'][:160]}\"")
         if len(rec.unscripted) > before_unscripted:
             out.append("kept word for word as UNSCRIPTED - the tree has no place for it")
         if reading.placement is not None and [c.model_dump() for c in rec.cases] != self._cases_seen:
@@ -217,6 +286,70 @@ class DebriefCall:
         return {"core": "debrief", "record": rec.model_dump(), "stage": rec.stage(self.rt.tree.persist),
                 "flow_nbq": self.flow_nbq(), "transcript": [{"speaker": s, "text": t} for s, t in self.transcript]}
 
+    def _save_file(self, hcp_id: str, stage: str, call_id: str) -> bool:
+        """The state of play for the NEXT call. The Interaction stays as it is (prose, for the CRM); this is the structured
+        state a later call reads back - counts, where each patient stands, what was answered, and what is still open.
+
+        It merges onto the document AS IT STANDS NOW, not onto the one loaded when this call began: two calls on the same
+        doctor must not silently drop each other's work. Every fact carries its call, its date and the rep who logged it."""
+        from callbot.debrief.record import FileEntry, OnFile, OpenItem
+        rec, tree = self.engine.record, self.rt.tree
+        today = date.today().isoformat()
+        try:
+            current = OnFile(**(self.store.get_visit_state(hcp_id, self.rt.product_id) or {}))
+        except Exception:
+            current = OnFile()                       # unreadable or from a version we do not know: start it again, cleanly
+
+        def entry(words: str, **kw):
+            return dict(words=words, as_of=today, rep_id=self.rep_id, call=call_id, **kw)
+
+        items: list[OpenItem] = []
+        for nid, kind in (("access_blocker", "barrier"), ("pipeline_barriers", "barrier"), ("addl_patient_barrier", "barrier"),
+                          ("future_barrier", "barrier"), ("no_candidate_barrier", "barrier"), ("challenge_sweep", "barrier"),
+                          ("insertion_support", "support"), ("site_and_support", "support"), ("education_topics", "support")):
+            for words in rec.said.get(nid, [])[-1:]:
+                if words.strip():
+                    items.append(OpenItem(**entry(words, kind=kind, node=nid)))
+        if "adverse_event" in rec.events_seen:
+            items.append(OpenItem(**entry((rec.said.get("ae_reported") or [""])[-1], kind="ae_followup", node="ae_reported")))
+        # Only what STATES something still open is kept, and each keeps the short form a later call may SAY. Both run after
+        # the call, off every latency path; the restatement is the recap's, faithfulness-checked.
+        keep = getattr(self.rt.comprehender, "states_barrier", None)
+        say = getattr(self.rt.comprehender, "summarise", None)
+        if items and callable(keep) and callable(say):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                still = list(pool.map(lambda i: True if i.kind != "barrier" else keep(i.words), items))
+                items = [i for i, open_now in zip(items, still) if open_now]
+                shorts = list(pool.map(lambda i: say(tree.node(i.node).topic if tree.node(i.node) else "", i.words), items))
+            for item, short in zip(items, shorts):
+                item.restated = _spoken(short)
+        items = [i for i in items if not _names_a_patient(i.words)]
+        said = dict(current.said)
+        for nid in rec.said:
+            words = rec.recap_words(nid)
+            if tree.asks_for(nid) and words.strip() and not _names_a_patient(words):
+                said[nid] = FileEntry(**entry(words))
+        said = {k: v for k, v in said.items() if not _names_a_patient(getattr(v, "words", "") or "")}
+        counts_now = rec.identified is not None or rec.started is not None
+        doc = OnFile(
+            schema_version=1, version=current.version + 1, as_of=today, from_call=call_id, rep_id=self.rep_id,
+            visits=current.visits + 1, stage=stage or current.stage,
+            identified=rec.identified if rec.identified is not None else current.identified,
+            started=rec.started if rec.started is not None else current.started,
+            counts_as_of=today if counts_now else current.counts_as_of,
+            counts_rep=self.rep_id if counts_now else current.counts_rep,
+            cases=(list(rec.cases) or list(current.cases))[:12],
+            outcomes={**current.outcomes, **rec.outcomes},
+            said={k: said[k] for k in list(said)[-40:]},           # bounded: one entry per question the tree can ask
+            open_items=items[-12:],
+            others=(list(rec.others) or list(current.others))[:10])
+        try:
+            self.store.set_visit_state(hcp_id, self.rt.product_id, doc.model_dump())
+            return True
+        except Exception:
+            return False                              # a store without cross-visit state: the call is unaffected
+
     def end(self) -> dict:
         """The visit record IS the call log; the persisted stage is derived from it."""
         from callbot.models import Interaction
@@ -251,13 +384,16 @@ class DebriefCall:
         notes += [f"unscripted: {u}" for u in rec.unscripted] + [f"correction: {c}" for c in rec.corrections]
         notes += [f"not answered: {tree.node(n).topic}" for n in rec.unanswered if tree.node(n) is not None]
         notes += [f"NOT ASKED (no wording of it could be said): {tree.node(n).topic}" for n in rec.not_asked if tree.node(n) is not None]
+        notes += [f"NOT ASKED - taken from what the rep had already said: {tree.node(n).topic}" for n in rec.taken if tree.node(n) is not None]
+        notes += [f"NOT ASKED - does not apply ({tree.node(n).topic}); the rep said: {why.get('words', '')}"
+                  for n, why in rec.not_applicable.items() if tree.node(n) is not None]
         inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id or f"unmatched:{ident.who()}", rep_id=self.rep_id, date=date.today().isoformat(),
                             products_discussed=[self.rt.product_id] if self.rt.product_id else [],
                             key_points=rec.recap(tree.recap, self.engine.summaries()), objections=barriers, notes=notes,
                             adverse_event_flag="adverse_event" in rec.events_seen or getattr(self, "ae_flag", False),
                             raw_transcript="\n".join(f"{s}: {t}" for s, t in self.transcript))
         stage = rec.stage(tree.persist)
-        written = {"interaction": False, "stage": False, "unmatched": not hcp_id}
+        written = {"interaction": False, "stage": False, "unmatched": not hcp_id, "state": False}
         if rec.identity.confirmed or self.engine.roster_hit:
             try:
                 self.store.add_interaction(inter)
@@ -265,6 +401,8 @@ class DebriefCall:
                 if stage and self.rt.product_id and hcp_id:      # a stage belongs to a doctor the roster knows
                     self.store.set_product_stage(hcp_id, self.rt.product_id, stage)
                     written["stage"] = True
+                if hcp_id and self.rt.product_id:
+                    written["state"] = self._save_file(hcp_id, stage, inter.id)     # what the NEXT call reads back
             except Exception:
                 pass
         p50 = lambda xs: sorted(xs)[len(xs) // 2] if xs else None        # noqa: E731
