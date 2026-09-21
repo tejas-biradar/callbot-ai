@@ -116,8 +116,10 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   restatement -> the rep's own short words -> a plain line), so a wrong reading is heard and corrected - nothing is skipped
   in silence. The model still never writes a question; the say-back is a restatement held to the recap's faithfulness check.
   Catch-all sweeps (`ask_always`) are never answered by earlier words - they say back the challenges already raised.
-  Routing's `volunteered` no longer skips a question once a memory is kept: ONE authority decides. The script gate decides
-  the same way (`ReplaySystem(memory=True)`, `replay_eval --no-memory` for the plain walk). Measured BEFORE building
+  Passing over a question has TWO authorities, each with its own second look against a wrong skip: routing's
+  `volunteered` (sized by `apps/filing_eval`: 1.1% wrong skips dev, 4.5% held-out) and the memory's `taken` /
+  `not_applicable`. Making the memory the ONLY authority retired a measured path and brought re-asks back; the
+  union halved them on the sealed scenarios (16.3% -> 7.4%, four runs). The script gate decides the same way (`ReplaySystem(memory=True)`, `replay_eval --no-memory` for the plain walk). Measured BEFORE building
   (scratch prototype, 84 live dev positions): deaf re-asks 16.7% -> 4.8%, false claims 7.1% -> 2.4%, but a SILENT ask/skip
   verdict lost ~1 in 4 skipped questions and a free-form per-wording check by the small model rejected even the opening
   question - hence say-back instead of silent skips, and the authored wording conditions stay. Telling the reader what the
@@ -267,8 +269,9 @@ caps requests in flight per endpoint process-wide (`llm/openai_client.py`), with
 cap 4 + 6 retries ran whole gates with no failed call (~3 calls/s; one gate at a time, the cap is per process).
 MiniMax: M2.x always think (inline `<think>…</think>`; the client strips it in both
 `complete` and `stream`), only M3 can disable thinking — measured M3 + `thinking:disabled`
-is ~2-4x faster than M2.x on both on-path shapes, so `.env` currently runs **MiniMax-M3**
-for all roles with `MINIMAX_EXTRA_BODY={"thinking": {"type": "disabled"}}`.
+is ~2-4x faster than M2.x on both on-path shapes: use **MiniMax-M3** with
+`MINIMAX_EXTRA_BODY={"thinking": {"type": "disabled"}}` when developing on MiniMax. The domain team validates on
+OpenAI (gpt-5.4 / gpt-5.4-nano / gpt-5.4-mini, with `MEMORY_MODEL_ID=gpt-5.4-mini`) - see `.env.example`.
 
 `Settings.provider_for(role)`/`model_for(role)` dispatch; unset CLASSIFIER/EXTRACT/INCALL
 fall back to SMALL/LARGE.
