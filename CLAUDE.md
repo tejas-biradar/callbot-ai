@@ -263,6 +263,20 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   `DIALOGUE_CORE=debrief`) - a rep that answers the node actually asked, four deliberate off-script
   replies, per-turn wall-clock and the write-back. Read the transcript; the exit code only covers the
   call closing, the log + stage being written and no failed model call.
+- **Latency of a debrief turn (2026-09-21, `perf/turn-latency`) - the same readings, only EARLIER; never different ones.**
+  Measure with `apps/latency_profile` (every stage and model call of four real calls; `read` is ~80% of a turn).
+  (1) `DebriefRuntime.warm_up` at start-up: the first request of each model client paid 9-15 s, the first turn after a
+  start took 30.4 s -> 1-2 s. (2) The memory reading is RE-AIMED once the first wave of `read` knows the branch
+  (`read(on_wave1=)` -> `DebriefEngine._aim_after_wave1`): the start-of-turn guess cannot know the reply, so the opener and
+  the reply after a pause changed the branch and `decide` waited 2-4 s; now opener decide 2.2 s -> 0-1.1 s, after a pause
+  2.6-4.2 s -> 1.8 s, wall p90 4.3 -> 3.8 s. Its FIRST version was never joined: it re-folded a record already half-folded,
+  heard a conversation one line longer than `decide` reads, and the cache key never matched - the unit test now asserts
+  every reading `decide` needs was started with the SAME key. Proof of neutrality: `apps/ahead_ab` (hear-ahead off vs on
+  over one shared cache: 64 steps identical, 0 readings the turns needed that the plain run had not made; the guesses cost
+  ~10% more readings). (3) A guess WAITS on the readings it starts, so it runs on its own workers (`Comprehender._ahead`):
+  in the shared pool, 24 calls at once hung EVERY call (16 with the re-aim) - found with `apps/load_check` (the real
+  service, a fake model that sleeps like one, no key). Not done, a user decision: starting the 'Noted - ...' reflection
+  and its check earlier (1.75 s + 1.0 s, read's longest chain) and the provider's priority tier.
 
 ## Models (per-job roles, all provider-agnostic via `.env`)
 | Role | `.env` | Model | Used for |

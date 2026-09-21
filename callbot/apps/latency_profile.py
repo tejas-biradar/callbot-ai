@@ -154,6 +154,9 @@ def main() -> int:
     st = Settings()
     sysm = build_system(st)
     rt = DebriefRuntime(st, tree_path=st.debrief_tree_path, compliance=sysm.compliance)
+    if getattr(st, "debrief_warm_up", True):                  # exactly what the API does at start-up
+        t0 = time.perf_counter()
+        print(f"warm-up at start-up: {rt.warm_up()}  ({(time.perf_counter() - t0) * 1000:.0f} ms, before any call)")
     store, _r, _ = sysm.warmer.get("os_001")
     print(f"models: classifier {st.model_for('classifier')} | memory {st.model_for('memory')} | small {st.model_for('small')}"
           f" | hear-ahead {st.debrief_hear_ahead}")

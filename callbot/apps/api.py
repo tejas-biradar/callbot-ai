@@ -146,6 +146,10 @@ async def lifespan(app: FastAPI):
     if str(getattr(st, "dialogue_core", "legacy")).lower() == "debrief":
         from callbot.debrief.service import DebriefRuntime
         app.state.debrief = DebriefRuntime(st, tree_path=st.debrief_tree_path, compliance=s.compliance)
+        if getattr(st, "debrief_warm_up", True):
+            # before the first call is taken: the first request of each model client pays connection set-up (9-15 s)
+            import logging
+            logging.getLogger("callbot.api").warning("warming the model clients: %s", app.state.debrief.warm_up())
     try:
         yield
     finally:
@@ -210,6 +214,7 @@ def health():
             "memory": f"{st.provider_for('memory')}:{st.model_for('memory')}",
         },
         "core": "debrief" if app.state.debrief is not None else "legacy",
+        "warm_up": getattr(app.state.debrief, "warmed", {}) if app.state.debrief is not None else {},
         "build": review.build_id(),
         "background_lanes": {
             "incall_4a": app.state.reasoner is not None,

@@ -1044,6 +1044,40 @@ def test_a_memory_reading_started_ahead_is_joined_not_repeated(tree):
     assert sorted(calls) == ["HeardReading", "PremiseReading"]          # each reading made ONCE
 
 
+def test_a_guess_made_ahead_never_holds_the_workers_its_own_reading_needs(tree):
+    """A guess made ahead WAITS on the readings it starts. In the shared reading pool, enough guesses at once held every
+    worker waiting on readings that could never start - and `decide`, joining them, waited forever. Measured LIVE with no
+    model (the real API, the real 32 workers, a fake model that sleeps like one): 16 calls at once and every call hung;
+    with the guesses on workers of their own, 32 calls at once and none did. A busy pool is modelled with 2 workers."""
+    import json
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from callbot.debrief.comprehend import Comprehender
+
+    class Fast:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            if response_model.__name__ == "HeardReading":
+                return json.dumps({"rep_words": "", "restated": "", "still_missing": "", "gives": "NOTHING"})
+            return json.dumps({"ruling_words": "", "premise": "STANDS", "restated": ""})
+
+    comp = Comprehender(Fast(), tree, cache_path=None)
+    comp._pool = ThreadPoolExecutor(max_workers=2)                 # every worker of the reading pool is taken
+    convo = ["AI : What came up?", "REP: nothing is scheduled yet"]
+    comp.hear_ahead(convo, [(n, tree.canonical(n)) for n in ("insertion_timing_site", "pipeline_barriers", "profile_criteria")])
+    heard = {}
+    t = threading.Thread(target=lambda: heard.update(h=comp.hear(convo, "access_blocker", tree.canonical("access_blocker"))),
+                         daemon=True)
+    t.start()
+    t.join(timeout=10)
+    stuck = t.is_alive()
+    comp._pool.shutdown(wait=False, cancel_futures=True)           # a failing run must not leave a stuck pool behind
+    assert not stuck, "decide never got its reading: the guesses hold the workers their own readings need"
+    assert heard["h"]["gives"] == "NOTHING"
+
+
 # ---- from READING the live gate's flagged lines (dev, 2026-09-19): the memory reaches identity, re-asks and the sweep ----
 
 def test_a_question_is_asked_again_only_when_the_rep_said_nothing_to_it(tree):
@@ -1655,3 +1689,72 @@ def test_a_question_taken_from_earlier_words_is_filed_as_sentences_not_with_the_
     decide(r, tree, hear=lambda n: _heard("ALL", "The office wasn't ready ... They were not ready to lock timing", "nothing is on the calendar")
            if n == "insertion_scheduled" else _heard())
     assert r.said["insertion_scheduled"] == ["The office wasn't ready. They were not ready to lock timing."]
+
+
+# ---- performance: the same readings, only earlier (branch perf/turn-latency) ----
+
+def test_warm_up_reaches_each_model_client_once_and_never_stops_the_service():
+    """The first call of each model client paid 9-15 s of connection set-up, and a turn uses three - the first turn after
+    a start took 30 s. Warm-up sends one tiny request through each DISTINCT client; a failure is reported, not raised."""
+    from callbot.debrief.service import DebriefRuntime
+
+    class Client:
+        def __init__(self, fail=False):
+            self.calls, self.fail = 0, fail
+
+        def complete(self, system, messages, response_model=None):
+            self.calls += 1
+            if self.fail:
+                raise TimeoutError("no network")
+            return "OK"
+
+    reader, speaker = Client(), Client(fail=True)
+    rt = DebriefRuntime.__new__(DebriefRuntime)
+    rt.comprehender = type("C", (), {"_llm": reader, "_speaker": speaker, "_memory": reader})()   # memory shares the reader
+    warmed = rt.warm_up(timeout_s=5)
+    assert reader.calls == 1 and speaker.calls == 1                 # a shared client is warmed once
+    assert set(warmed) == {"reader", "speaker"} and warmed["reader"].endswith("ms")
+    assert warmed["speaker"].startswith("failed") and rt.warmed == warmed
+
+
+def test_the_memory_reading_is_re_aimed_once_the_first_wave_knows_the_branch(tree, inv):
+    """hear-ahead guessed the next question BEFORE the reply was read - wrong exactly when the reply changes the branch
+    (the opening narrative: decide +2.2 s). Once the first wave has placed the patients, the real next question is
+    known and its memory reading starts while the second wave runs. It is only worth anything if `decide` then FINDS it:
+    the reading is cached by (conversation, question), so the aimed conversation must be the one `decide` reads - the
+    first version re-folded a record already half-folded, heard a conversation one line longer, and was never joined."""
+    from callbot.debrief.engine import DebriefEngine
+    from callbot.debrief.record import TurnReading
+
+    started, aimed, decided = [], set(), set()
+
+    class Comp:
+        def hear(self, convo, node_id, question):
+            decided.add((tuple(convo), node_id, question))
+            return _heard()
+
+        def hear_ahead(self, convo, questions):
+            started.append([n for n, _q in questions])
+            aimed.update((tuple(convo), n, q) for n, q in questions)
+
+        def read(self, node_id, question, reply, record, on_wave1=None):
+            wave1 = TurnReading(move="answers", placement=PlacementReading(cases=[B(1)], identified=1))
+            if on_wave1 is not None:
+                on_wave1(wave1.model_copy(deep=True))
+            return wave1
+
+    eng = DebriefEngine(tree, inv, Comp(), rep_name="Carlos Diaz", seed=1)
+    eng.hear_ahead = 2
+    eng.record.memory = True
+    r = eng.record
+    r.ready = True
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match"):
+        ask(r, n)
+    r.identity.hcp_name, r.identity.confirmed, r.identity.has_first_and_last_name = "Dr. Lawrence Kim", True, True
+    eng._last = ("opener_broad", "What came up around treatment paradigm ...?")
+    eng.turn("Doctor Kim has one possible INLEXZO patient; the main issue is a coverage change.")
+    # the first guess (turn start) cannot know the patient; the second (after wave 1) walks the ELIGIBLE branch
+    assert any("decision_status" in names for names in started), started
+    assert decided and decided <= aimed, (decided - aimed)        # every reading decide needed was started ahead, same key
+    assert r.cases and r.cases[0].phase == "B"                    # the real record is untouched by the simulation's copy
+    assert r.asked.count("opener_broad") == 1 and r.convo.count("AI : What came up around treatment paradigm ...?") == 1

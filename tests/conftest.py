@@ -20,6 +20,9 @@ for _var in (
     "EXTRACTOR_PROVIDER",
     "INCALL_PROVIDER",
     "WRITEBACK_PROVIDER",
+    # the debrief core's conversation reader. Missing here since it was added, which went unnoticed until the start-up
+    # warm-up sent a request through it: a real network call from an offline test, and a 45 s wait.
+    "MEMORY_PROVIDER",
 ):
     os.environ[_var] = "mock"
 

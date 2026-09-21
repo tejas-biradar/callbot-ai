@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # debrief core: how many upcoming questions get their memory reading started WHILE the reply is read (latency for
     # tokens). 0 on a rate-limited key - the extra calls would only queue behind the cap.
     debrief_hear_ahead: int = 2
+    # debrief core: send one tiny request through each model client at start-up, so no rep pays connection set-up
+    # (9-15 s per client, measured) on the first turn after a start
+    debrief_warm_up: bool = True
     # debrief core: how old (days) a fact from an earlier call may be and still be SAID BACK. It stays on file either way;
     # this only governs speech, because 'last time you logged ...' about something months old is not continuity, it is noise.
     debrief_file_days: int = 120

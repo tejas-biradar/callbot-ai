@@ -316,6 +316,9 @@ def test_the_validation_page_is_served_by_the_api(client):
 def test_health_says_which_core_build_and_reading_models_answer(client):
     h = client.get("/health").json()
     assert h["core"] == "debrief" and h["build"] and "memory" in h["models"]
+    # every model client a turn uses was warmed before the first call (offline here: the mock answers at once)
+    assert h["warm_up"] and all(v.endswith("ms") for v in h["warm_up"].values()), h["warm_up"]
+    assert h["models"]["memory"].startswith("mock:"), "an offline test must never reach a real model"
 
 
 def test_targets_list_who_a_validation_call_can_be_made_as(client):

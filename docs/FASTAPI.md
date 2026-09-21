@@ -30,7 +30,8 @@ matter for the service:
 | `SMALL_PROVIDER` / `SMALL_MODEL_ID` | `openai` / `gpt-5.4-nano` | the short spoken restatements |
 | `CLASSIFIER_PROVIDER` / `CLASSIFIER_MODEL_ID` | `openai` / `gpt-5.4-mini` | reads each reply |
 | `MEMORY_PROVIDER` / `MEMORY_MODEL_ID` | `openai` / `gpt-5.4-mini` | reads the conversation per question - the next question is decided from it |
-| `DEBRIEF_HEAR_AHEAD` | `2` | starts those readings while the reply is being read (speed, costs tokens) |
+| `DEBRIEF_HEAR_AHEAD` | `2` | starts those readings while the reply is being read (speed, costs ~10% more tokens; what the bot says is unchanged - `apps/ahead_ab`) |
+| `DEBRIEF_WARM_UP` | `true` | one tiny request per model client at start-up, so no rep pays connection set-up on the first turn |
 | `DEBRIEF_FILE_DAYS` | `120` | how old a fact from an earlier visit may be and still be said back |
 | `API_HOST` / `API_PORT` | `127.0.0.1` / `8000` locally, `0.0.0.0` in a container | where the service listens |
 | `TEST_ENDPOINTS_ENABLED` | `false` anywhere shared | `true` only on a test machine: enables `POST /test/reset` |
@@ -53,7 +54,7 @@ Check it is up and which core and models answer:
 
 ```bash
 curl -s http://127.0.0.1:8000/health
-# {"status":"ok","models":{...,"memory":"openai:gpt-5.4-mini"},"core":"debrief","build":"dc94fe7",...}
+# {"status":"ok","models":{...,"memory":"openai:gpt-5.4-mini"},"core":"debrief","warm_up":{"reader":"3151 ms",...},"build":"...",...}
 ```
 
 Then open:
@@ -62,9 +63,11 @@ Then open:
   add reviewer notes, end the call to see what would be logged, download the export.
 - **`http://127.0.0.1:8000/docs`** - Swagger, every endpoint with a "try it out" form.
 
-**The first turn after a start is slow.** The first call to each model takes 9-15 seconds while its connection is set
-up (measured); later turns take about 1-2 seconds. A warm-up at start-up that removes this is being built on the
-`perf/turn-latency` branch.
+**Start-up takes a few seconds longer, the first call does not.** Before the service accepts a call it sends one tiny
+request through each model client a turn uses (`DEBRIEF_WARM_UP=true`): the first request of each pays its connection
+set-up, and without the warm-up the first turn after a start took 30 seconds (measured). The warm-up takes about 3
+seconds, in parallel; `/health` reports each client's time under `warm_up` (`"failed ..."` there means the first call
+will pay instead - the service still starts).
 
 ### Container
 
@@ -94,7 +97,7 @@ Run them in this order - each needs a little more than the one before.
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest
 ```
 
-611 tests, about 8 seconds. `tests/conftest.py` forces a mock model, so nothing is sent anywhere. The service's own
+614 tests, about 8 seconds. `tests/conftest.py` forces a mock model, so nothing is sent anywhere. The service's own
 endpoints are covered by `tests/integration/test_api_debrief.py`: the call lifecycle, streaming, the page, targets,
 reviewer notes, the export, and what is remembered between visits.
 
@@ -131,7 +134,18 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq chat --brand INLEXZO
 The command-line client. Type as the rep; `/note`, `/save`, `/end`, `/help`. It is a thin client of the same service as
 `/ui`, so a call made either way exports the same record.
 
-### 3.5 Quality gates (engineering, before a change is merged)
+### 3.5 How many calls at once (no model, no key, about two minutes)
+
+```bash
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.load_check --calls 4,8,16,32
+```
+
+Starts the real service in-process with a fake model that takes as long as a real one (0.6-1.4 s per reading), runs N
+calls at the same time and reports per-turn time and any turn that HUNG (exit code 1). Nothing is sent anywhere.
+Measured on one process: no call hangs up to 32 at once; turns slow as the reading pool fills - p50 about 1.5 s at 4
+calls, 2-2.7 s at 16, 3-5 s at 32.
+
+### 3.6 Quality gates (engineering, before a change is merged)
 
 These measure conversation quality, not the service, and call the models many times:
 
@@ -183,7 +197,8 @@ curl -s -X POST $BASE/calls/$SID/end                                # what is lo
 | Nothing answers from outside a container | it listens on `127.0.0.1` | `API_HOST=0.0.0.0` (the image sets it) |
 | `/health` says `"core": "legacy"`, `/targets` is empty | `DIALOGUE_CORE` is not `debrief` | set it in `.env`, restart |
 | A gate prints `*** INVALID RUN ***` | model calls failed (key, quota, network) | fix the cause; the numbers are not a measurement |
-| The first turn takes 10-30 seconds | connection set-up on the first call to each model | expected after a start - see Start-up |
+| The first turn takes 10-30 seconds | the warm-up is off or failed (`/health` -> `warm_up`) | `DEBRIEF_WARM_UP=true`; check the key and network - see Start-up |
+| Every call stops answering under load | a build from before 2026-09-21: readings guessed ahead could hold every reading worker (24 calls at once hung it) | upgrade; `load_check` (3.5) shows it |
 | `POST /test/reset` returns 404 | test endpoints are off (the right default) | `TEST_ENDPOINTS_ENABLED=true` on a test machine only |
 | The second call to a doctor does not say "Last time you logged ..." | the service was restarted in between | what was remembered is held in the running process |
 
@@ -196,3 +211,5 @@ curl -s -X POST $BASE/calls/$SID/end                                # what is lo
 - **The between-visit memory is in-process.** It is lost on restart and not shared between replicas: run **one instance**
   until durable storage is wired (the state already travels in the document the SQL backends persist).
 - **`TEST_ENDPOINTS_ENABLED=false`** on anything shared.
+- **Capacity of one process:** turns stay near 1.5-2.5 s up to about 16 calls at once and slow to 3-5 s at 32 (measured
+  with `load_check`, section 3.5). Scaling out needs the shared state first (the point above).

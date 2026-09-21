@@ -219,6 +219,10 @@ class Comprehender:
                     continue
         self.calls = self.hits = 0
         self._pool = ThreadPoolExecutor(max_workers=32)        # the readings of one reply run side by side
+        # a guess made ahead (`hear_ahead`) WAITS on readings in `_pool`, so it gets workers of its own: in `_pool`, enough
+        # guesses at once (one server, every call's turns) held every worker waiting on readings that could never start -
+        # and `decide`, joining them, waited forever. Queued here, a guess only starts later; `decide` never waits on it.
+        self._ahead = ThreadPoolExecutor(max_workers=8)
 
         self._events_system = (
             _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
@@ -627,7 +631,7 @@ class Comprehender:
         """Start the memory reading for the questions likely to come next, without waiting: it depends only on the
         conversation and the question, so it runs WHILE the reply is being read. `hear` then finds it cached or joins it."""
         for node_id, question in questions:
-            self._pool.submit(self._hear_quietly, list(convo), node_id, question)
+            self._ahead.submit(self._hear_quietly, list(convo), node_id, question)
 
     def _hear_quietly(self, convo: list[str], node_id: str, question: str) -> None:
         try:
@@ -670,7 +674,7 @@ class Comprehender:
         got = self._call(system, f"Rep said: \"{reply}\"\n\nReturn the JSON.", RouteReading)
         return [f for f in got.filed if f.node in topics and _in_reply(f.quote, reply)]
 
-    def read(self, node_id: str, question: str, reply: str, record: VisitRecord) -> TurnReading:
+    def read(self, node_id: str, question: str, reply: str, record: VisitRecord, on_wave1=None) -> TurnReading:
         """Everything read from one reply, in two PARALLEL waves - a turn costs about two model calls
         of wall-clock, however many small readings it needs.
 
@@ -747,6 +751,13 @@ class Comprehender:
                 out.outcome = {"CONFIRMS": "yes", "UNCLEAR": ""}.get(out.match.verdict, "no")
         hits = f_route.result() if f_route is not None else []
         out.ms_wave1 = int((time.perf_counter() - t0) * 1000)
+        if on_wave1 is not None:
+            # the first wave says enough to know the next question: its memory reading can start NOW, while the second
+            # wave runs. A COPY is handed over - the caller simulates the turn on it, and this reading goes on.
+            try:
+                on_wave1(out.model_copy(deep=True))
+            except Exception:
+                pass                                   # a guess that fails costs nothing; decide hears for itself
 
         # ---- wave 2: only when the reply did more than answer ----
         if at_opener and out.placement is not None:
