@@ -42,6 +42,8 @@ class DebriefRuntime:
         self.inv = Inventory.load(tree_path)
         raw = json.loads(Path(tree_path).read_text(encoding="utf-8"))
         self.product_id = raw.get("product_id", "")
+        self.tree_path = str(tree_path)
+        self.roles = [str(r) for r in (raw.get("roles") or [])]          # the reps this tree is for (e.g. OS)
         flow = json.loads(Path(FLOW_NBQ).read_text(encoding="utf-8"))
         self.flow_label = {k: (v.get("source_text") or v.get("topic") or k) for k, v in flow["nodes"].items()}
         self.stage_label = {k: v.get("label", k) for k, v in flow["stages"].items()}

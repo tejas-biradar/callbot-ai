@@ -28,6 +28,7 @@ from callbot.debrief.tree import DebriefTree
 
 # Replies to these carry nothing to read ("Okay." while the roster is checked).
 _NO_CONTENT = ("id_lookup", "pause")
+_READY_FLOW = ("greet_ready", "pause")   # where the rep's first words may already be the debrief
 
 
 def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
@@ -237,9 +238,20 @@ def _take_identity(record: VisitRecord, reading: TurnReading, node_id: str) -> N
 
 def _take_closure(record: VisitRecord, tree: DebriefTree, reading: TurnReading, node_id: str, reply: str) -> None:
     """Ready, confirmed, closed - the three yes/no moments of the call, each with what ELSE the rep said kept."""
-    if node_id == "greet_ready" and reading.outcome:
-        # 'yes - give me a second to park': a rep who asks for a moment is never 'not ready' (that would END the call)
-        record.ready = True if reading.outcome == "yes" else (None if reading.waits else False)
+    if node_id == "greet_ready":
+        # Ending the call is the one thing here that cannot be taken back, so 'not ready' needs the rep to SAY it: an answer
+        # to the ready question that declines ('not at the moment'). 'yes - give me a second to park' is a wait, not a no.
+        # And a rep who starts giving the debrief IS ready - live, 'yes just a moment' ... 'I have met with dr shah' was read
+        # as a 'no' to the ready question, and the bot closed the call on a rep who had just begun. What they said is then
+        # heard by the memory against the questions that come next ('who did you meet?').
+        if reading.outcome == "yes":
+            record.ready = True
+        elif reading.waits:
+            record.ready = None
+        elif reading.outcome == "no" and reading.move in ("answers", "stop"):
+            record.ready = False
+        elif reading.move in ("more_info", "answers") or reading.says_more or reading.filed:
+            record.ready = True                                # they are telling us about the visit: that is ready
     if (node_id in ("id_confirm_match", "id_confirm_as_provided") and reading.outcome == "yes"
             and not (node_id == "id_confirm_match" and record.identity.match_rejected)):
         record.identity.confirmed = True
@@ -263,7 +275,12 @@ def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str)
     # question those words were recorded under, so this needs no reading and cannot be argued with.
     words = (h.get("words") or "").strip()
     if words and len(words.split()) <= 8:
-        owner = next((n for n, said in record.said.items() if n != node_id and any(_sentences(words) == _sentences(w) for w in said)), "")
+        # A reply belongs to the question it answered - 'Yes.' to the roster confirmation included. The one exception is the
+        # ready-to-log flow (the ready question, the pause): what a rep says THERE may be the first words of the debrief
+        # ('yes just a moment' ... 'I have met with dr shah' is the answer to 'who did you meet?'). Excluding every
+        # question without an `asks_for` instead freed 'Yes.' to answer later questions, and the hand suite fell 147 -> 132.
+        owner = next((n for n, said in record.said.items() if n != node_id and n not in _READY_FLOW
+                      and any(_sentences(words) == _sentences(w) for w in said)), "")
         if owner:
             h = {**h, "words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
     if node_id in ("id_who", "id_name") and h.get("words"):

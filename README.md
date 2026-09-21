@@ -22,6 +22,12 @@ The system is two pieces you run together: the **Python backend** (FastAPI engin
 `:8000`) and the **React frontend** (Vite cockpit on `:5173`). The frontend is optional —
 the backend is fully usable on its own via `curl` or Swagger.
 
+> **Validating the debrief core (`DIALOGUE_CORE=debrief`)?** Open **`http://<host>:8000/ui`** - a page served by the
+> API itself, with the same capability as the domain team's `nbq chat`: talk as the rep, see how every reply was read,
+> add reviewer notes, see what would be logged, download the export. Nothing to build or install. See
+> [Validation page and deployment](#validation-page-and-deployment). (The React cockpit below was built for the legacy
+> core and does not show the debrief core's per-turn reading.)
+
 ### 1. Backend — Python / FastAPI
 
 ```bash
@@ -68,6 +74,67 @@ and debrief a visit live. Prefer no UI? Drive the exact same pipeline straight f
 at **http://127.0.0.1:8000/docs**.
 
 ---
+
+## Validation page and deployment
+
+### The page, and why the CLI is thin
+
+`GET /ui` serves one self-contained HTML page (no build step, no external downloads - it works on a closed network).
+It talks to the same endpoints as the domain team's CLI, `python -m callbot.apps.nbq chat`, and both are **thin
+clients**: the record of a call - every turn with how the bot read it, the reviewer's notes, the end-of-call log and
+the export (`nbq-export/1`, a readable `.md` plus a `.json` with every raw response) - is kept by the **server**
+(`callbot/apps/review.py`), next to the call. A call made in the page and one made in the CLI export identically, and a
+new client needs no logic of its own.
+
+Re-check the page against any running server - a real headless Chrome plays the domain team's own call through it
+(targets, per-turn reading, a reviewer note, the end-of-call log, the export; exit 1 on a JavaScript error):
+
+```bash
+node callbot/apps/ui_check.js out/      # UI_URL=http://<host>:8000/ui to point it elsewhere; Node >= 22 + Chrome
+```
+
+What a reviewer can do on the page: pick who to call as, talk turn by turn, read under every bot line what it recorded
+and what it asks next, add a note at any point, end the call and see what would be logged, and download the export at
+any moment. The bot remembers the last visit to a doctor **while the service keeps running**: a second call to the same
+doctor opens with what it already has.
+
+### Configuration a deployment needs
+
+| `.env` / environment | Value | Why |
+|---|---|---|
+| `DIALOGUE_CORE` | `debrief` | the tree-walk core the domain team validated (`legacy` is the older core) |
+| `API_HOST` / `API_PORT` | `0.0.0.0` / `8000` in a container | the default `127.0.0.1` is unreachable from outside a container |
+| `OPENAI_API_KEY` | a secret | from the platform's secret store - never baked into the image |
+| `LARGE_*`, `SMALL_*`, `CLASSIFIER_*` | `openai` · `gpt-5.4` / `gpt-5.4-nano` / `gpt-5.4-mini` | the validated set |
+| `MEMORY_PROVIDER` / `MEMORY_MODEL_ID` | `openai` / `gpt-5.4-mini` | reads the conversation per question (the decision rests on it) |
+| `DEBRIEF_HEAR_AHEAD` | `2` | starts those readings while the reply is read (latency for tokens) |
+| `DEBRIEF_FILE_DAYS` | `120` | how old a fact from an earlier visit may be and still be said back |
+| `TEST_ENDPOINTS_ENABLED` | **`false`** | `POST /test/reset` restores a rep's data - test machines only |
+
+### Docker
+
+```bash
+docker build --build-arg BUILD_ID=$(git rev-parse --short HEAD) -t callbot .
+docker run -p 8000:8000 -v /secure/path/prod.env:/app/.env:ro callbot     # then open http://<host>:8000/ui
+```
+The image sets `API_HOST=0.0.0.0`, ships `fixtures/` (the trees the core reads) and records `BUILD_ID`, which
+`GET /health` and every export report. `.dockerignore` keeps `.env` out of the build context. Verified: built and run
+locally, reachable from outside the container, a real turn and an export served, nothing in the log.
+
+**Mount the settings file rather than using `--env-file`.** `docker run --env-file` does NOT strip inline comments, so a
+line in the style of `.env.example` (`RESOLVE_THRESHOLD=80   # rapidfuzz score`) reaches the app as text and it refuses
+to start. The app's own settings loader reads the mounted `/app/.env` and handles comments. (Plain environment variables
+from an orchestrator's secret store work too - they carry no comments.)
+
+### Before this faces real users
+
+- **The API has no authentication.** Anyone who can reach the port can start calls and read exports. Put it behind the
+  platform's authentication or restrict it to the network the reviewers use.
+- **What the bot remembers between visits lives in the running process.** It survives a call but not a restart or a
+  second replica. It already travels inside the state document the SQL store backends persist
+  (`callbot/sql_store.py`), so durable, shared storage is a configuration step, not new code - but it is not wired for
+  the debrief core's deployment yet.
+- **One process, one instance** until that is done: two replicas would each remember different visits.
 
 ## Configuration (`.env`)
 
@@ -123,6 +190,10 @@ Start the service: `python -m callbot.apps.api` (or
 | `POST` | `/calls/{id}/turn/stream` | one turn (SSE, streamed) |
 | `GET`  | `/calls/{id}` | session state (transcript, slots, latency) |
 | `POST` | `/calls/{id}/end` | end call → write-back + extracted `Interaction` |
+| `GET`  | `/ui` | the validation page (debrief core) - same capability as `nbq chat` |
+| `GET`  | `/targets` | which rep and HCP a validation call can be made as, per brand x role |
+| `POST` | `/calls/{id}/note` | a reviewer's comment at this point of the call (goes into the export) |
+| `GET`  | `/calls/{id}/export?fmt=md\|json` | the call so far - at any moment, also after it ended |
 
 ### Start a call
 

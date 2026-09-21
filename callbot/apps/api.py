@@ -8,7 +8,9 @@ end-of-call structured extraction (write-back).
 Run:
     PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api          # serves on :8000
     # or: ...python.exe -m uvicorn callbot.apps.api:app --port 8000
-Then open  http://127.0.0.1:8000/docs  for interactive Swagger UI.
+Then open  http://127.0.0.1:8000/ui    for the validation page (the same capability as `nbq chat`)
+      and  http://127.0.0.1:8000/docs  for interactive Swagger UI.
+Bind address: API_HOST / API_PORT in .env (0.0.0.0 inside a container; 127.0.0.1 by default).
 
 Typical flow:
     POST /calls            {"rep_id":"rep1"}                  -> {session_id, hcp, agenda...}
@@ -29,10 +31,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
-from callbot.apps import forensics, trace
+from callbot.apps import forensics, review, trace
 from callbot.apps.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
 from callbot.apps.qa_suite import _safe_extract
 from callbot.config import load_settings
@@ -107,6 +109,7 @@ class _Sess:
     spec_cands: int = 0                      # total speculative phrasings issued (token cost)
     slots_seen: set = field(default_factory=set)  # slots already reported filled (for trace diff)
     debrief: object = None                   # a DebriefCall when DIALOGUE_CORE=debrief answers this call
+    review: object = None                    # the review record (events, reviewer notes, export) - server-side
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +141,7 @@ async def lifespan(app: FastAPI):
     app.state.executor = ThreadPoolExecutor(max_workers=12)
     app.state.sessions = {}
     app.state.store_baselines = {}   # rep_id -> snapshot, for POST /test/reset
+    app.state.reviews = {}           # sid -> ReviewLog of a FINISHED call, so it can still be exported (bounded)
     app.state.debrief = None
     if str(getattr(st, "dialogue_core", "legacy")).lower() == "debrief":
         from callbot.debrief.service import DebriefRuntime
@@ -163,10 +167,16 @@ app = FastAPI(
 class StartReq(BaseModel):
     rep_id: str = "rep1"
     hcp_id: Optional[str] = None  # omit to auto-pick the richest-history HCP for the rep
+    reviewer: str = ""            # who is validating (shown in the export)
+    client: str = "api"           # which client started the call: ui | nbq | api
 
 
 class TurnReq(BaseModel):
     utterance: str
+
+
+class NoteReq(BaseModel):
+    text: str
 
 
 class ResetReq(BaseModel):
@@ -197,7 +207,10 @@ def health():
             "classifier": f"{st.provider_for('classifier')}:{st.model_for('classifier')}",
             "extractor": f"{st.provider_for('extract')}:{st.model_for('extract')}",
             "incall": f"{st.provider_for('incall')}:{st.model_for('incall')}",
+            "memory": f"{st.provider_for('memory')}:{st.model_for('memory')}",
         },
+        "core": "debrief" if app.state.debrief is not None else "legacy",
+        "build": review.build_id(),
         "background_lanes": {
             "incall_4a": app.state.reasoner is not None,
             "rolling_extraction": app.state.rolling_on,
@@ -248,8 +261,11 @@ def start_call(req: StartReq):
         call = DebriefCall(app.state.debrief, sid, req.rep_id, hcp_id, store, ae_sink=s.ae_sink,
                            richness=int(getattr(s.settings, "debrief_richness", 0)) or None)
         sess = CallSession(id=sid, hcp_id=hcp_id, rep_id=req.rep_id, slot_state=SlotState.fresh(), agenda=[])
-        app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call)
-        return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": call.open(),
+        greeting = call.open()
+        log = review.ReviewLog(_review_meta(sid, req, hcp_id, ctx))
+        log.greeting(greeting)
+        app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call, review=log)
+        return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": greeting,
                 "core": "debrief", "specialty": getattr(ctx.hcp, "specialty", ""),
                 "account_barriers": [], "account_insights": [], "agenda": [], "agenda_gen_ms": 0,
                 "background_lanes": {"incall_4a": False, "rolling_extraction": False}}
@@ -588,6 +604,8 @@ def turn(sid: str, req: TurnReq):
         with trace.session_scope(sid):
             out = cs.debrief.turn(utt)
         out["wall_ms"] = round((time.perf_counter() - t_wall) * 1000.0)
+        if cs.review is not None:
+            cs.review.turn(utt, out)
         return out
     with trace.session_scope(sid):  # attribute classifier + phrasing calls to this session
         # Take the classifier OFF the blocking path: phrase the LLM-free phase-default
@@ -693,6 +711,8 @@ def turn_stream(sid: str, req: TurnReq):
         with trace.session_scope(sid):
             out = cs.debrief.turn(utt)
         out["wall_ms"] = round((time.perf_counter() - t_wall) * 1000.0)
+        if cs.review is not None:
+            cs.review.turn(utt, out)
 
         def _ready():
             yield f"event: meta\ndata: {json.dumps({'kind': out['kind'], 'core': 'debrief'})}\n\n"
@@ -869,6 +889,9 @@ def end_call(sid: str):
     if cs.debrief is not None:
         # the visit record IS the call log; the Flow NBQ stage for the next visit is derived from it
         result = cs.debrief.end()
+        if cs.review is not None:
+            cs.review.end(result)
+            _keep_review(sid, cs.review)
         app.state.sessions.pop(sid, None)
         forensics.drop(sid)
         return result
@@ -909,6 +932,101 @@ def end_call(sid: str):
 
 # What a call WRITES into a rep's warm store: commitments/objections, in-call barrier nodes,
 # committed interactions. Restored on reset so each scenario starts from the same state.
+# ---------------------------------------------------------------------------
+# The review record and the web page. The CLI (`nbq`) and the page at /ui are both THIN clients of these: the record of
+# a call - its turns, the reviewer's notes, the export - is kept here, next to the call.
+# ---------------------------------------------------------------------------
+
+_UI_FILE = review.REPO_ROOT / "callbot" / "apps" / "web" / "index.html"
+_MAX_REVIEWS = 200
+
+
+def _review_meta(sid: str, req: "StartReq", hcp_id: str, ctx) -> dict:
+    st = app.state.sys.settings
+    rt = app.state.debrief
+    return {"started": review.now(), "reviewer": req.reviewer, "client": req.client, "session_id": sid,
+            "bot_build": review.build_id(), "models": health()["models"],
+            "brand": _brand_name(rt.product_id) if rt is not None else "", "role": _rep_role(req.rep_id),
+            "rep_id": req.rep_id, "hcp_id": hcp_id, "hcp_name": getattr(ctx.hcp, "name", hcp_id),
+            "tree": rt.tree_label if rt is not None else "", "core": "debrief" if rt is not None else "legacy",
+            "dialogue_core": getattr(st, "dialogue_core", "")}
+
+
+def _brand_name(product_id: str) -> str:
+    try:
+        from callbot.data.jnj import build_jnj_dataset
+        return next((b.name for b in build_jnj_dataset().brands if b.id == product_id), product_id)
+    except Exception:
+        return product_id
+
+
+def _rep_role(rep_id: str) -> str:
+    try:
+        store, _r, _ = app.state.sys.warmer.get(rep_id)
+        return store.rep_role()
+    except Exception:
+        return ""
+
+
+def _keep_review(sid: str, log) -> None:
+    reviews = app.state.reviews
+    reviews[sid] = log
+    while len(reviews) > _MAX_REVIEWS:
+        reviews.pop(next(iter(reviews)))
+
+
+def _review_of(sid: str):
+    cs = app.state.sessions.get(sid)
+    log = (cs.review if cs is not None else None) or app.state.reviews.get(sid)
+    if log is None:
+        raise HTTPException(404, "no review record for this session (only the debrief core keeps one)")
+    return log
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/ui")
+
+
+@app.get("/ui", include_in_schema=False)
+def ui():
+    """The validation page: the same capability as `nbq chat`, in a browser, served by this API."""
+    if not _UI_FILE.exists():
+        raise HTTPException(500, f"the web page is missing from this build ({_UI_FILE})")
+    return FileResponse(_UI_FILE, media_type="text/html")
+
+
+@app.get("/targets")
+def list_targets():
+    """Which rep and HCP a validation call can be made as, per brand x role (the rule `nbq` uses)."""
+    rt = app.state.debrief
+    if rt is None:
+        return {"core": "legacy", "targets": []}
+    from callbot.data.jnj import build_jnj_dataset
+    return {"core": "debrief", "tree": rt.tree_label,
+            "targets": review.targets(build_jnj_dataset(), rt.product_id, _brand_name(rt.product_id), rt.roles)}
+
+
+@app.post("/calls/{sid}/note")
+def add_note(sid: str, req: NoteReq):
+    """A reviewer's comment at this point of the call; it goes into the export."""
+    text = (req.text or "").strip()
+    if not text:
+        raise HTTPException(400, "empty note")
+    return {"ok": True, **_review_of(sid).note(text)}
+
+
+@app.get("/calls/{sid}/export")
+def export(sid: str, fmt: str = "json"):
+    """The call so far - at any moment, also after it ended: fmt=md (readable) or fmt=json (every raw response)."""
+    log = _review_of(sid)
+    if fmt == "md":
+        return PlainTextResponse(log.to_markdown(), media_type="text/markdown; charset=utf-8")
+    if fmt == "json":
+        return log.to_json()
+    raise HTTPException(400, "fmt must be md or json")
+
+
 _RESETTABLE_STORE_KEYS = ("_graph", "_commitments", "_objections", "_interactions", "_accounts")
 _LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
 
@@ -951,8 +1069,11 @@ def test_reset(req: ResetReq, request: Request):
 
 
 def main() -> None:
+    """Serve the API. The bind address comes from .env (API_HOST / API_PORT): 127.0.0.1 by default, so a laptop does not
+    expose it; 0.0.0.0 inside a container, where 127.0.0.1 is unreachable from outside (the image used to ship that)."""
     import uvicorn
-    uvicorn.run("callbot.apps.api:app", host="127.0.0.1", port=8000, reload=False)
+    st = load_settings()
+    uvicorn.run("callbot.apps.api:app", host=st.api_host, port=int(st.api_port), reload=False)
 
 
 if __name__ == "__main__":

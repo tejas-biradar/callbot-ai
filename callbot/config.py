@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     # debrief core: how old (days) a fact from an earlier call may be and still be SAID BACK. It stays on file either way;
     # this only governs speech, because 'last time you logged ...' about something months old is not continuity, it is noise.
     debrief_file_days: int = 120
+    # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
+    # service is unreachable from outside it.
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
     # Azure OpenAI: *_MODEL_ID is the DEPLOYMENT name; auth = key + resource endpoint.
     azure_openai_api_key: str = ""
     azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com

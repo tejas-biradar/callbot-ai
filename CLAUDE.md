@@ -45,6 +45,10 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq chat --brand INLEXZO
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq run docs/nbq/scripts/access_blocked.txt
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq validate fixtures/jnj/query_graphs/inlexzo_os.json
 
+# The validation page (debrief core): http://127.0.0.1:8000/ui - same capability as `nbq chat`, served by the API.
+# Re-check it in a REAL headless Chrome (DevTools protocol, no npm packages; exit 1 on a page JS error):
+node callbot/apps/ui_check.js out/
+
 # ENGINEER contract check over real HTTP: every endpoint, error paths, SSE framing, lifecycle.
 # `journeys` needs TEST_ENDPOINTS_ENABLED=true (POST /test/reset; loopback-only, never deployed).
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api_check smoke --spawn
@@ -150,6 +154,17 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   identified, 1 started.'*, uses *'What changed since the earlier count?'*, and follows up last call's pending benefits
   verification. Two readings of the same line are worth keeping: the file spoke on EVERY question at first (noise -
   narrowed to counts + open items), and it quoted whole previous answers (now only a short checked form, or silence).
+- **The validation page `/ui` and THIN clients (2026-09-21, user: 'keeping cli thin will help us').** The record of a
+  call - turns with how each was read, reviewer notes, the end-of-call log, the `nbq-export/1` export - is kept by the
+  SERVER (`apps/review.py`; `POST /calls/{id}/note`, `GET /calls/{id}/export?fmt=md|json`, `GET /targets`), so the
+  page (`apps/web/index.html`, served by `GET /ui`, no build step) and the `nbq` CLI are both thin clients and export
+  identically. Validated in a real headless Chrome driven over the DevTools protocol (Node, no packages) with the domain
+  team's own call. Serving it surfaced two conversation defects, now fixed: a misread 'no' at the ready question ENDED
+  the call on a rep who had begun ('yes just a moment' ... 'I have met with dr shah') - ending a call now needs an
+  explicit decline; and a short reply belongs to the question it answered EXCEPT in the ready flow (excluding every
+  question without `asks_for` instead freed 'Yes.' to answer later questions: hand suite 147 -> 132 -> 143 once
+  narrowed). Deployment: `API_HOST`/`API_PORT` in .env (the image had bound 127.0.0.1 inside the container and did
+  not ship `fixtures/`); the API has NO authentication and the between-visit memory is in-process only.
 - **The scripts and the tree CONFINE the bot to the domain; they are NEVER followed blindly** (user directive after
   the domain review of 2026-09-19: the bot said "Outside of that access step and the staff training you mentioned"
   to a rep who never mentioned staff training - a false claim about the call). Every scripted wording was written

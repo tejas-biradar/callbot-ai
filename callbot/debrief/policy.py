@@ -105,6 +105,16 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
     return None
 
 
+def _as_sentences(words: str) -> str:
+    """Quoted passages joined with ' ... ' (or an ellipsis), as plain sentences. A single passage is the rep's own words and
+    is left exactly as they are."""
+    import re
+    if not re.search(r"\.\.\.|…", words or ""):
+        return words
+    parts = [p.strip().rstrip(".") for p in re.split(r"\s*(?:\.\.\.|…)\s*", words or "") if p.strip()]
+    return ". ".join(parts) + ("." if parts else "")
+
+
 def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, richness: Optional[int] = None,
            hear=None) -> Optional[str]:
     """The next question, decided WITH the conversation. The tree CONFINES: it proposes its open questions in the domain's
@@ -153,7 +163,9 @@ def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, ri
         said_enough = h.get("gives") == "ALL"
         if said_enough and not catch_all:
             record.taken.append(node_id)
-            record.said.setdefault(node_id, []).append(h["words"])
+            # the reading joins passages from different replies with ' ... ' - a marker for proof, never for speech: the
+            # recap read it aloud ('... until that step is clearer. ... They were not ready ...')
+            record.said.setdefault(node_id, []).append(_as_sentences(h["words"]))
             if node_id in record.unanswered:
                 record.unanswered.remove(node_id)
             if node_id == record.reask:

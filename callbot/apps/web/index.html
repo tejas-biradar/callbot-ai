@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Debrief Validation</title>
+<meta name="description" content="Talk to the call-debrief bot as a rep and see how it reads every reply - the same capability as the nbq CLI, served by the API.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%93%9E</text></svg>">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #2457d6; --accent-ink: #ffffff; --bot: #eef2fb; --rep: #e9f6ee; --note: #fff6db;
+    --ok: #1d7a44; --warn: #9a6400; --info: #1b6f86; --err: #b3261e; --shadow: 0 1px 2px rgba(20,30,50,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
+      --accent: #6b93ff; --accent-ink: #0d1220; --bot: #1f2735; --rep: #1c2c24; --note: #2e2816;
+      --ok: #5fcf8d; --warn: #e4b454; --info: #62c4dc; --err: #ff8a80; --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
+    --accent: #6b93ff; --accent-ink: #0d1220; --bot: #1f2735; --rep: #1c2c24; --note: #2e2816;
+    --ok: #5fcf8d; --warn: #e4b454; --info: #62c4dc; --err: #ff8a80; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 14px 20px;
+    border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; }
+  header .meta { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px;
+    max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+    margin: 0; padding: 12px 14px 0; }
+  .panel .body { padding: 10px 14px 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+  select, input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  textarea { resize: vertical; min-height: 44px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #convo { display: flex; flex-direction: column; min-height: 60vh; }
+  #log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 64vh; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 10px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--muted); display: block; margin-bottom: 2px; }
+  .bot { background: var(--bot); align-self: flex-start; }
+  .rep { background: var(--rep); align-self: flex-end; }
+  .notes { align-self: flex-start; max-width: 92%; margin: -4px 0 2px 12px; font-size: 13px; }
+  .notes div { padding: 1px 0; }
+  .n-ok { color: var(--ok); } .n-warn { color: var(--warn); } .n-info { color: var(--info); } .n-dim { color: var(--muted); }
+  .reviewer-note { align-self: stretch; background: var(--note); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .err { color: var(--err); font-size: 13px; align-self: flex-start; }
+  .thinking { color: var(--muted); font-size: 13px; font-style: italic; }
+  #composer { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+  #composer .row { margin-top: 8px; align-items: center; }
+  #composer .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; font-size: 13px; }
+  dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); font-size: 13px; }
+  ul.plain { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Call debrief validation</h1>
+  <span class="meta" id="build">connecting ...</span>
+  <span class="meta" id="models"></span>
+</header>
+
+<main>
+  <section class="panel" id="convo" aria-label="Conversation">
+    <div id="log" role="log" aria-live="polite">
+      <p class="empty">Pick who you are calling as, then start a call. Type as the rep would; under every bot line you
+        see how the bot read your reply and what it will ask next.</p>
+    </div>
+    <form id="composer" autocomplete="off">
+      <label for="say" class="sr-only">What the rep says</label>
+      <textarea id="say" placeholder="What the rep says ... (Enter to send, Shift+Enter for a new line)" disabled></textarea>
+      <div class="row">
+        <button class="primary" id="send" type="submit" disabled>Send</button>
+        <button type="button" id="end" disabled>End call</button>
+        <span class="hint" id="state">No call yet</span>
+      </div>
+    </form>
+  </section>
+
+  <aside>
+    <section class="panel" aria-labelledby="h-call">
+      <h2 id="h-call">Call</h2>
+      <div class="body">
+        <label for="target">Call as</label>
+        <select id="target"></select>
+        <label for="reviewer">Your name (goes into the export)</label>
+        <input id="reviewer" type="text" placeholder="optional">
+        <div class="row">
+          <button class="primary" id="start" type="button" disabled>Start call</button>
+        </div>
+        <p class="empty" style="margin:8px 0 0">The bot remembers the last visit to this doctor while this server keeps
+          running: start a second call to the same doctor to see it open with what it already knows.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-where">
+      <h2 id="h-where">Where the bot is</h2>
+      <div class="body" id="where"><p class="empty">-</p></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-note">
+      <h2 id="h-note">Reviewer note</h2>
+      <div class="body">
+        <label for="note" class="sr-only">Note</label>
+        <textarea id="note" placeholder="e.g. expected it to ask about scheduling here" disabled></textarea>
+        <div class="row"><button type="button" id="addnote" disabled>Add note at this point</button></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-logged">
+      <h2 id="h-logged">What would be logged</h2>
+      <div class="body" id="logged"><p class="empty">Shown when the call ends.</p></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-export">
+      <h2 id="h-export">Export for engineering</h2>
+      <div class="body">
+        <p class="empty" style="margin:0">Works at any moment - mid-call or after it ended. Attach both files when you share.</p>
+        <div class="row">
+          <button type="button" id="md" disabled>Download .md</button>
+          <button type="button" id="json" disabled>Download .json</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const state = { sid: "", target: null, busy: false, closed: false, turns: 0 };
+
+// Everything the server says is rendered as TEXT, never as HTML.
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const text = await r.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (_) { body = text; }
+  if (!r.ok) throw Object.assign(new Error((body && body.detail) || text || r.statusText), { status: r.status });
+  return body;
+}
+
+function scrollDown() { const log = $("log"); log.scrollTop = log.scrollHeight; }
+
+function say(who, text, cls) {
+  const m = el("div", "msg " + cls);
+  m.append(el("span", "who", who), document.createTextNode(text));
+  $("log").append(m);
+  scrollDown();
+}
+
+// Same colours as the CLI: green = recorded, amber = heard / event, teal = patients / stage, grey = the rest.
+function noteClass(n) {
+  if (/^(recorded|filed|NOT ASKED)/.test(n)) return "n-ok";
+  if (/^(event|heard|kept)/.test(n)) return "n-warn";
+  if (/^(patients|stage|the record|the question builds)/.test(n)) return "n-info";
+  return "n-dim";
+}
+
+function showNotes(notes, ms) {
+  const box = el("div", "notes");
+  for (const n of notes || []) box.append(el("div", noteClass(n), n));
+  if (ms !== undefined) box.append(el("div", "n-dim", ms + " ms"));
+  if (box.childNodes.length) { $("log").append(box); scrollDown(); }
+}
+
+function showWhere(d) {
+  const w = $("where");
+  w.replaceChildren();
+  if (!d) { w.append(el("p", "empty", "-")); return; }
+  const dl = el("dl");
+  const add = (k, v) => { if (v) dl.append(el("dt", "", k), el("dd", "", v)); };
+  add("Asking", d.topic);
+  add("Stage", d.stage);
+  add("Patients", (d.cases || []).map(c => (c.count ? c.count + " x " : "") + c.who).join("; "));
+  w.append(dl);
+  const flow = d.flow_nbq || {};
+  const keys = Object.keys(flow);
+  if (keys.length) {
+    w.append(el("label", "", "Captured against the flow"));
+    const ul = el("ul", "plain");
+    for (const k of keys) ul.append(el("li", "", k + ": " + flow[k].join(" | ")));
+    w.append(ul);
+  }
+}
+
+function setBusy(b) {
+  state.busy = b;
+  const live = !!state.sid && !state.closed;
+  $("say").disabled = !live || b;
+  $("send").disabled = !live || b;
+  $("end").disabled = !live || b;
+  $("note").disabled = !state.sid;
+  $("addnote").disabled = !state.sid;
+  $("md").disabled = $("json").disabled = !state.sid;
+  $("start").disabled = b || !state.target;
+  $("state").textContent = !state.sid ? "No call yet" : state.closed ? "Call ended - the export is still available"
+    : b ? "The bot is reading your reply ..." : "Turn " + state.turns + " - your line";
+}
+
+async function loadMeta() {
+  try {
+    const h = await api("/health");
+    $("build").textContent = "build " + (h.build || "?") + " · core " + (h.core || "?");
+    const m = h.models || {};
+    $("models").textContent = ["classifier", "memory", "phrasing"].filter(k => m[k]).map(k => k + " " + m[k]).join(" · ");
+  } catch (e) { $("build").textContent = "cannot reach the API: " + e.message; }
+  try {
+    const t = await api("/targets");
+    const sel = $("target");
+    sel.replaceChildren();
+    if (!t.targets.length) {
+      sel.append(el("option", "", t.core === "legacy" ? "This server runs the legacy core (DIALOGUE_CORE=legacy)" : "No rep / HCP found"));
+      return;
+    }
+    t.targets.forEach((x, i) => {
+      const o = el("option", "", x.brand + " / " + x.role + " - " + x.rep_name + " with " + x.hcp_name);
+      o.value = String(i);
+      sel.append(o);
+    });
+    state.targets = t.targets;
+    state.target = t.targets[0];
+    sel.onchange = () => { state.target = state.targets[+sel.value]; };
+    setBusy(false);
+  } catch (e) { $("target").replaceChildren(el("option", "", "Could not list targets: " + e.message)); }
+}
+
+async function startCall() {
+  if (!state.target) return;
+  setBusy(true);
+  $("log").replaceChildren(el("p", "thinking", "Preparing the account - the very first call can take a moment ..."));
+  $("logged").replaceChildren(el("p", "empty", "Shown when the call ends."));
+  try {
+    const r = await api("/calls", { method: "POST", body: JSON.stringify({
+      rep_id: state.target.rep_id, hcp_id: state.target.hcp_id, reviewer: $("reviewer").value.trim(), client: "ui" }) });
+    state.sid = r.session_id; state.closed = false; state.turns = 0;
+    $("log").replaceChildren();
+    say("BOT", r.greeting, "bot");
+  } catch (e) {
+    $("log").replaceChildren(el("p", "err", "Could not start a call: " + e.message));
+  }
+  setBusy(false);
+  $("say").focus();
+}
+
+async function sendTurn(text) {
+  if (!text || state.busy || !state.sid || state.closed) return;
+  say("REP", text, "rep");
+  const wait = el("p", "thinking", "reading ...");
+  $("log").append(wait); scrollDown();
+  setBusy(true);
+  try {
+    const r = await api("/calls/" + state.sid + "/turn", { method: "POST", body: JSON.stringify({ utterance: text }) });
+    wait.remove();
+    state.turns += 1;
+    say("BOT", r.reply, "bot");
+    showNotes((r.debrief || {}).notes, r.wall_ms);
+    showWhere(r.debrief);
+    if (r.closed) await endCall();
+  } catch (e) {
+    wait.remove();
+    $("log").append(el("p", "err", e.status === 404 ? "This call has ended - start another." : "The bot returned an error: " + e.message));
+    if (e.status === 404) state.closed = true;
+  }
+  setBusy(false);
+  if (!state.closed) $("say").focus();
+}
+
+async function endCall() {
+  if (!state.sid || state.closed) return;
+  setBusy(true);
+  try {
+    const r = await api("/calls/" + state.sid + "/end", { method: "POST" });
+    state.closed = true;
+    const i = r.interaction || {};
+    const box = $("logged");
+    box.replaceChildren();
+    const dl = el("dl");
+    const add = (k, v) => dl.append(el("dt", "", k), el("dd", "", v || "-"));
+    add("Doctor", r.hcp_id ? r.hcp_id : "not in the roster - captured as given");
+    add("Stage", r.stage_label || r.stage);
+    add("Key points", i.key_points);
+    add("Barriers", (i.objections || []).join("; "));
+    add("Adverse event", i.adverse_event_flag ? "YES - routed to safety" : "no");
+    add("Written", Object.entries(r.written || {}).map(([k, v]) => k + " " + (v ? "yes" : "no")).join(", "));
+    box.append(dl);
+    if ((i.notes || []).length) {
+      box.append(el("label", "", "Notes"));
+      const ul = el("ul", "plain");
+      for (const n of i.notes) ul.append(el("li", "", n));
+      box.append(ul);
+    }
+  } catch (e) {
+    $("log").append(el("p", "err", "Could not end the call: " + e.message));
+  }
+  setBusy(false);
+}
+
+async function addNote() {
+  const text = $("note").value.trim();
+  if (!text || !state.sid) return;
+  try {
+    const r = await api("/calls/" + state.sid + "/note", { method: "POST", body: JSON.stringify({ text }) });
+    $("log").append(el("div", "reviewer-note", "Reviewer note (after turn " + r.after_turn + "): " + r.text));
+    $("note").value = ""; scrollDown();
+  } catch (e) { $("log").append(el("p", "err", "Could not add the note: " + e.message)); }
+}
+
+async function download(fmt) {
+  if (!state.sid) return;
+  try {
+    const r = await fetch("/calls/" + state.sid + "/export?fmt=" + fmt);
+    if (!r.ok) throw new Error(await r.text());
+    const blob = fmt === "md" ? new Blob([await r.text()], { type: "text/markdown" })
+                              : new Blob([JSON.stringify(await r.json(), null, 2)], { type: "application/json" });
+    const t = state.target || {};
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
+    const a = el("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = [t.brand || "call", t.role || "", stamp, state.sid.slice(0, 6)].filter(Boolean).join("_") + "." + fmt;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { $("log").append(el("p", "err", "Export failed: " + e.message)); }
+}
+
+$("start").onclick = startCall;
+$("end").onclick = endCall;
+$("addnote").onclick = addNote;
+$("md").onclick = () => download("md");
+$("json").onclick = () => download("json");
+$("composer").onsubmit = (ev) => { ev.preventDefault(); const t = $("say").value.trim(); $("say").value = ""; sendTurn(t); };
+$("say").onkeydown = (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("composer").requestSubmit(); } };
+loadMeta();
+</script>
+</body>
+</html>

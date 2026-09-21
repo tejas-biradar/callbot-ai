@@ -1601,3 +1601,57 @@ def test_a_patient_count_is_read_back_only_when_the_rep_stated_it(tree):
     got2 = Comprehender(model(stated), tree, cache_path=None).placement("q", reply)
     assert got2.identified == 4 and got2.started == 2
     assert isinstance(got2, PlacementReading)
+
+
+def test_a_rep_who_starts_the_debrief_is_ready_and_the_call_is_never_closed_on_a_misread_no(tree):
+    """Live, on the served API: 'yes just a moment' -> pause, then 'I have met with dr shah' was read as a 'no' to the
+    ready question, and the bot said 'Thanks Carlos. The note is closed.' Ending the call needs an explicit decline."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import TurnReading
+
+    def after_pause(reading):
+        r = VisitRecord(rep_name="Carlos Diaz")
+        fold(r, tree, _Reads(TurnReading(waits=True, outcome="yes")), "greet_ready", "Ready to capture the call notes?",
+             "yes just a moment")
+        assert next_node(r, tree) == "pause"
+        r.asked.append("pause")
+        fold(r, tree, _Reads(reading), "greet_ready", "Ready to capture the call notes?", "reply")
+        return r
+
+    started = after_pause(TurnReading(move="more_info", outcome="no"))     # 'I have met with dr shah', misread as a no
+    assert started.ready is True and next_node(started, tree) == "id_who"
+    declined = after_pause(TurnReading(move="answers", outcome="no"))      # 'not at the moment' - an answer, and a no
+    assert declined.ready is False and next_node(declined, tree) is None
+
+
+def test_a_reply_given_at_a_question_that_asks_for_nothing_still_answers_the_next(tree):
+    """'yes just a moment' ... 'I have met with dr shah' is recorded at the ready question, which asks for no content. It
+    is the answer to 'who did you meet?' - the short-reply rule once made the ready question its owner, and it was asked."""
+    from callbot.debrief.engine import hear_for
+    from callbot.debrief.record import IdentityReading
+
+    class Hears:
+        def hear(self, convo, node_id, question):
+            return _heard("PART", "I have met with dr shah")
+
+        def identity(self, question, words):
+            return IdentityReading(hcp_name="Dr. Shah", last_name="Shah")
+
+        def outcome(self, *a, **k):
+            return ""
+
+    r = _memory(VisitRecord(rep_name="Carlos Diaz", ready=True), "AI : Ready?", "REP: I have met with dr shah")
+    r.said["greet_ready"] = ["I have met with dr shah"]
+    assert hear_for(r, tree, Hears(), "id_who")["gives"] == "ALL" and r.identity.hcp_name == "Dr. Shah"
+
+
+def test_a_question_taken_from_earlier_words_is_filed_as_sentences_not_with_the_join_marker(tree):
+    """The recap read aloud '... until that step is clearer. ... They were not ready ...': the reading's ' ... ' joins two
+    passages for PROOF and was filed as the answer verbatim."""
+    from callbot.debrief.policy import decide
+    r = _memory(identified([B(1)]), "AI : ...", "REP: The office wasn't ready. They were not ready to lock timing.")
+    ask(r, "decision_status", "delaying")
+    ask(r, "access_blocker")
+    decide(r, tree, hear=lambda n: _heard("ALL", "The office wasn't ready ... They were not ready to lock timing", "nothing is on the calendar")
+           if n == "insertion_scheduled" else _heard())
+    assert r.said["insertion_scheduled"] == ["The office wasn't ready. They were not ready to lock timing."]

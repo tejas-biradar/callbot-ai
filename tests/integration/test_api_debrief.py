@@ -302,3 +302,51 @@ def test_a_file_written_by_a_version_we_do_not_understand_is_ignored_not_guessed
     store.set_visit_state("hcp_uro_fulton", product, {"identified": "four-ish", "said": "not a dict"})
     end = _a_call(client)                                   # the call runs normally and rewrites the file cleanly
     assert end["written"]["state"] and store.get_visit_state("hcp_uro_fulton", product)["identified"] == 4
+
+
+# ---- the web page and the server-side review record: the CLI and the page are thin clients of the SAME endpoints ----
+
+def test_the_validation_page_is_served_by_the_api(client):
+    page = client.get("/ui")
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    assert "Call debrief validation" in page.text and "/calls/" in page.text
+    assert client.get("/", follow_redirects=False).headers["location"] == "/ui"
+
+
+def test_health_says_which_core_build_and_reading_models_answer(client):
+    h = client.get("/health").json()
+    assert h["core"] == "debrief" and h["build"] and "memory" in h["models"]
+
+
+def test_targets_list_who_a_validation_call_can_be_made_as(client):
+    t = client.get("/targets").json()
+    assert t["core"] == "debrief"
+    assert any(x["rep_id"] == "os_001" and x["hcp_id"] == "hcp_uro_fulton" and x["role"] == "OS" for x in t["targets"])
+
+
+def test_the_review_record_notes_and_export_live_on_the_server(client):
+    sid = client.post("/calls", json={"rep_id": "os_001", "reviewer": "QA", "client": "ui"}).json()["session_id"]
+    client.post(f"/calls/{sid}/turn", json={"utterance": "Yes, ready."})
+    note = client.post(f"/calls/{sid}/note", json={"text": "expected it to ask about scheduling here"}).json()
+    assert note["ok"] and note["after_turn"] == 1
+    assert client.post(f"/calls/{sid}/note", json={"text": "   "}).status_code == 400
+
+    js = client.get(f"/calls/{sid}/export?fmt=json").json()
+    assert js["format"] == "nbq-export/1" and js["meta"]["client"] == "ui" and js["meta"]["reviewer"] == "QA"
+    assert [e["type"] for e in js["events"]] == ["greeting", "turn", "note"]
+    assert js["events"][1]["notes"], "a turn carries how the bot read it"
+    md = client.get(f"/calls/{sid}/export?fmt=md")
+    assert md.status_code == 200 and "REVIEWER NOTE (after turn 1)" in md.text
+    assert client.get(f"/calls/{sid}/export?fmt=xml").status_code == 400
+
+    _walk(client, sid, "I met Dr. Fulton.", ["Okay.", "Yes, that's him.", "He has 4 identified and 1 started."])
+    end = client.post(f"/calls/{sid}/end").json()
+    after = client.get(f"/calls/{sid}/export?fmt=json")                   # the record outlives the call
+    assert after.status_code == 200 and after.json()["events"][-1]["type"] == "end"
+    assert after.json()["logged"]["key_points"] == end["interaction"]["key_points"]
+    assert "What would be logged" in client.get(f"/calls/{sid}/export?fmt=md").text
+
+
+def test_an_unknown_call_has_no_record(client):
+    assert client.get("/calls/nosuchcall/export").status_code == 404
+    assert client.post("/calls/nosuchcall/note", json={"text": "x"}).status_code == 404

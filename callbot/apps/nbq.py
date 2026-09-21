@@ -530,6 +530,8 @@ class Session:
         self.meta: dict = {}
         self.saved_upto = 0                # len(events) at the last export
         self.verdict: Optional[dict] = None   # set by `nbq run` when a script has checks
+        self.core = ""                     # "debrief": the SERVER keeps the record, the notes and the export
+        self.record_sid = ""               # the call whose server-side record to export (kept after /end)
 
     @property
     def unsaved(self) -> bool:
@@ -563,13 +565,15 @@ class Session:
             say(S.yellow(f"Could not reset the call state ({r.status_code}). Starting normally."))
             stage = ""
         say(S.dim("Preparing the account — the very first call can take up to a minute ..."))
-        r = self.be.post("/calls", {"rep_id": self.target.rep_id,
-                                    "hcp_id": self.target.hcp_id})
+        r = self.be.post("/calls", {"rep_id": self.target.rep_id, "hcp_id": self.target.hcp_id,
+                                    "reviewer": self.reviewer, "client": "nbq"})
         if r.status_code != 200:
             say(S.red(f"Could not start a call ({r.status_code}): {r.text[:200]}"))
             return False
         body = r.json()
         self.sid = body["session_id"]
+        self.core = body.get("core", "")
+        self.record_sid = self.sid if self.core == "debrief" else ""
         self.path, self.stage, self.asked = [], "", ""
         self.meta = self._meta(stage)
         greeting = body.get("greeting", "")
@@ -692,6 +696,10 @@ class Session:
             return
         self.events.append({"type": "note", "text": text, "after_turn": self.turns,
                             "at": _now()})
+        if self.record_sid:                # the server keeps the record: the web page and this CLI see the same notes
+            r = self.be.post(f"/calls/{self.record_sid}/note", {"text": text})
+            if r.status_code != 200:
+                say(S.yellow(f"The note was kept here, but the server did not take it ({r.status_code})."))
         say(S.green(f"Note added after turn {self.turns}. It will be in the export."))
 
     def where(self) -> None:
@@ -782,12 +790,34 @@ class Session:
             base = EXPORT_DIR / name.replace(" ", "_").replace("/", "-")
         base.parent.mkdir(parents=True, exist_ok=True)
         md, js = base.with_suffix(".md"), base.with_suffix(".json")
-        md.write_text(self._render_markdown(), encoding="utf-8")
-        js.write_text(json.dumps(self._render_json(), indent=2, default=str), encoding="utf-8")
+        md_text, js_body = self._server_export() if self.record_sid else (None, None)
+        md.write_text(md_text if md_text is not None else self._render_markdown(), encoding="utf-8")
+        js.write_text(json.dumps(js_body if js_body is not None else self._render_json(), indent=2, default=str),
+                      encoding="utf-8")
         self.saved_upto = len(self.events)
         say(S.green(f"{'Auto-saved' if auto else 'Exported'}: {md}"))
         say(S.dim(f"            {js}   (attach both when you share)"))
         return md, js
+
+    def _server_export(self) -> tuple[Optional[str], Optional[dict]]:
+        """The debrief core's record is the SERVER's - the same export the web page downloads. A script's checks
+        (`nbq run`) are the CLI's own, so they are added to what the server returns."""
+        try:
+            md = self.be.get(f"/calls/{self.record_sid}/export?fmt=md")
+            js = self.be.get(f"/calls/{self.record_sid}/export?fmt=json")
+            if md.status_code != 200 or js.status_code != 200:
+                return None, None
+            body = js.json()
+            text = md.text
+            if self.verdict:
+                body["checks"] = self.verdict
+                v = self.verdict
+                text += "\n" + "\n".join([f"## Checks - {v['passed']}/{v['total']} passed", ""] + [
+                    f"- {'PASS' if c['ok'] else '**FAIL**'} - {c['name']}" + (f": {c['detail']}" if c["detail"] and not c["ok"] else "")
+                    for c in v["results"]]) + "\n"
+            return text, body
+        except Exception:
+            return None, None              # the local record still exports: nothing is ever lost
 
     def _render_json(self) -> dict:
         logged = next((e["logged"] for e in reversed(self.events) if e["type"] == "end"), None)
