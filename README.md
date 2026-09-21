@@ -18,6 +18,8 @@ path — over an **in-memory GraphRAG** of each rep's accounts.
 
 ## Getting started
 
+> **Running the service - setup, start-up, container and testing, step by step:** [`docs/FASTAPI.md`](docs/FASTAPI.md).
+
 The system is two pieces you run together: the **Python backend** (FastAPI engine on
 `:8000`) and the **React frontend** (Vite cockpit on `:5173`). The frontend is optional —
 the backend is fully usable on its own via `curl` or Swagger.
