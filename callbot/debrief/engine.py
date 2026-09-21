@@ -32,7 +32,7 @@ _READY_FLOW = ("greet_ready", "pause")   # where the rep's first words may alrea
 
 
 def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
-         asked: str, question: str, reply: str) -> TurnReading:
+         asked: str, question: str, reply: str, on_wave1=None) -> TurnReading:
     """One exchange into the record: the node that was asked, then what the rep said.
 
     It only orchestrates; each step below owns one concern and says what it does NOT touch:
@@ -50,7 +50,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     if not (reply or "").strip():
         return TurnReading()
     node_id, unasked = _read_against(record, tree, asked)
-    reading = comprehender.read(node_id, question, reply, record)
+    reading = (comprehender.read(node_id, question, reply, record, on_wave1=on_wave1) if on_wave1 is not None
+               else comprehender.read(node_id, question, reply, record))
     at_opener = node_id in tree.placement_at
     has_content = bool(reading.outcome
                        or (at_opener and reading.placement and (reading.placement.cases or reading.placement.flags))
@@ -635,10 +636,45 @@ class DebriefEngine:
         if ahead:
             self.comprehender.hear_ahead(convo, ahead)
 
+    def _aim_after_wave1(self, asked: str, question: str, reply: str):
+        """The hook `read` calls when its first wave is in: apply that partial reading to a COPY of the record, walk to
+        the real next questions, and start their memory readings while the second wave runs. The guess made at the
+        start of the turn could not know the reply; this one does - the opening narrative and the reply after a pause
+        change the branch, and that is where `decide` used to wait 2-4 s."""
+        if not (self.hear_ahead and self.record.memory and callable(getattr(self.comprehender, "hear_ahead", None))):
+            return None
+        # the record as it stands BEFORE this turn is folded: the hook fires in the middle of `fold` (the question line is
+        # already in the conversation), and re-folding THAT added it twice - a conversation one line longer than the one
+        # `decide` reads, so no re-aimed reading was ever joined (measured: every opener still heard for itself)
+        before = self.record.model_copy(deep=True)
+
+        class _Fixed:                                  # hands `fold` the first-wave reading instead of reading again
+            def __init__(self, reading):
+                self.reading = reading
+
+            def read(self, *a, **k):
+                return self.reading
+
+        def aim(partial) -> None:
+            sim = before
+            fold(sim, self.tree, _Fixed(partial), asked, question, reply)
+            ahead: list[tuple[str, str]] = []
+            for _ in range(self.hear_ahead + 2):
+                nxt = next_node(sim, self.tree, self.env, self.richness)
+                if nxt is None or nxt == "close" or len(ahead) >= self.hear_ahead:
+                    break
+                if self.tree.asks_for(nxt):
+                    ahead.append((nxt, self.tree.canonical(nxt)))
+                sim.asked.append(nxt)
+            if ahead:
+                self.comprehender.hear_ahead(list(sim.convo), ahead)
+        return aim
+
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last
         self._start_hearing_ahead(asked, question, reply)
-        reading = fold(self.record, self.tree, self.comprehender, asked, question, reply)
+        reading = fold(self.record, self.tree, self.comprehender, asked, question, reply,
+                       on_wave1=self._aim_after_wave1(asked, question, reply))
         self.last_reading, self.turn_ms = reading, reading.ms
         self._prepare_recap()
         return self._next(reading, reply)

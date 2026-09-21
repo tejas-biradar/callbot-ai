@@ -109,7 +109,8 @@ doctor opens with what it already has.
 | `OPENAI_API_KEY` | a secret | from the platform's secret store - never baked into the image |
 | `LARGE_*`, `SMALL_*`, `CLASSIFIER_*` | `openai` · `gpt-5.4` / `gpt-5.4-nano` / `gpt-5.4-mini` | the validated set |
 | `MEMORY_PROVIDER` / `MEMORY_MODEL_ID` | `openai` / `gpt-5.4-mini` | reads the conversation per question (the decision rests on it) |
-| `DEBRIEF_HEAR_AHEAD` | `2` | starts those readings while the reply is read (latency for tokens) |
+| `DEBRIEF_HEAR_AHEAD` | `2` | starts those readings while the reply is read (latency for ~10% more tokens; what the bot says is unchanged) |
+| `DEBRIEF_WARM_UP` | `true` | one tiny request per model client at start-up (~3 s), so the first turn after a start is not 30 s |
 | `DEBRIEF_FILE_DAYS` | `120` | how old a fact from an earlier visit may be and still be said back |
 | `TEST_ENDPOINTS_ENABLED` | **`false`** | `POST /test/reset` restores a rep's data - test machines only |
 
@@ -137,6 +138,8 @@ from an orchestrator's secret store work too - they carry no comments.)
   (`callbot/sql_store.py`), so durable, shared storage is a configuration step, not new code - but it is not wired for
   the debrief core's deployment yet.
 - **One process, one instance** until that is done: two replicas would each remember different visits.
+- **Capacity of that one process** (measured with `python -m callbot.apps.load_check`, no model or key needed): no call
+  hangs up to 32 at once; turns stay near 1.5-2.5 s up to about 16 calls at once and slow to 3-5 s at 32.
 
 ## Configuration (`.env`)
 

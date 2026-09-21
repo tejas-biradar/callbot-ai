@@ -43,6 +43,7 @@ class DebriefRuntime:
         raw = json.loads(Path(tree_path).read_text(encoding="utf-8"))
         self.product_id = raw.get("product_id", "")
         self.tree_path = str(tree_path)
+        self.warmed: dict[str, str] = {}
         self.roles = [str(r) for r in (raw.get("roles") or [])]          # the reps this tree is for (e.g. OS)
         flow = json.loads(Path(FLOW_NBQ).read_text(encoding="utf-8"))
         self.flow_label = {k: (v.get("source_text") or v.get("topic") or k) for k, v in flow["nodes"].items()}
@@ -53,6 +54,23 @@ class DebriefRuntime:
                                          speaker=build_llm_from_settings(settings, "small"),
                                          guard=compliance.guard_output if compliance is not None else None,
                                          memory=build_llm_from_settings(settings, "memory"))
+
+    def warm_up(self, timeout_s: float = 45.0) -> dict[str, str]:
+        """One tiny request through each model client a turn uses, in parallel, before the first call is taken. The first
+        call of a process pays connection set-up - 9-15 s measured, once PER CLIENT - and a turn uses three (the reader,
+        the speaker, the memory): the first turn after a start took 30 s. Nothing the bot says or decides changes."""
+        from concurrent.futures import ThreadPoolExecutor, wait
+        comp = self.comprehender
+        clients: dict[str, object] = {}
+        for role, llm in (("reader", comp._llm), ("speaker", comp._speaker), ("memory", comp._memory)):
+            if not any(llm is c for c in clients.values()):
+                clients[role] = llm
+        pool = ThreadPoolExecutor(max_workers=len(clients))
+        futures = {role: pool.submit(_warm, llm) for role, llm in clients.items()}
+        wait(list(futures.values()), timeout=timeout_s)
+        self.warmed = {role: (f.result() if f.done() else f"still warming after {timeout_s:.0f} s") for role, f in futures.items()}
+        pool.shutdown(wait=False)
+        return self.warmed
 
 
 # SAFETY BACKSTOP for the durable file only - never a conversation decision (that is the `patient_identifier` reading).
@@ -88,6 +106,16 @@ def _spoken(text: str) -> str:
     if not out or "?" in out or len(out.split()) > 16:
         return ""
     return out[0].lower() + out[1:]
+
+
+def _warm(llm) -> str:
+    import time as _time
+    t0 = _time.perf_counter()
+    try:
+        llm.complete(system="Reply with the single word OK.", messages=[{"role": "user", "content": "ping"}])
+        return f"{(_time.perf_counter() - t0) * 1000:.0f} ms"
+    except Exception as exc:                          # a failed warm-up never stops the service: the first call pays instead
+        return f"failed after {(_time.perf_counter() - t0) * 1000:.0f} ms ({type(exc).__name__})"
 
 
 class DebriefCall:
