@@ -1,0 +1,112 @@
+{
+ "domain review call 1 (rep rejects the roster account)": {
+  "greet_ready": [
+   "Yes I am"
+  ],
+  "id_who": [
+   "I have met dr.fulton"
+  ],
+  "id_name": [
+   "matthew fulton"
+  ],
+  "id_confirm_match": [
+   "no account is boston medical center"
+  ],
+  "id_what_differs": [
+   "the account, it is boston medical center"
+  ],
+  "id_city_state": [
+   "boston"
+  ],
+  "id_confirm_as_provided": [
+   "yes"
+  ],
+  "opener_broad": [
+   "Currently, Doctor Kim has 3 patients - actually 4 identified now. 1 patient already started INLEXZO."
+  ],
+  "pipeline_next_status": [
+   "He initially talked about 3 patients, then added that there is one more patient his team recently identified. So it is 4 total now. One patient has  already started INLEXZO, and the remaining 3 are not scheduled yet. They are still confirming timing and readiness before moving forward."
+  ],
+  "insertion_timing_site": [
+   "I am not sure about the exact date it will occur in ASC princeton"
+  ],
+  "insertion_support": [
+   "not at the moment"
+  ],
+  "pipeline_barriers": [
+   "The 4th patient still has not had prior authorization completed, so we do not know yet. The 2nd patient came back okay, so that one is ready to go."
+  ],
+  "profile_criteria": [
+   "he follows the NCCN for BCG unresponsive CIS cases"
+  ],
+  "profile_post_bcg": [
+   "he checks for if any clinical trial is availability then considers for the inlexzo"
+  ],
+  "challenge_sweep": [
+   "no nothing like that"
+  ],
+  "challenge_sweep_besides": [
+   "no nothing like that"
+  ],
+  "close": [
+   "yes"
+  ]
+ },
+ "domain review call 2 (just a moment / unlisted doctor)": {
+  "greet_ready": [
+   "yes just a momnet"
+  ],
+  "pause": [
+   "I have met with dr shah"
+  ],
+  "id_who": [
+   "I have met with dr shah"
+  ],
+  "id_name": [
+   "shah gouse"
+  ],
+  "id_spell_last": [
+   "s-h-a-h"
+  ],
+  "id_city_state": [
+   "boston medical center"
+  ],
+  "id_confirm_as_provided": [
+   "yes"
+  ],
+  "opener_broad": [
+   "Doctor Shah has one possible INLEXZO patient. The patient is BCG-unresponsive, but the main issue right now is coverage change. The office wasn't ready to put anything on the calendar until that step is clearer."
+  ],
+  "decision_status": [
+   "He is delayed until the access step is resolved. He wants to move forward after the approval comes through."
+  ],
+  "access_blocker": [
+   "Coverage changed recently, so the office is rechecking what the patient responsibility will look like. They were not ready to lock procedure timing until that is resolved."
+  ],
+  "insertion_scheduled": [
+   "no they want to schedule once the approval comes"
+  ],
+  "site_and_support": [
+   "not at the moment"
+  ],
+  "insertion_support": [
+   "not at the moment"
+  ],
+  "profile_criteria": [
+   "he said he uses the indication and NCCN guidance when deciding. He was talking about the appropriate post-BCG patient, not a wider patient group."
+  ],
+  "profile_post_bcg": [
+   "we did not get into that"
+  ],
+  "challenge_sweep": [
+   "no we havent discussed"
+  ],
+  "challenge_sweep_besides": [
+   "no we havent discussed"
+  ],
+  "close": [
+   "no",
+   "nothing we can close"
+  ]
+ }
+}
