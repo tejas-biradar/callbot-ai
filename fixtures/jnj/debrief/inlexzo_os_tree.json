@@ -18,7 +18,10 @@
   "events": "Something the rep JUST said that is followed up with one question before the walk goes on. File order is the priority. `only_after`: the follow-up belongs to certain questions (in the domain scripts 'which step?' only ever follows a barrier question). Compliance events have no `only_after`: an adverse event, a product quality issue or a patient identifier is followed up wherever it is said, always. A compliance event is `repeatable`: a second, DIFFERENT adverse event later in the call is followed up again (the reading is told what was already followed up and reports it again only for a new occurrence).",
   "bridges": "What the bot says when the rep leaves the script - the glue around a tree question, never a question of its own. `draft: true` = wording written by engineering, awaiting the domain team's approval. Slots: {pending_question} the question still open; {recap} the rep's own recorded words; {reflection} one short generated clause that restates what the rep just said (never a question, never a new fact).",
   "ask_always": "Asked even when the rep already touched on it. Set on catch-all questions ('anything else?') and on the probes the domain scripts ask every time, one level deeper than the narrative (the decision, the specific blocker, 'is it scheduled?'). Every other question is dropped when the rep has plainly answered it already - widening or narrowing this is a domain decision, one attribute per node.",
-  "describes_patients": "The question is itself about the patients' status. A reply to it describes patients already on record, so it never re-places anyone on the tree - the node's own outcomes and children handle what it opens. A NEW patient mentioned in reply to any OTHER question does open its branch."
+  "describes_patients": "The question is itself about the patients' status. A reply to it describes patients already on record, so it never re-places anyone on the tree - the node's own outcomes and children handle what it opens. A NEW patient mentioned in reply to any OTHER question does open its branch.",
+  "identity_by_what_is_known": "The 'as provided' path (a doctor the roster does not have) is walked from what is KNOWN, never from which step was asked last: the spelling is asked while the last name has not been spelled, the city and state while no location is known - each at most twice - then the identity is read back for confirmation, where a wrong reading is heard. A reply is taken within the scope of the question: the answer to 'what city and state?' can only be the location.",
+  "a_rep_who_agrees_or_asks": "'Sure' / 'okay, one second' to a request for information is the rep AGREEING to give it (move `will_do`): nothing is recorded and the bot waits ('Go ahead.' - the `go_ahead` bridge). A question from the rep is read for its KIND: about what the question means or refers to -> the question's own `clarify` wording (else 'I mean <topic>.'); a request to repeat -> the question again; what has been captured -> the recap. The domain's scripts hold no rep question but 'are you there?', so these wordings are drafts until approved.",
+  "the_reason_probe": "'No new patient opportunities right now' states that there is no candidate - the PREMISE of the reason probe (no_candidate_barrier), not its answer; the probe is passed over only when the rep gave the reason (no appropriate patients seen, or a blocker). Said in the question's own `asks_for`, so the memory decides it: measured, the reading then separates 'absence only' from 'a reason given' 12/12, and `ask_always` (tried first) asked it again of a rep who had just said the doctor prefers cystectomy (domain review, 2026-09-22; live gate)."
  },
  "richness": {
   "default": 3,
@@ -158,16 +161,34 @@
   },
   "decision_status": {
    "asks_for": "the doctor's decision for the identified patient, as one of: proceeding with INLEXZO, delaying, not starting, still undecided",
-   "premise": "there is an identified or eligible patient for INLEXZO"
+   "premise": "there is an identified or eligible patient for INLEXZO",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the case we were just discussing - where {dr} stands on INLEXZO for that patient."
+    ]
+   }
   },
   "access_blocker": {
    "asks_for": "the SPECIFIC thing holding the case back: which access or approval step exactly, or the doctor's stated reason for not starting. 'An access issue' or 'waiting for approval' without saying which step is only part of it",
-   "premise": "the doctor is delaying, undecided or not starting for a patient, or the rep raised an access or approval issue"
+   "premise": "the doctor is delaying, undecided or not starting for a patient, or the rep raised an access or approval issue",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the access or approval step that is holding that case back right now."
+    ]
+   }
   },
   "insertion_scheduled": {
    "asks_for": "whether an INLEXZO insertion is on the calendar or not",
    "premise": "there is a patient for whom an insertion could be scheduled, and the doctor has not decided against INLEXZO",
-   "answered_by_outcome": true
+   "answered_by_outcome": true,
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean any INLEXZO insertion on the calendar at this account, for whichever patient."
+    ]
+   }
   },
   "site_and_support": {
    "asks_for": "TWO things: the planned site of the insertion, AND what day-of or preparation support the account wants (or that none is needed). 'Not known yet' for either counts as given",
@@ -185,15 +206,33 @@
       "Is any day-of or prep support needed?"
      ]
     }
+   },
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the planned site for the next insertion, and any support the account wants for it."
+    ]
    }
   },
   "insertion_support": {
    "asks_for": "what day-of or preparation support the account needs for the insertion, or that the team is set and none is needed",
-   "premise": "an insertion is going to happen for a patient (decided or intended), even if no date is set yet"
+   "premise": "an insertion is going to happen for a patient (decided or intended), even if no date is set yet",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the next insertion - whether the team wants any day-of or prep support for it."
+    ]
+   }
   },
   "pipeline_next_status": {
    "asks_for": "what is happening with the identified patients who have NOT started yet: which one moves next and what is still pending for them. Patient counts alone do not give this",
-   "premise": "there are identified patients who have not started INLEXZO"
+   "premise": "there are identified patients who have not started INLEXZO",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the identified patients who have not started - which one moves next, and what is still pending."
+    ]
+   }
   },
   "insertion_timing_site": {
    "asks_for": "TWO things about the next insertion: roughly WHEN it is planned, AND at which SITE it will take place. 'No date yet' counts as the timing being given; the site is still a separate part",
@@ -211,6 +250,12 @@
       "Do you know where the insertion will take place?"
      ]
     }
+   },
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the next INLEXZO insertion at this account - roughly when, and at which site."
+    ]
    }
   },
   "pipeline_barriers": {
@@ -218,7 +263,13 @@
    "premise": "there are identified patients who have not started INLEXZO",
    "after_heard": [
     "Any other barriers or delays to starting INLEXZO for the next patients?"
-   ]
+   ],
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the patients not started yet - anything holding them back from starting."
+    ]
+   }
   },
   "bcg_status_confirm": {
    "asks_for": "whether any of the possible patients is BCG-unresponsive now, or whether they are still being watched on BCG",
@@ -233,8 +284,17 @@
    "premise": "there is no patient ready now, but future patients are possible"
   },
   "no_candidate_barrier": {
-   "asks_for": "why there is no INLEXZO candidate right now: simply no appropriate patients, or another blocker the doctor raised",
-   "premise": "there is no confirmed INLEXZO candidate right now"
+   "asks_for": "why there is no INLEXZO candidate right now: the doctor sees no appropriate (BCG-unresponsive) patients, or a blocker the doctor raised - cost, workflow, a preference for another option. That there is no candidate or no new patient is what the question already knows: saying so does not answer it, only the reason does",
+   "premise": "there is no confirmed INLEXZO candidate right now",
+   "after_heard": [
+    "Is that mainly a lack of appropriate patients right now, or did the doctor raise another blocker?"
+   ],
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean why there is no INLEXZO candidate right now - no appropriate patients, or another blocker."
+    ]
+   }
   },
   "closing_insights": {
    "asks_for": "anything else the rep wants on record about this doctor or account, or that there is nothing more",
@@ -268,26 +328,56 @@
   },
   "current_patient_status": {
    "asks_for": "whether the patient(s) on INLEXZO are continuing as planned, or whether treatment is on hold and why",
-   "premise": "at least one patient is on INLEXZO treatment"
+   "premise": "at least one patient is on INLEXZO treatment",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the patient already on INLEXZO - whether treatment is continuing as planned."
+    ]
+   }
   },
   "other_patients": {
    "asks_for": "whether the doctor mentioned any OTHER possible patients besides those on treatment, and if so whether they are still on BCG or post BCG failure",
-   "premise": "at least one patient is on INLEXZO treatment"
+   "premise": "at least one patient is on INLEXZO treatment",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean any patient {dr} mentioned besides the ones already on INLEXZO."
+    ]
+   }
   },
   "challenge_sweep": {
    "asks_for": "any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it",
    "premise": "",
    "after_heard": [
     "Any other challenges or concerns to note for this account?"
-   ]
+   ],
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean anything at this account that could affect the upcoming dose or procedure."
+    ]
+   }
   },
   "profile_criteria": {
    "asks_for": "how the doctor GENERALLY decides which patients are appropriate for INLEXZO, across the practice. Facts about today's individual patients do not give this",
-   "premise": ""
+   "premise": "",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean which kinds of patients {dr} sees as appropriate for INLEXZO, in general."
+    ]
+   }
   },
   "profile_post_bcg": {
    "asks_for": "what the doctor GENERALLY does next once a patient becomes BCG-unresponsive: the usual sequence of options. Following the label or guidelines for who is eligible does not give this",
-   "premise": ""
+   "premise": "",
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean what {dr} usually does once a patient becomes BCG-unresponsive, in general - not one patient."
+    ]
+   }
   },
   "ae_reported": {
    "asks_for": "whether the adverse event has been reported through the company's safety process",
@@ -1835,6 +1925,21 @@
     "The last call on this account logged {counts}.",
     "On file from the last call here: {counts}."
    ]
+  },
+  "go_ahead": {
+   "draft": true,
+   "when": "the rep agreed to give what was asked ('sure') and has not given it yet: the bot waits for it - never the question over again",
+   "say": [
+    "Go ahead.",
+    "Please go ahead."
+   ]
+  },
+  "clarify_plain": {
+   "draft": true,
+   "when": "the rep asked what the question means or refers to, and the question has no `clarify` wording of its own",
+   "say": [
+    "I mean {topic}."
+   ]
   }
  },
  "moves": {
@@ -1844,7 +1949,8 @@
   "question": "the rep asks the assistant something ('what have you got so far?', 'what do you mean?', 'can you repeat that?')",
   "off_topic": "nothing to do with the visit (traffic, lunch, weather, small talk)",
   "stop": "the rep wants to END the call now (another meeting, has to drive, out of time) - NOT a request to wait a moment",
-  "resume": "the rep only says they are back or ready to go on ('okay, go ahead', 'I'm back', 'ready now', 'okay') and says nothing about the visit"
+  "resume": "the rep only says they are back or ready to go on ('okay, go ahead', 'I'm back', 'ready now', 'okay') and says nothing about the visit",
+  "will_do": "the rep AGREES to give what was asked but has not given it yet ('sure', 'okay, one second', 'yes, let me check my notes') - only when the question asked for INFORMATION (a spelling, a place, a name, a status). To a question that asks for a yes or a no, 'sure' or 'okay' is `answers`"
  },
  "draft_wordings": {
   "why": "Wordings written by engineering because the domain scripts have no slot-free form; awaiting approval.",
@@ -1890,6 +1996,9 @@
   ],
   "other_hcps_confirm": [
    "I found them in the roster - are those the physicians you meant?"
+  ],
+  "no_candidate_barrier": [
+   "Is that mainly a lack of appropriate patients right now, or did the doctor raise another blocker?"
   ]
  },
  "persist": {
@@ -1928,7 +2037,8 @@
    "addl_patient_barrier": "additional patient",
    "no_candidate_barrier": "why no candidate",
    "future_barrier": "future barrier",
-   "current_patient_status": "current patient"
+   "current_patient_status": "current patient",
+   "other_patients": "possible new patients"
   },
   "max_items": 4,
   "max_words": 28

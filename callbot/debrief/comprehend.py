@@ -251,7 +251,9 @@ class Comprehender:
             + "\n  Vague possible or future patients are the `prospects` flag, never a case.\n"
             "identified / started: a count ONLY when the rep states one - first copy their exact words into "
             "identified_quote / started_quote, then the number. If the rep corrects a number, the corrected one. Adding up "
-            "the patients they describe is NOT a stated count: leave the words empty and the number null.\n"
+            "the patients they describe is NOT a stated count: leave the words empty and the number null. `started` counts "
+            "patients already ON INLEXZO ('2 INLEXZO patients', 'one active patient on treatment'); `identified` counts "
+            "patients lined up for INLEXZO who have NOT started - a count of patients on treatment is never `identified`.\n"
             "count_retracted: true when the rep says a count given earlier was WRONG without giving a new number.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
@@ -407,6 +409,20 @@ class Comprehender:
                   "is only short of time; or the rep wants to END the call; or the rep is asking the assistant a QUESTION or to repeat "
                   "something ('wait, say that again'). Return JSON.")
         return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "ASKS_TO_WAIT"
+
+    def asks_about(self, question: str, reply: str) -> str:
+        """What a rep who answered with a QUESTION wants. ABOUT_THE_QUESTION: what the assistant's question means or refers
+        to ('the new patient or the old one?'); REPEAT: say it again; WHAT_IS_RECORDED: what has been captured; OTHER.
+        Live (domain review, 2026-09-22), 'is this for the new patient or for the old one?' was answered with the recap of
+        what is recorded. The domain's scripts hold no rep question but 'are you there?' (538 of 538): unsized."""
+        system = ("A note-taking assistant asked a sales rep a question about a visit, and the rep replied with a QUESTION of "
+                  "their own. outcome = \"ABOUT_THE_QUESTION\": the rep asks what the assistant's question means, or which "
+                  "patient, case, procedure or thing it refers to ('the new patient or the old one?', 'do you mean the second "
+                  "patient?', 'what do you mean by site?'). outcome = \"REPEAT\": the rep asks for the question to be said "
+                  "again ('sorry, say that again?', 'what was the question?'). outcome = \"WHAT_IS_RECORDED\": the rep asks what "
+                  "the assistant has captured, noted or got down so far. outcome = \"OTHER\": any other question. Return JSON.")
+        got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome.strip().upper()
+        return got if got in ("ABOUT_THE_QUESTION", "REPEAT", "WHAT_IS_RECORDED") else "OTHER"
 
     def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
         # the tree's own one-line topic tells the reading what the question was ABOUT
@@ -776,9 +792,10 @@ class Comprehender:
             hits = self._route_raw(self.tree.open_topics(settled, record.present(), still), reply)
             out.says_more = True
         others = [f for f in hits if f.node != node_id][:3]
+        f_kind = pool.submit(self.asks_about, question, reply) if out.move == "question" else None
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
-        replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
-                               or out.move == "correction" or (node_id == "close" and out.outcome != "yes"))
+        corrects = out.move == "correction" or (node_id == "close" and out.outcome != "yes")
+        replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info")) or corrects)
         f_checks = [pool.submit(self._makes_pointless, f) for f in others]        # skipping a question: a second look
         f_place = pool.submit(self.placement, question, reply, record.summary()) if replace else None
         # A correction is filed against the question it CORRECTS, so the note (and the recap read back before
@@ -804,7 +821,15 @@ class Comprehender:
             out.filed = f_fix.result()[:2]
         out.filed_outcomes = {k: v for k, v in ((k, fut.result()) for k, fut in f_out.items()) if v}
         if f_place is not None:
-            out.placement = f_place.result()
+            placed = f_place.result()
+            if corrects and not out.about_patients:
+                # A correction that is not ABOUT patients may only correct a COUNT (proved by its quote): live, 'sorry, he
+                # tries another product first, due to cost' re-placed 'one or two patients in mind' as eligible with the
+                # decision open, and the bot asked whether the doctor was proceeding with that case.
+                placed.cases, placed.flags = [], []
+            out.placement = placed
+        if f_kind is not None:
+            out.asks_about = f_kind.result()
         if f_reflect is not None:
             if others and len(out.filed) != len(others):                          # say back only what was KEPT
                 kept = " ".join(f.quote for f in out.filed) or (reply if out.move in ("more_info", "correction") else "")

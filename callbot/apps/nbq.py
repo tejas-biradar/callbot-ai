@@ -964,8 +964,15 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
 
     qg = QueryGraph(sess.tree.d)
     turns = [e for e in sess.events if e["type"] == "turn"]
+
+    def _node(raw: dict) -> str:
+        # the debrief core reports the question it asks next as `debrief.node` (and the stage as `debrief.stage`); the
+        # legacy core as `qg_node` / `qg_asked`. Read both: with only the legacy fields, `stage=` always failed and
+        # `never-asks=` always passed on the debrief core (found on the domain team's review scripts, 2026-09-22).
+        return raw.get("qg_node") or raw.get("qg_asked") or (raw.get("debrief") or {}).get("node") or ""
+
     rows = [{"rep": e["rep"], "bot": e["bot"], "kind": e["raw"].get("kind", ""),
-             "asked": e["raw"].get("qg_asked") or "", "node": e["raw"].get("qg_node") or "",
+             "asked": e["raw"].get("qg_asked") or _node(e["raw"]), "node": _node(e["raw"]),
              "path": e["raw"].get("qg_path") or [], "clarify": bool(e["raw"].get("clarify"))}
             for e in turns]
     logged = next((e["logged"] for e in reversed(sess.events) if e["type"] == "end"), None)
@@ -982,7 +989,7 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
     # jump changes the stage without recording an answer, so the path alone misses it)
     stages = [stage or "unknown"]
     for e in turns:
-        st = e["raw"].get("qg_stage") or ""
+        st = e["raw"].get("qg_stage") or (e["raw"].get("debrief") or {}).get("stage") or ""
         if st and st != stages[-1]:
             stages.append(st)
     commits = [str(c).lower() for c in ((logged or {}).get("commitments") or [])]

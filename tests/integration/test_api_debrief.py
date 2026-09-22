@@ -196,9 +196,9 @@ class DoctorNotInTheRoster(ScriptedReadings):
         if node_id == "id_name":
             return TurnReading(identity=IdentityReading(hcp_name="shah gouse", last_name="gouse", has_first_and_last_name=True))
         if node_id == "id_spell_last":
-            return TurnReading(identity=IdentityReading())
+            return TurnReading(identity=IdentityReading(last_name="Shah"))          # 's-h-a-h', read as the name it spells
         if node_id == "id_city_state":
-            return TurnReading(identity=IdentityReading(account="boston medical center"))
+            return TurnReading(identity=IdentityReading(account="boston medical center"))   # an account, not a city: still the answer
         if node_id == "id_confirm_as_provided":
             return TurnReading(outcome="yes")
         return super().read(node_id, question, reply, record)

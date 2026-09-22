@@ -141,3 +141,26 @@ def test_answer_labels_carry_their_meaning():
     tree = nbq.Tree(TREE)
     label = tree.answer_label("g_workflow_barrier", "no")
     assert label.startswith("NO") and "ready" in label
+
+
+def test_the_script_checks_read_the_debrief_cores_node_and_stage():
+    """Since the debrief core shipped, a script's `stage=` check always failed and `never-asks=` always passed on it: its
+    turns carry `debrief.node` / `debrief.stage`, and the checks read the legacy core's `qg_*` fields. Found on the
+    domain team's review scripts (2026-09-22): the probe was asked on the transcript and 'never asked' in the verdict."""
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from callbot.apps.nbq import Tree, evaluate
+
+    tree = Tree(Path("fixtures/jnj/query_graphs/inlexzo_os.json"))
+
+    def turn(node, stage=""):
+        return {"type": "turn", "rep": "...", "bot": "...", "notes": [],
+                "raw": {"core": "debrief", "kind": "ASK", "debrief": {"node": node, "stage": stage}}}
+
+    sess = SimpleNamespace(tree=tree, events=[turn("id_who"), turn("id_spell_last"), turn("opener_broad"),
+                                              turn("no_candidate_barrier", "no_patient"), turn("close", "no_patient"),
+                                              {"type": "end", "logged": {}}])
+    v = evaluate(sess, "", ["stage=no_patient", "asks=no_candidate_barrier", "never-asks=id_city_state", "never-asks=opener_broad"], set())
+    stage, asks, never_city, never_opener = [r["ok"] for r in v["results"][:4]]
+    assert stage and asks and never_city and not never_opener, v["results"][:4]

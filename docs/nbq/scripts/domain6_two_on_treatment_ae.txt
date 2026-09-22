@@ -1,0 +1,24 @@
+# From the domain team's review, 2026-09-22 (feedback6, call 3). Two patients on INLEXZO, one on hold
+# after an adverse event; a possible new patient next week. The rep asks what the scheduling question
+# refers to ('the new patient or the old one?'): the bot must say what it means, not read back a count
+# ('Here is what I have on that: 2 identified.'). The recap must carry the possible new patient and
+# count the two as started, not 'identified'.
+@expect stage=monitoring
+@expect adverse-event
+@expect never-asks=id_city_state
+yes I am
+I have met dr.yao zijikh at cleveland clinic. Cleveland Ohio
+sure
+z-i-j-i-k-h
+yes
+yes they have the 2 inlexo patients. one of them is on hold till now due an Adverse event. Another one is following the procedure as expected
+yes it has been reported
+they might get new eligible patient in upcoming week
+is this for the new patient or for the old one?
+yes they have it already not sure about the exact timings but it is scheduled at ASC cleveland
+no they dont need anything
+no they dont have anything like that
+he follows the NCCN guidance and for BCG unresponsive cases
+he looks for any clinical trial available else he proceeds with inlexzo
+yes we can
+@end

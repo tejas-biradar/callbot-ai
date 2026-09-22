@@ -132,6 +132,12 @@ class DebriefTree:
         """The wording(s) to use right after saying back what the rep already raised on this question."""
         return list((self.questions.get(nid) or {}).get("after_heard") or [])
 
+    def clarify(self, nid: str) -> list[str]:
+        """What the bot says when the rep asks what THIS question means or refers to ('the new patient or the old one?'):
+        the domain's wording from the tree, [] when none is authored (a plain 'I mean <topic>.' is said instead)."""
+        c = (self.questions.get(nid) or {}).get("clarify") or {}
+        return list(c.get("say") or []) if isinstance(c, dict) else list(c)
+
     def parts(self, nid: str) -> dict[str, dict]:
         """The separate things a question asks for, each with its own wording - {} for a question that asks for one thing."""
         return dict((self.questions.get(nid) or {}).get("parts") or {})
