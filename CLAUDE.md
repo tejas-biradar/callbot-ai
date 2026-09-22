@@ -234,16 +234,26 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   no-patient openers). `ask_always` was tried first and re-asked it of a rep who had just given the reason ('prefers
   cystectomy, no other in-office workflow' - live gate): it cannot tell the reason from the absence. The memory can when
   the question SAYS it: its `asks_for` now states that 'no candidate' is the premise and only the reason answers it -
-  measured on MiniMax, the reading separates 'absence only' from 'a reason given' 12/12 (the old wording: 'partly' on
-  MiniMax, ALL on gpt-5.4-mini - re-check on OpenAI); plus an `after_heard` wording (draft). (4) A rep's question ABOUT
-  the question ('is this for the new patient or the old
+  measured on MiniMax, the reading separates 'absence only' from 'a reason given' 12/12; on gpt-5.4-mini the absence reads
+  as 'partly' 6/6 (asked) but a blocker given reads 'partly' too 5/6 (one extra probe, building on what was heard - the
+  reader treats the either/or as two parts; the outcome reading instead read the absence as 'no appropriate patients',
+  the original miss). The question's `premise` ('there is no confirmed candidate') is REMOVED: the branch guarantees it,
+  and stated as a negative the premise reading once inverted it on gpt-5.4-mini - the probe was dropped as not applicable
+  (OpenAI validation). Plus an `after_heard` wording (draft). (4) A rep's question ABOUT the question ('is this for the
+  new patient or the old
   one?') was answered with the recap of what is recorded: `Comprehender.asks_about` reads the KIND (ABOUT_THE_QUESTION |
   REPEAT | WHAT_IS_RECORDED | OTHER; 7/7 hand probes on MiniMax - the domain's scripts hold no rep question but 'are you
   there?', 538 of 538), and the line is the question's own `clarify` wording (tree `questions[*].clarify`, drafts for 14
   questions) else 'I mean <topic>.' (`clarify_plain`), the question repeated, or the recap - only for 'what have you
   got?'. (5) The recap left out the possible new patient (`other_patients` is now a recap node) and called two patients
-  ON INLEXZO '2 identified' (the placement prompt: a count of patients on treatment is `started`); a name typed in lower
-  case is said back as written (`_as_written`: 'dr.gary bose' -> 'Dr. Gary Bose'). The three calls are regression
+  ON INLEXZO '2 identified' (the placement prompt: ONE short line, a count of patients on treatment is `started` - a longer
+  version placed 'one or two patients in mind, not ready yet' as ELIGIBLE 4/4); a name typed in lower case is said back
+  as written (`_as_written`: 'dr.gary bose' -> 'Dr. Gary Bose'). Found by the OpenAI validation: that same opener was
+  placed as eligible 2 times in 4 on MAIN's prompt too (the team's call had got 'being evaluated'), and the walk then
+  asked whether the doctor was proceeding with 'that case'. Now an eligible (B) placement gets a second look of its own,
+  by the tree's definition ('whether they are eligible is not established yet' -> U): `_eligibility_established`. Asking
+  the placement for the rep's words as proof instead demoted '4 identified, 1 started' 1 in 4. Measured, 9 openers x 4:
+  36/36, including the hypothetical 'if one comes up' that was a patient 2-3 times in 4 before. The three calls are regression
   scripts (`docs/nbq/scripts/domain6_*.txt`); found on them: `nbq run`'s `stage=` / `asks=` / `never-asks=` checks read
   the legacy `qg_*` fields, which the debrief core never sent - `stage=` always failed and `never-asks=` always passed
   (fixed: the checks read `debrief.node` / `debrief.stage` too). Open for the DOMAIN TEAM: a place in the tree for 'the
