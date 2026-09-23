@@ -144,12 +144,14 @@ A script that documents a **known limit** carries `@xfail <reason>`: it still ru
 scored every time, so the limit stays visible, but it does not count as a failure — and
 when it starts passing the verdict tells you to remove the line.
 
-Thirty-nine examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
+Forty-two examples are in `docs/nbq/scripts/`: one per branch (access blocked, workflow barrier,
 patient anxious, not prescribing, no patient, second visit, monitoring with a side effect,
 discontinued), and the ways real reps talk (interruptions, back-to-back interruptions, a
 messy rushed rep, one-word answers, a correction, asking the bot a question mid-call, and
 several answers in one breath), four `domain_*` scripts rebuilt from the domain team's own
-first live calls, and a set written the way reps actually talk (an opener that names only
+first live calls, three `domain6_*` scripts from their review of 2026-09-22 ('sure' to the
+spelling request, a correction about the doctor at the recap, a question back about the
+question), and a set written the way reps actually talk (an opener that names only
 the account or the wrong doctor, declining the ready-check, patients already on treatment
 said at first contact, bare "yes" to a topic, one sentence closing several topics,
 "interested but..." replies, the whole visit in one breath). Copy one and change the lines. It is the fastest way to

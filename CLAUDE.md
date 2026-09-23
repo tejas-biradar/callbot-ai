@@ -216,6 +216,49 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   okay, he has one patient'). State a definition POSITIVELY: the exclusions-first version caught 3 of 14 real holds.
   (4) Gates the author cannot tune on - see below. `ask_always` is only on the catch-all sweeps: the domain team allows
   skipping an answered question, so the STRICT script gate is ~93% and ~96.5% counting approved skips.
+- **Domain review 6 (2026-09-22, three calls on 82378af) - five causes, fixed as classes (`fix/feedback6`).**
+  (1) The identity steps advanced on 'already asked', never on what is KNOWN: 'sure' to 'can you spell the last name?'
+  moved the walk on with nothing spelled (3 calls of 3); 'What city and state?' was asked of a rep who had just given
+  them; the reply to the city question overwrote the ACCOUNT ('Dr. Chao at cleveland Ohio in cleveland Ohio'). Now
+  `policy._as_provided` walks the 'as provided' path from what is known (`Identity.spelled`, `location`), each step at
+  most twice and only while the rep gave NOTHING to it (an account named to the city question is still their answer -
+  the domain's own review call 4); a reply is taken within the scope of the question asked (`_identity_content`,
+  `_take_identity`); a rep who AGREES to give something is read as such (tree move `will_do`, sized on nothing but hand
+  probes: 10/10 on MiniMax, 'sure' to the ready question aside - there the yes/no reading decides) and the bot WAITS
+  (`go_ahead` bridge, draft): the line said is 'Go ahead.', the reply is read against the question it waits for
+  (`fold(spoken=)`, `DebriefEngine._read_as`). (2) A correction re-placed patients even when it was not about patients
+  ('sorry, he tries another product first, due to cost' moved 'one or two patients in mind' to eligible / decision open
+  and the bot asked whether the doctor was proceeding with that case): `read()` re-places on a correction only when
+  `about_patients`, else only a COUNT proved by its quote survives. (3) The domain's reason probe (`no_candidate_barrier`)
+  was taken as answered by 'no new patient opportunities right now' - their scripts ask it every time (107 of 107 true
+  no-patient openers). `ask_always` was tried first and re-asked it of a rep who had just given the reason ('prefers
+  cystectomy, no other in-office workflow' - live gate): it cannot tell the reason from the absence. The memory can when
+  the question SAYS it: its `asks_for` now states that 'no candidate' is the premise and only the reason answers it -
+  measured on MiniMax, the reading separates 'absence only' from 'a reason given' 12/12; on gpt-5.4-mini the absence reads
+  as 'partly' 6/6 (asked) but a blocker given reads 'partly' too 5/6 (one extra probe, building on what was heard - the
+  reader treats the either/or as two parts; the outcome reading instead read the absence as 'no appropriate patients',
+  the original miss). The question's `premise` ('there is no confirmed candidate') is REMOVED: the branch guarantees it,
+  and stated as a negative the premise reading once inverted it on gpt-5.4-mini - the probe was dropped as not applicable
+  (OpenAI validation). Plus an `after_heard` wording (draft). (4) A rep's question ABOUT the question ('is this for the
+  new patient or the old
+  one?') was answered with the recap of what is recorded: `Comprehender.asks_about` reads the KIND (ABOUT_THE_QUESTION |
+  REPEAT | WHAT_IS_RECORDED | OTHER; 7/7 hand probes on MiniMax - the domain's scripts hold no rep question but 'are you
+  there?', 538 of 538), and the line is the question's own `clarify` wording (tree `questions[*].clarify`, drafts for 14
+  questions) else 'I mean <topic>.' (`clarify_plain`), the question repeated, or the recap - only for 'what have you
+  got?'. (5) The recap left out the possible new patient (`other_patients` is now a recap node) and called two patients
+  ON INLEXZO '2 identified' (the placement prompt: ONE short line, a count of patients on treatment is `started` - a longer
+  version placed 'one or two patients in mind, not ready yet' as ELIGIBLE 4/4); a name typed in lower case is said back
+  as written (`_as_written`: 'dr.gary bose' -> 'Dr. Gary Bose'). Found by the OpenAI validation: that same opener was
+  placed as eligible 2 times in 4 on MAIN's prompt too (the team's call had got 'being evaluated'), and the walk then
+  asked whether the doctor was proceeding with 'that case'. Now an eligible (B) placement gets a second look of its own,
+  by the tree's definition ('whether they are eligible is not established yet' -> U): `_eligibility_established`. Asking
+  the placement for the rep's words as proof instead demoted '4 identified, 1 started' 1 in 4. Measured, 9 openers x 4:
+  36/36, including the hypothetical 'if one comes up' that was a patient 2-3 times in 4 before. The three calls are regression
+  scripts (`docs/nbq/scripts/domain6_*.txt`); found on them: `nbq run`'s `stage=` / `asks=` / `never-asks=` checks read
+  the legacy `qg_*` fields, which the debrief core never sent - `stage=` always failed and `never-asks=` always passed
+  (fixed: the checks read `debrief.node` / `debrief.stage` too). Open for the DOMAIN TEAM: a place in the tree for 'the
+  doctor prefers another product' (their reviewer's ask; no script and no node holds it - the words land under the
+  post-BCG question and the future barrier), and the draft wordings above.
 - **Identity: the rep's word wins.** The roster is a lookup aid. A rejected match ("no, account is Boston Medical
   Center") takes the domain's own 'as provided' path, is never asked twice, and the log keeps both versions. A doctor
   the roster does not have is written as an UNMATCHED visit: no HCP record and no stage is touched (it used to fall

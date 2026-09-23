@@ -1,0 +1,19 @@
+# From the domain team's review, 2026-09-22 (feedback6, call 1). The rep answers 'sure' to the
+# spelling request and spells nothing: the bot must WAIT for the spelling ('Go ahead.'), never move
+# on; it must not ask the city and state again (the opener gave them); and it must ask the domain's
+# reason probe ('mainly lack of appropriate patients, or another blocker?') although the opener said
+# there were no new patient opportunities - the domain's own scripts ask it every time.
+@expect stage=no_patient
+@expect asks=no_candidate_barrier
+@expect never-asks=id_city_state
+yes I am
+I have visited dr.Gary bose at cleveland clinic. cleveland, Ohio
+sure
+b-o-s-e
+yes
+Doctor does not have any new patient opportunities right now. We reviewed INLEXZO, but there was no active case or insertion to capture today.
+mainly no eligible patients at the moment, he did not raise any other blocker
+he considers for Inlexzo if the patient is classified as BCG-unresponsive
+he check if any clinical trial is available. If not he proceeds with the inlexzo
+yes
+@end

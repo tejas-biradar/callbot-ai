@@ -441,7 +441,9 @@ def test_a_rep_who_names_another_account_is_never_asked_the_same_confirmation_ag
     env = Env(roster_match=True)
     assert next_node(r, tree, env) == "id_city_state"
     r.asked.append("id_city_state")
-    assert next_node(r, tree, env) == "id_confirm_as_provided"
+    assert next_node(r, tree, env) == "id_city_state"              # nothing was heard: once more (never a third time)
+    r.identity.location = "Boston, MA"
+    assert next_node(r, tree, env) == "id_confirm_as_provided"     # known now: the confirmation says it back
 
 
 def test_a_bare_no_to_the_roster_match_asks_what_is_different(tree):
@@ -1758,3 +1760,219 @@ def test_the_memory_reading_is_re_aimed_once_the_first_wave_knows_the_branch(tre
     assert decided and decided <= aimed, (decided - aimed)        # every reading decide needed was started ahead, same key
     assert r.cases and r.cases[0].phase == "B"                    # the real record is untouched by the simulation's copy
     assert r.asked.count("opener_broad") == 1 and r.convo.count("AI : What came up around treatment paradigm ...?") == 1
+
+
+
+# ---- domain feedback 6 (2026-09-22, three review calls): identity by what is KNOWN, a rep who agrees or asks back, a
+#      correction that is not about patients, the recap ----
+
+class _Seq:
+    """Stands in for the model: hands fold() the prepared readings one after the other, and records what it was asked."""
+
+    def __init__(self, *readings):
+        from callbot.debrief.record import TurnReading
+        self.readings, self.calls, self._empty = list(readings), [], TurnReading
+        self.hear_ahead = None                              # no hearing ahead in these tests
+
+    def read(self, node_id, question, reply, record, on_wave1=None):
+        self.calls.append((node_id, question, reply))
+        return self.readings.pop(0) if self.readings else self._empty()
+
+
+def _after_roster_miss(tree, inv, comp):
+    """The domain team's review calls: a doctor the roster does not have, the opener gave the account and its city."""
+    from callbot.debrief.engine import DebriefEngine
+    eng = DebriefEngine(tree, inv, comp, rep_name="Carlos Diaz", env=Env(roster_match=False), seed=1)
+    r = eng.record
+    r.ready = True
+    r.asked += ["greet_ready", "id_who", "id_name", "id_lookup"]
+    r.identity.hcp_name, r.identity.last_name, r.identity.has_first_and_last_name = "dr.Gary bose", "bose", True
+    r.identity.account, r.identity.location = "cleveland clinic", "cleveland, Ohio"
+    return eng
+
+
+def test_sure_to_the_spelling_request_waits_for_the_spelling(tree, inv):
+    """Domain review, 2026-09-22 (three calls of three): 'Can you spell the last name for me?' - 'sure' - and the bot
+    moved on with nothing spelled. The rep AGREED to spell (move `will_do`): the bot says 'Go ahead.', the next reply is
+    read against the spelling request, and the memory keeps what was actually said."""
+    from callbot.debrief.record import IdentityReading, TurnReading
+    comp = _Seq(TurnReading(move="will_do"), TurnReading(identity=IdentityReading(last_name="Bose")))
+    eng = _after_roster_miss(tree, inv, comp)
+    spell = "I am not finding an exact match. Can you spell the last name for me?"
+    eng._last, eng._pending_line, eng._asked_as["id_spell_last"] = ("id_spell_last", spell), spell, spell
+    line = eng.turn("sure")
+    assert line in ("Go ahead.", "Please go ahead."), line
+    r = eng.record
+    assert "id_spell_last" not in r.said                                                  # nothing was recorded as the spelling
+    confirm = eng.turn("b-o-s-e")
+    assert r.asked.count("id_spell_last") == 2                                            # asked once more (never a third time)
+    assert comp.calls[-1] == ("id_spell_last", spell, "b-o-s-e")                          # read against the QUESTION ...
+    assert r.convo[-2:] == ["AI : Go ahead.", "REP: b-o-s-e"]                             # ... the memory keeps the LINE
+    assert r.identity.spelled and r.identity.last_name == "Bose"
+    # the city was given in the opener: the confirmation says it all back - it is never asked again
+    assert "id_city_state" not in r.asked
+    assert confirm.endswith("I will capture Dr. Gary Bose at Cleveland Clinic in Cleveland, Ohio as provided. Is that correct?"), confirm
+
+
+def test_the_as_provided_path_is_walked_from_what_is_known(tree, inv):
+    """Each step at most twice, and only while the rep gave NOTHING to it; a reply that gives something else instead
+    (the account, to the city question - the domain's own review call 4) is their answer."""
+    from callbot.debrief.record import TurnReading
+    env = Env(roster_match=False)
+    r = _after_roster_miss(tree, inv, _Seq()).record
+    assert next_node(r, tree, env) == "id_spell_last"
+    r.identity.spelled = True
+    assert next_node(r, tree, env) == "id_confirm_as_provided"          # location known from the opener
+    r.identity.location = ""
+    assert next_node(r, tree, env) == "id_city_state"
+    r.asked.append("id_city_state")                                     # 'sure': nothing heard
+    assert next_node(r, tree, env) == "id_city_state"
+    r.asked.append("id_city_state")
+    assert next_node(r, tree, env) == "id_confirm_as_provided"          # never a third time
+    r2 = _after_roster_miss(tree, inv, _Seq()).record
+    r2.identity.spelled, r2.identity.location = True, ""
+    r2.asked.append("id_city_state")
+    r2.said["id_city_state"] = ["boston medical center"]                # answered with the account: not asked again
+    assert next_node(r2, tree, env) == "id_confirm_as_provided"
+
+
+def test_a_reply_to_the_city_question_never_becomes_the_account(tree):
+    """Live: 'cleveland Ohio' to 'What city and state was the account in?' was read into BOTH fields, and the rep heard
+    'I will capture Dr. Chao at cleveland Ohio in cleveland Ohio'. The reply gives the location; an account is taken
+    from it only when none is known (the domain's review call: 'boston medical center')."""
+    from callbot.debrief.engine import fold
+    from callbot.debrief.record import IdentityReading, TurnReading
+    r = VisitRecord(ready=True)
+    r.asked += ["greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last"]
+    r.identity.hcp_name, r.identity.has_first_and_last_name, r.identity.account = "Dr. Xinzing Chao", True, "cleveland clinic"
+    both = TurnReading(identity=IdentityReading(account="cleveland Ohio", location="cleveland Ohio"))
+    fold(r, tree, _Reads(both), "id_city_state", "What city and state was the account in?", "cleveland Ohio")
+    assert r.identity.account == "cleveland clinic" and r.identity.location == "cleveland Ohio"
+    r2 = VisitRecord(ready=True)
+    r2.asked += ["greet_ready", "id_who", "id_name", "id_lookup", "id_spell_last"]
+    r2.identity.hcp_name, r2.identity.has_first_and_last_name = "Dr. Shah Gouse", True
+    fold(r2, tree, _Reads(TurnReading(identity=IdentityReading(account="boston medical center"))), "id_city_state",
+         "What city and state was the account in?", "boston medical center")
+    assert r2.identity.account == "boston medical center" and r2.said["id_city_state"] == ["boston medical center"]
+
+
+def test_a_correction_that_is_not_about_patients_leaves_them_where_they_are(tree):
+    """Domain review, 2026-09-22: at the recap, 'sorry he tries another product first, instead of INLEXZO, due to cost'
+    re-placed 'one or two patients in mind' as eligible with the decision open; the stage moved to B and the bot asked
+    whether the doctor was proceeding with that case. A correction re-places patients only when it is ABOUT patients,
+    or states a count (proved by the rep's own words)."""
+    import json
+
+    from callbot.debrief.comprehend import Comprehender
+
+    data = {"MoveReading": {"move": "correction", "about_patients": False},
+            "PlacementReading": {"cases": [{"who": "one or two patients in mind", "phase": "B", "count": 2}], "flags": ["prospects"]},
+            "OutcomeReading": {"outcome": "no"}}
+
+    class Model:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return json.dumps(data.get(response_model.__name__, {})) if response_model is not None else ""
+
+    comp = Comprehender(Model(), tree, cache_path=None)
+    r = identified([U(2)], flags=["prospects"])
+    words = "sorry he tries with aria product first, instead of inlexzo due to costing issue"
+    out = comp.read("close", "Should I close the note here?", words, r)
+    assert out.move == "correction" and out.placement is not None and out.placement.cases == [] and out.placement.flags == []
+    # a correction ABOUT patients ('oh, and there is another patient') still re-places them
+    data["MoveReading"]["about_patients"] = True
+    comp._cache.clear()
+    out = comp.read("close", "Should I close the note here?", "actually there is another patient they are evaluating", r)
+    assert [c.phase for c in out.placement.cases] in (["B"], ["U"])   # kept (the fake's second look leaves eligibility open)
+    # ...and a corrected COUNT, proved by the rep's words, is applied without being 'about' a new patient
+    data["MoveReading"]["about_patients"] = False
+    data["PlacementReading"] = {"cases": [], "identified_quote": "5 identified", "identified": 5}
+    comp._cache.clear()
+    out = comp.read("close", "Should I close the note here?", "Actually I misspoke earlier - it's 5 identified, not 4.", r)
+    assert out.placement.identified == 5 and out.placement.cases == []
+
+
+def test_the_reason_probe_knows_that_no_candidate_is_its_premise_not_its_answer(tree, inv):
+    """Domain review, 2026-09-22: 'Doctor does not have any new patient opportunities right now' was taken as answering
+    why there is no candidate, and the probe was never asked; their own scripts ask it every time (107 of 107 openers
+    with no patient). The question now SAYS that the absence is its premise (`asks_for`) - measured, the memory then
+    separates 'absence only' from 'a reason given' 12/12 - and `ask_always`, tried first, re-asked it of a rep who had
+    just given the reason. Heard in PART, the line builds on what was heard."""
+    from callbot.debrief.engine import DebriefEngine
+    from callbot.debrief.policy import decide
+    asks_for = tree.asks_for("no_candidate_barrier")
+    assert "does not answer it" in asks_for and "reason" in asks_for and not tree.node("no_candidate_barrier").ask_always
+    r = _memory(identified([], flags=["no_current_patients"]), "AI : What came up around treatment paradigm ...?",
+                "REP: Doctor does not have any new patient opportunities right now. We reviewed INLEXZO, but there was no active case to capture.")
+    words = "Doctor does not have any new patient opportunities right now."
+    nxt = decide(r, tree, hear=lambda n: _heard("PART", words, "the doctor has no new patient opportunities right now")
+                 if n == "no_candidate_barrier" else _heard())
+    assert nxt == "no_candidate_barrier" and "no_candidate_barrier" not in r.taken
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=1)
+    eng.record = r
+    line = eng._say("no_candidate_barrier")[0]
+    assert line.startswith("You mentioned the doctor has no new patient opportunities right now.") and "another blocker" in line, line
+    # the reason GIVEN ('prefers cystectomy, no other in-office workflow') is taken: the probe is not asked again
+    r2 = _memory(identified([], flags=["no_current_patients"]), "AI : What came up ...?", "REP: He prefers to send eligible patients to cystectomy earlier.")
+    given = "He prefers to send eligible patients to cystectomy earlier."
+    assert decide(r2, tree, hear=lambda n: _heard("ALL", given, "he prefers to send eligible patients to cystectomy earlier")
+                  if n == "no_candidate_barrier" else _heard()) != "no_candidate_barrier"
+    assert "no_candidate_barrier" in r2.taken
+
+
+def test_a_question_about_the_question_is_answered_with_what_it_means(tree, inv):
+    """Domain review, 2026-09-22: 'is this for the new patient or for the old one?' - 'Here is what I have on that:
+    2 identified. Coming back to my question - ...'. What the question MEANS is the answer (the tree's `clarify`, else
+    'I mean <topic>.'); a request to repeat gets the question; only 'what have you got?' gets the recap."""
+    from callbot.debrief.engine import DebriefEngine
+    from callbot.debrief.record import TurnReading
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=1)
+    eng.record = r = identified([M(2)])
+    r.started = 2
+    q = "Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    eng._last, eng._pending_line, eng._asked_as["insertion_scheduled"], r.reask = ("insertion_scheduled", q), q, q, "insertion_scheduled"
+    line = eng._say("insertion_scheduled", TurnReading(move="question", asks_about="ABOUT_THE_QUESTION"), "the new patient or the old one?")[0]
+    assert line.startswith("I mean any INLEXZO insertion on the calendar") and line.endswith(q) and "Here is what I have" not in line, line
+    assert eng._say("insertion_scheduled", TurnReading(move="question", asks_about="REPEAT"), "say that again?")[0] == q
+    recorded = eng._say("insertion_scheduled", TurnReading(move="question", asks_about="WHAT_IS_RECORDED"), "what have you got?")[0]
+    assert recorded.startswith("Here is what I have on that: 2 started.") and recorded.endswith(q), recorded
+    # a question the tree has no clarification for: a plain 'I mean <topic>.'
+    q2 = "Did the account ask for any education or prep topics?"
+    eng._last, eng._pending_line, eng._asked_as["education_topics"], r.reask = ("education_topics", q2), q2, q2, "education_topics"
+    line = eng._say("education_topics", TurnReading(move="question", asks_about="ABOUT_THE_QUESTION"), "what do you mean?")[0]
+    assert line == f"I mean {tree.node('education_topics').topic}. {q2}", line
+
+
+def test_the_recap_reads_back_possible_new_patients_and_counts_patients_on_treatment_as_started(tree):
+    """Domain review, 2026-09-22: the recap said '2 identified' of two patients ON INLEXZO and left out 'they might get
+    a new eligible patient next week'."""
+    r = identified([M(2)])
+    r.identified, r.started = None, 2
+    assert r.summary() == "2 started"
+    r.said["other_patients"] = ["they might get new eligible patient in upcoming week"]
+    r.said["insertion_scheduled"] = ["yes they have it already, scheduled at ASC cleveland"]
+    recap = r.recap(tree.recap)
+    assert "Possible new patients: they might get new eligible patient in upcoming week" in recap, recap
+    assert "2 started" in recap
+
+
+def test_a_name_typed_in_lower_case_is_said_back_as_written():
+    from callbot.debrief.record import Identity, _as_written
+    assert _as_written("dr.gary bose") == "Dr. Gary Bose" and _as_written("dr.Gary bose") == "Dr. Gary Bose"
+    assert _as_written("Dr. Rachel T. McAdams") == "Dr. Rachel T. McAdams"      # capitals and mixed case are left alone
+    assert _as_written("cleveland clinic") == "Cleveland Clinic" and _as_written("Doctorow Smith") == "Doctorow Smith"
+    assert Identity(hcp_name="dr.Gary bose").who() == "Dr. Gary Bose"
+
+
+def test_the_feedback6_tree_authoring_is_sound(tree, inv):
+    from callbot.debrief.engine import DebriefEngine
+    assert "will_do" in tree.moves
+    eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=1)
+    eng.record = identified([M(1)])
+    slots = {k: v for k, v in eng._slots().items() if v}
+    for nid in tree.questions:
+        for w in tree.clarify(nid):
+            assert not w.endswith("?") and w.format(**slots), (nid, w)      # a clarification states, never asks
+    assert eng._bridge("go_ahead") in ("Go ahead.", "Please go ahead.")
+    assert eng._bridge("clarify_plain", topic="the planned site") == "I mean the planned site."

@@ -56,14 +56,30 @@ def _identity(record: VisitRecord, env: Env) -> Optional[str]:
     if ident.match_rejected:
         # THE REP'S WORD WINS: what they gave is captured 'as provided' - the domain's own path for a doctor the
         # roster does not have. Never the same confirmation twice, never the roster's account against their word.
-        steps = [] if ident.gave_detail else ["id_what_differs"]
-        steps += (["id_spell_last"] if ident.doctor_changed and not ident.has_first_and_last_name else [])
-        steps += ([] if ident.location else ["id_city_state"]) + ["id_confirm_as_provided"]
-        return next((s for s in steps if s not in asked), None)
+        if not ident.gave_detail and "id_what_differs" not in asked:
+            return "id_what_differs"
+        return _as_provided(record, spell=ident.doctor_changed and not ident.has_first_and_last_name)
     if env.roster_match is False:
-        return next((s for s in ("id_spell_last", "id_city_state", "id_confirm_as_provided") if s not in asked), None)
+        return _as_provided(record, spell=True)
     # a confirmation that was not given is asked for once more - an unconfirmed identity is not waved through
     return "id_confirm_match" if asked.count("id_confirm_match") < 2 else None
+
+
+def _as_provided(record: VisitRecord, spell: bool) -> Optional[str]:
+    """The domain's 'as provided' path, decided by what is KNOWN - never by which step was asked last. The spelling is
+    asked while the last name has not been spelled, the city and state while no location is known - each at most twice,
+    because 'sure' agrees to spell and spells nothing - and then the identity is read back for confirmation, where a
+    wrong reading is heard. Live (domain review, 2026-09-22): 'sure' to the spelling request moved the walk on with
+    nothing spelled in three calls of three, and 'What city and state was the account in?' was asked of a rep who had
+    just said 'Cleveland Clinic, Cleveland, Ohio'."""
+    asked, said, ident = record.asked, record.said, record.identity
+    # a step is asked once more only when the rep gave NOTHING to it: an answer that gives something else instead (the
+    # account, to the city question - the domain's own review call) is their answer, and the confirmation says it back
+    if spell and not ident.spelled and "id_spell_last" not in said and asked.count("id_spell_last") < 2:
+        return "id_spell_last"
+    if not ident.location and "id_city_state" not in said and asked.count("id_city_state") < 2:
+        return "id_city_state"
+    return "id_confirm_as_provided" if "id_confirm_as_provided" not in asked else None
 
 
 def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: int,

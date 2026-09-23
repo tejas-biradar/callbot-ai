@@ -252,6 +252,9 @@ class Comprehender:
             "identified / started: a count ONLY when the rep states one - first copy their exact words into "
             "identified_quote / started_quote, then the number. If the rep corrects a number, the corrected one. Adding up "
             "the patients they describe is NOT a stated count: leave the words empty and the number null.\n"
+            # ONE short line, placed with the count rule: a longer version ('identified counts patients lined up for INLEXZO who
+            # have not started ...') placed 'one or two patients in mind, not ready yet' as ELIGIBLE 4/4 on gpt-5.4-mini
+            "A count of patients already ON INLEXZO ('2 INLEXZO patients', 'three active patients') is `started`, never `identified`.\n"
             "count_retracted: true when the rep says a count given earlier was WRONG without giving a new number.\n"
             "Report only what the reply says. Return JSON.")
         self._identity_system = (
@@ -408,6 +411,20 @@ class Comprehender:
                   "something ('wait, say that again'). Return JSON.")
         return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "ASKS_TO_WAIT"
 
+    def asks_about(self, question: str, reply: str) -> str:
+        """What a rep who answered with a QUESTION wants. ABOUT_THE_QUESTION: what the assistant's question means or refers
+        to ('the new patient or the old one?'); REPEAT: say it again; WHAT_IS_RECORDED: what has been captured; OTHER.
+        Live (domain review, 2026-09-22), 'is this for the new patient or for the old one?' was answered with the recap of
+        what is recorded. The domain's scripts hold no rep question but 'are you there?' (538 of 538): unsized."""
+        system = ("A note-taking assistant asked a sales rep a question about a visit, and the rep replied with a QUESTION of "
+                  "their own. outcome = \"ABOUT_THE_QUESTION\": the rep asks what the assistant's question means, or which "
+                  "patient, case, procedure or thing it refers to ('the new patient or the old one?', 'do you mean the second "
+                  "patient?', 'what do you mean by site?'). outcome = \"REPEAT\": the rep asks for the question to be said "
+                  "again ('sorry, say that again?', 'what was the question?'). outcome = \"WHAT_IS_RECORDED\": the rep asks what "
+                  "the assistant has captured, noted or got down so far. outcome = \"OTHER\": any other question. Return JSON.")
+        got = self._call(system, self._exchange(question, reply), OutcomeReading).outcome.strip().upper()
+        return got if got in ("ABOUT_THE_QUESTION", "REPEAT", "WHAT_IS_RECORDED") else "OTHER"
+
     def move(self, question: str, reply: str, known: str = "", topic: str = "") -> MoveReading:
         # the tree's own one-line topic tells the reading what the question was ABOUT
         user = ((f"The question was about: {topic}\n" if topic else "")
@@ -423,6 +440,15 @@ class Comprehender:
         # A patient 'under evaluation' licenses "For that additional patient, ..." - so it needs a second look: "any other
         # possible patients are not confirmed candidates yet" names NOBODY (the scripts go on with the current patient).
         # Tightening the phase definition instead cost 0.9 point on the script gate (real patients stopped being placed).
+        # An ELIGIBLE patient (B) gets a second look of its own, as a patient 'under evaluation' does: 'one or two patients in
+        # mind but they are not ready yet' was placed as eligible with the decision open 2 times in 4 on gpt-5.4-mini (the
+        # domain team's own review call had them 'being evaluated'), and the walk then asked whether the doctor was
+        # proceeding with 'that case'. The tree's own definition decides: U is 'whether they are eligible is not established
+        # yet'. (Asking the placement for the rep's words as proof instead demoted '4 identified, 1 started' 1 time in 4.)
+        if any(c.phase == "B" for c in got.cases) and not self._eligibility_established(reply):
+            for c in got.cases:
+                if c.phase == "B":
+                    c.phase = "U"
         if any(c.phase == "U" for c in got.cases) and not self._speaks_of_a_patient(reply):
             got.cases = [c for c in got.cases if c.phase != "U"]
         # A count is read back to the rep as theirs ('4 identified, 3 started'), so it needs the same proof as any other
@@ -432,6 +458,17 @@ class Comprehender:
         if got.started is not None and not _in_reply(got.started_quote, reply):
             got.started = None
         return got
+
+    def _eligibility_established(self, reply: str) -> bool:
+        """Does the reply ESTABLISH that the patient(s) it places as eligible are eligible - or only that the doctor has someone
+        in mind? By the tree's definition of the phases; a hypothetical establishes nothing."""
+        system = ("A sales rep describes a doctor's patients who are NOT yet on treatment. outcome = \"ESTABLISHED\" if the reply "
+                  "says such a patient IS BCG-unresponsive, has failed BCG, is post BCG failure, has been identified, approved or "
+                  "selected for INLEXZO, or is being scheduled or decided on. outcome = \"NOT_ESTABLISHED\" if the doctor only has "
+                  "patients 'in mind', 'possible', 'not ready', 'still on BCG', 'being watched' or under evaluation with nothing "
+                  "saying they are BCG-unresponsive - or if the patient is hypothetical ('if one comes up'). Patients already ON "
+                  "INLEXZO do not count either way. Return JSON.")
+        return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "ESTABLISHED"
 
     def _speaks_of_a_patient(self, reply: str) -> bool:
         system = ("A sales rep describes a doctor's patients. outcome = \"A_PATIENT\" if the rep speaks of a PARTICULAR patient, or "
@@ -776,9 +813,10 @@ class Comprehender:
             hits = self._route_raw(self.tree.open_topics(settled, record.present(), still), reply)
             out.says_more = True
         others = [f for f in hits if f.node != node_id][:3]
+        f_kind = pool.submit(self.asks_about, question, reply) if out.move == "question" else None
         known_patients = node is not None and node.describes_patients      # the reply is ABOUT patients on record
-        replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info"))
-                               or out.move == "correction" or (node_id == "close" and out.outcome != "yes"))
+        corrects = out.move == "correction" or (node_id == "close" and out.outcome != "yes")
+        replace = walking and ((out.about_patients and not known_patients and out.move in ("answers", "more_info")) or corrects)
         f_checks = [pool.submit(self._makes_pointless, f) for f in others]        # skipping a question: a second look
         f_place = pool.submit(self.placement, question, reply, record.summary()) if replace else None
         # A correction is filed against the question it CORRECTS, so the note (and the recap read back before
@@ -804,7 +842,15 @@ class Comprehender:
             out.filed = f_fix.result()[:2]
         out.filed_outcomes = {k: v for k, v in ((k, fut.result()) for k, fut in f_out.items()) if v}
         if f_place is not None:
-            out.placement = f_place.result()
+            placed = f_place.result()
+            if corrects and not out.about_patients:
+                # A correction that is not ABOUT patients may only correct a COUNT (proved by its quote): live, 'sorry, he
+                # tries another product first, due to cost' re-placed 'one or two patients in mind' as eligible with the
+                # decision open, and the bot asked whether the doctor was proceeding with that case.
+                placed.cases, placed.flags = [], []
+            out.placement = placed
+        if f_kind is not None:
+            out.asks_about = f_kind.result()
         if f_reflect is not None:
             if others and len(out.filed) != len(others):                          # say back only what was KEPT
                 kept = " ".join(f.quote for f in out.filed) or (reply if out.move in ("more_info", "correction") else "")

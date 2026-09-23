@@ -214,6 +214,7 @@ class TurnReading(BaseModel):
     events: list[str] = Field(default_factory=list)
     acted: list[str] = Field(default_factory=list)   # the events the call ACTED on (a follow-up is asked)
     move: str = "answers"
+    asks_about: str = ""                  # move `question`: ABOUT_THE_QUESTION | REPEAT | WHAT_IS_RECORDED | OTHER
     also_says_more: bool = False
     about_patients: bool = False
     placement: Optional[PlacementReading] = None
@@ -234,9 +235,14 @@ class TurnReading(BaseModel):
 
 
 def _as_written(text: str) -> str:
-    """A name typed in lower case is said back the way it is written: 'shah gouse' -> 'Shah Gouse'."""
+    """A name typed in lower case is said back the way it is written: 'shah gouse' -> 'Shah Gouse', 'dr.gary bose' ->
+    'Dr. Gary Bose' (the bot's own speech; the log keeps the rep's words). A word in capitals or mixed case is left alone."""
+    import re as _re
     text = (text or "").strip()
-    return " ".join(w[:1].upper() + w[1:] for w in text.split()) if text and text == text.lower() else text
+    m = _re.match(r"^(dr|doctor)\b\.?\s*(.*)$", text, _re.I)
+    if m and m.group(2).strip():
+        text = ("Dr." if m.group(1).lower() == "dr" else "Doctor") + " " + m.group(2).strip()
+    return " ".join(w[:1].upper() + w[1:] if w.islower() else w for w in text.split())
 
 
 class Identity(BaseModel):
@@ -246,6 +252,7 @@ class Identity(BaseModel):
     account: str = ""
     location: str = ""
     confirmed: bool = False
+    spelled: bool = False                 # the last name was SPELLED by the rep - 'sure' to the request spells nothing
     # THE REP'S WORD WINS. The roster is a lookup aid: when the rep says the match is wrong, what they say replaces it
     match_rejected: bool = False
     gave_detail: bool = False             # ...and they said what is different (a doctor, an account, a place)

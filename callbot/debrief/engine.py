@@ -32,8 +32,10 @@ _READY_FLOW = ("greet_ready", "pause")   # where the rep's first words may alrea
 
 
 def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
-         asked: str, question: str, reply: str, on_wave1=None) -> TurnReading:
-    """One exchange into the record: the node that was asked, then what the rep said.
+         asked: str, question: str, reply: str, on_wave1=None, spoken: Optional[str] = None) -> TurnReading:
+    """One exchange into the record: the node that was asked, then what the rep said. `spoken`: the line actually said
+    when it was not the question ('Go ahead.' after the rep agreed to spell) - the memory keeps what was said, the
+    readings get the question the reply answers.
 
     It only orchestrates; each step below owns one concern and says what it does NOT touch:
       _begin            bookkeeping on the line that was just asked
@@ -45,8 +47,8 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
       _take_closure     ready / confirmed / closed
     """
     _begin(record, asked)
-    if (question or "").strip():
-        record.convo.append(f"AI : {question.strip()}")
+    if (spoken or question or "").strip():
+        record.convo.append(f"AI : {(spoken or question).strip()}")
     if not (reply or "").strip():
         return TurnReading()
     node_id, unasked = _read_against(record, tree, asked)
@@ -55,7 +57,7 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     at_opener = node_id in tree.placement_at
     has_content = bool(reading.outcome
                        or (at_opener and reading.placement and (reading.placement.cases or reading.placement.flags))
-                       or (reading.identity and (reading.identity.hcp_name or reading.identity.account))
+                       or _identity_content(reading, node_id)
                        or (reading.match is not None and reading.match.verdict != "UNCLEAR"))
     events = _raise_events(record, tree, reading, asked, node_id, has_content, reply)
     record.convo.append("REP: " + _memorable(reply, reading, events, has_content))
@@ -72,6 +74,19 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     _take_identity(record, reading, node_id)
     _take_closure(record, tree, reading, node_id, reply)
     return reading
+
+
+def _identity_content(reading: TurnReading, node_id: str) -> bool:
+    """Did the reply give what THIS identity question asked for? The spelling question is answered by a last name, the
+    city question by a location - the doctor's or account's name given elsewhere is not an answer to them."""
+    got = reading.identity
+    if got is None:
+        return False
+    if node_id == "id_spell_last":
+        return bool(got.last_name)
+    if node_id == "id_city_state":
+        return bool(got.location or got.account)     # an account named instead of the city is still their answer
+    return bool(got.hcp_name or got.account)
 
 
 def _memorable(reply: str, reading: TurnReading, events: list[str], has_content: bool) -> str:
@@ -147,9 +162,14 @@ def _only_flow(record: VisitRecord, tree: DebriefTree, reading: TurnReading, eve
     hanging stays open and is simply asked again (it does not use up the one re-ask)."""
     silent = asked in _NO_CONTENT or unasked                   # the line just said asked nothing of its own
     waits = "hold_on" in events and not has_content and not reading.filed
-    if not (waits or (silent and not has_content and not reading.filed and reading.move != "correction")):
+    # 'sure' / 'okay, one second' to a request for information: the rep AGREES to give it and has not yet. Nothing to
+    # record; the question stays open and the next line waits for it ('Go ahead.'). Live (domain review, 2026-09-22),
+    # 'sure' to 'can you spell the last name?' was taken as the spelling and the walk moved on - in three calls of three.
+    agrees = reading.move == "will_do" and not has_content and not reading.filed
+    if not (waits or agrees or (silent and not has_content and not reading.filed and reading.move != "correction")):
         return False
-    if waits and not silent and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) and not record.said.get(node_id):
+    if ((waits or agrees) and not silent and not record.said.get(node_id)
+            and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) + ("opener_broad",)):
         _leave_open(record, tree, node_id, free=True)
     return True
 
@@ -220,9 +240,20 @@ def _take_identity(record: VisitRecord, reading: TurnReading, node_id: str) -> N
         _rep_wins(record, reading.match)
     elif node_id == "id_spell_last" and reading.identity is not None and reading.identity.last_name:
         record.identity.last_name = reading.identity.last_name      # the spelling settles the last name
-    if reading.identity is None or node_id in ("id_confirm_match", "id_what_differs"):
+        record.identity.spelled = True
+    if reading.identity is None or node_id in ("id_confirm_match", "id_what_differs", "id_spell_last"):
         return
     got = reading.identity
+    if node_id == "id_city_state":
+        # The reply to 'what city and state?' gives the location. An ACCOUNT named instead is taken only when none is
+        # known yet (the domain's review call: 'boston medical center'), and the same words are never both: live,
+        # 'cleveland Ohio' was read into both fields and the rep heard 'Dr. Chao at cleveland Ohio in cleveland Ohio'.
+        ident = record.identity
+        account = got.account if got.account and got.account.strip().lower() != (got.location or "").strip().lower() else ""
+        ident.location = got.location or (account if ident.account and not got.location else "") or ident.location
+        if account and not ident.account:
+            ident.account = account
+        return
     if node_id in ("closing_insights", "other_hcps_names"):
         names = list(got.other_names) or ([got.hcp_name] if node_id == "other_hcps_names" and got.hcp_name else [])
         for name in names:
@@ -364,6 +395,8 @@ class DebriefEngine:
         self._last: tuple[str, str] = ("", "")
         self._pending_line = ""
         self._asked_as: dict[str, str] = {}             # node -> the exact wording it was asked in
+        self._read_as = ""                              # set by _say when the line said is not the question ('Go ahead.')
+        self._spoken: Optional[str] = None              # ...that line, kept for the memory; the readings get the question
         self.pronouns: tuple[str, str] = ("", "")      # ("she", "her") from the roster, when it has them
         self.recap_on_close = True                     # read the note back before the close question
         self.roster_hit: Optional[dict] = None
@@ -477,11 +510,26 @@ class DebriefEngine:
                 return text.strip()
         return ""
 
+    def _clarify_line(self, node_id: str) -> str:
+        """What THIS question means or refers to, when the rep asks ('the new patient or the old one?'): the domain's own
+        clarification from the tree, else a plain 'I mean <topic>.' - never the recap of what is recorded, which answers
+        a different question. Live (domain review, 2026-09-22): 'Here is what I have on that: 2 identified.'"""
+        slots = self._slots()
+        for wording in self.tree.clarify(node_id):
+            try:
+                return wording.format(**{k: v for k, v in slots.items() if v})
+            except (KeyError, IndexError):
+                continue
+        node = self.tree.node(node_id)
+        return self._bridge("clarify_plain", topic=node.topic if node is not None else "")
+
     def _prefix(self, reading: Optional[TurnReading], reply: str) -> str:
         """What the bot says about the reply it just heard, before its next question."""
         if reading is None:
             return ""
         if reading.move == "question":
+            if (reading.asks_about or "").upper() in ("ABOUT_THE_QUESTION", "REPEAT"):
+                return ""                            # the line itself answers it: the question made clear, or said again
             recap = self.record.summary()            # the patients as recorded, in the rep's own words
             return self._bridge("recap", recap=recap + ".") if recap else self._bridge("recap_nothing")
         if reading.move == "off_topic":
@@ -505,6 +553,20 @@ class DebriefEngine:
             prefix = ""
         if node_id == "presence_repeat":
             return self.inv.render(node_id, {**slots, "pending_question": self._pending_line}, rng=self._rng), ""
+        self._read_as = ""
+        pending = self._asked_as.get(node_id) or self._pending_line
+        again = node_id == self.record.reask or (reading is not None and node_id == self._last[0])
+        if again and pending and reading is not None and reading.move == "will_do":
+            # the rep agreed to give it ('sure'): the bot WAITS for it - never the question over again, never a
+            # 'coming back to my question' after a rep who said they would answer
+            self._read_as = pending
+            return self._bridge("go_ahead"), ""
+        if again and pending and reading is not None and reading.move == "question":
+            kind = (reading.asks_about or "").upper()
+            if kind == "REPEAT":
+                return pending, ""
+            if kind == "ABOUT_THE_QUESTION":                       # what the question MEANS, then the question
+                return " ".join(x for x in (self._clarify_line(node_id), pending) if x), ""
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
             heard = self._heard_prefix(node_id, about_this_question=False)
@@ -558,7 +620,9 @@ class DebriefEngine:
         if bare and node_id not in RE_ASKS_PENDING and node_id != "id_lookup":
             self._pending_line = strip_ack(bare)
             self._asked_as[node_id] = self._pending_line
-        self._last = (node_id, line)
+        self._last, self._spoken = (node_id, line), None
+        if self._read_as:                                 # 'Go ahead.' was said: the reply is read against the question it waits for
+            self._last, self._spoken = (node_id, self._read_as), line
         if node_id == "id_lookup" and self.record.others and self.record.asked.count("id_lookup") >= 1:
             for o in self.record.others:               # the OTHER physicians are really looked up: 'I found matches' must be true
                 if o.get("matched") is None:
@@ -615,7 +679,7 @@ class DebriefEngine:
         noted = self._bridge("noted", reflection=last.reflection) if (last is not None and last.says_more) else ""
         return " ".join(x for x in (noted, self._bridge("signoff", rep=self._slots()["rep"])) if x)
 
-    def _start_hearing_ahead(self, asked: str, question: str, reply: str) -> None:
+    def _start_hearing_ahead(self, asked: str, question: str, reply: str, spoken: Optional[str] = None) -> None:
         """Guess the next questions on a COPY of the record (the one just asked taken as answered) and start their memory
         readings now. A wrong guess is only tokens; a right one takes the reading off the turn's critical path."""
         if not (self.hear_ahead and self.record.memory and (reply or "").strip()
@@ -624,7 +688,8 @@ class DebriefEngine:
         sim = self.record.model_copy(deep=True)
         sim.asked.append(asked)
         sim.reask = ""
-        convo = sim.convo + ([f"AI : {question.strip()}"] if (question or "").strip() else []) + [f"REP: {reply.strip()}"]
+        line = (spoken or question or "").strip()
+        convo = sim.convo + ([f"AI : {line}"] if line else []) + [f"REP: {reply.strip()}"]
         ahead: list[tuple[str, str]] = []
         for _ in range(self.hear_ahead + 2):
             nxt = next_node(sim, self.tree, self.env, self.richness)
@@ -636,7 +701,7 @@ class DebriefEngine:
         if ahead:
             self.comprehender.hear_ahead(convo, ahead)
 
-    def _aim_after_wave1(self, asked: str, question: str, reply: str):
+    def _aim_after_wave1(self, asked: str, question: str, reply: str, spoken: Optional[str] = None):
         """The hook `read` calls when its first wave is in: apply that partial reading to a COPY of the record, walk to
         the real next questions, and start their memory readings while the second wave runs. The guess made at the
         start of the turn could not know the reply; this one does - the opening narrative and the reply after a pause
@@ -657,7 +722,7 @@ class DebriefEngine:
 
         def aim(partial) -> None:
             sim = before
-            fold(sim, self.tree, _Fixed(partial), asked, question, reply)
+            fold(sim, self.tree, _Fixed(partial), asked, question, reply, spoken=spoken)
             ahead: list[tuple[str, str]] = []
             for _ in range(self.hear_ahead + 2):
                 nxt = next_node(sim, self.tree, self.env, self.richness)
@@ -672,9 +737,10 @@ class DebriefEngine:
 
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last
-        self._start_hearing_ahead(asked, question, reply)
+        spoken = self._spoken
+        self._start_hearing_ahead(asked, question, reply, spoken)
         reading = fold(self.record, self.tree, self.comprehender, asked, question, reply,
-                       on_wave1=self._aim_after_wave1(asked, question, reply))
+                       on_wave1=self._aim_after_wave1(asked, question, reply, spoken), spoken=spoken)
         self.last_reading, self.turn_ms = reading, reading.ms
         self._prepare_recap()
         return self._next(reading, reply)

@@ -1,0 +1,24 @@
+# From the domain team's review, 2026-09-22 (feedback6, call 2). 'sure' to the spelling request; the
+# location was given in the opener; at the recap the rep corrects the doctor's usual post-BCG step
+# ('he tries another product first, due to cost') - a correction about the DOCTOR, not about patients:
+# the two patients 'in mind' stay where they are, the stage stays no-patient, and the bot must not ask
+# whether the doctor is proceeding with 'that case' (it did: the correction re-placed them as eligible).
+@expect stage=no_patient
+@expect never-asks=id_city_state
+@expect never-asks=decision_status
+@expect never-asks=access_blocker
+yes I am
+I have met dr.xinzing chao at cleveland clinic, cleveland Ohio
+sure
+c-h-a-o
+yes
+This was his first in-service, and he has one or two patients in mind but they are not ready yet. The discussion was more about INLEXZO education than starting a patient today. He was not saying they are ready to start today. He wanted the staff prepared in case one of those patients later fits the indication.
+it is still undecided. they may become eligible later, but today
+They asked about anatomical model, instructions for use, access, affordability, and general AE management.
+yes, this is general education
+cost might be one of the case
+he mainly goes by FDA indication and NCCN guidance for BCG unresponsive cases
+he checks for the clinical trial is available first if not proceeds on with the inlexzo
+sorry he tries with aria product first, instead of inlexzo due to costing issue
+yes
+@end
