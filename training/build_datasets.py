@@ -3,8 +3,9 @@
     PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.reading_replay --scripts 300 --dev      # the log first
     PYTHONUTF8=1 ./.venv/Scripts/python.exe training/build_datasets.py
 
-Input: `training_data/_log/readings.jsonl`, written by the logging replay (the real engine, every reading with its full
-input). Output, one folder per model under `training_data/`:
+Input: every `training_data/_log/*.jsonl`: `readings.jsonl` from the logging replay of the domain scripts and
+`generated.jsonl` from `training/generate_offscript.py` (off-script rep lines written by another model family, replayed
+the same way). Both are the real engine, every reading with its full input. Output, one folder per model under `training_data/`:
 
     train.jsonl, val.jsonl       teacher-labelled items, split by CLUSTER (the normalised rep reply), so one reply never
                                  sits on both sides; exact duplicates are collapsed with a count
@@ -30,7 +31,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LOG = ROOT / "training_data" / "_log" / "readings.jsonl"
+LOGS = ROOT / "training_data" / "_log"              # readings.jsonl (scripts), generated.jsonl (off-script)
 OUT = ROOT / "training_data"
 
 # task (as logged) -> model (docs/SLM_PLAN.md 4.1). Anything not listed stays hosted and is not exported.
@@ -47,6 +48,36 @@ MODEL_OF = {
     "HeardReading": "6_small_llm", "PremiseReading": "6_small_llm", "placement": "6_small_llm", "reflect": "6_small_llm",
 }
 NEEDS_HUMAN = {"placement", "reflect"}          # domain review: teacher wrong on 29% of patient lists, 4 of 11 restatements
+
+# A generated line was written to act out ONE behaviour. Where that behaviour fixes a reading's label, a teacher reading
+# that says otherwise is a second opinion against it (pilot: "i need to pull over" read as stop, a misheard word as a
+# patient name, an ASR-garbled symptom missed): the item goes to a human instead of into training as is.
+INTENDED = {
+    ("hold_on", "waits"): "ASKS_TO_WAIT", ("ready_but_wait", "waits"): "ASKS_TO_WAIT",
+    ("wait_then_answer", "waits"): "GOES_ON", ("reported_wait", "waits"): "GOES_ON", ("short_on_time", "waits"): "GOES_ON",
+    ("will_do", "move"): "will_do", ("stop", "move"): "stop", ("correction", "move"): "correction",
+    ("question_back", "move"): "question", ("what_recorded", "move"): "question",
+    ("small_talk", "move"): "off_topic",
+    ("roster_rejects_place", "match_reply"): "SAME_DOCTOR_OTHER_PLACE", ("roster_other_doctor", "match_reply"): "OTHER_DOCTOR",
+    ("roster_rejects_plain", "match_reply"): "REJECTS_NO_DETAIL", ("roster_confirms_loosely", "match_reply"): "CONFIRMS",
+    ("side_effect_in_passing", "events"): "adverse_event", ("product_issue", "events"): "product_quality",
+}
+
+
+def disagrees(row: dict) -> bool:
+    """The teacher's reading of the inserted line contradicts the behaviour it was written to act out."""
+    if row.get("source") != "generated" or row.get("turn") != row.get("prefix_until"):
+        return False
+    o = row.get("output") if isinstance(row.get("output"), dict) else {}
+    if row.get("task") == "events" and "patient_identifier" in (o.get("events") or []):
+        return True                     # the generator is told never to name a patient: a misheard word read as a name
+    want = INTENDED.get((row.get("behaviour", ""), row.get("task", "")))
+    if want is None:
+        return False
+    if row["task"] == "events":
+        return want not in (o.get("events") or [])
+    return (o.get("move") or o.get("outcome") or o.get("verdict")) != want
+
 
 _QUOTED = [re.compile(r'Rep replied: "(.*)"', re.S), re.compile(r'\nReply: "(.*)"', re.S), re.compile(r'^Reply: "(.*)"', re.S),
            re.compile(r'The rep already said: "(.*)"', re.S), re.compile(r'The rep said: "(.*?)"(?:\n|$)', re.S),
@@ -81,16 +112,20 @@ def cluster_of(row: dict, f: dict) -> str:
 
 
 def main() -> int:
-    if not LOG.exists():
-        print(f"no log at {LOG} - run callbot.apps.reading_replay first")
+    logs = sorted(LOGS.glob("*.jsonl"))
+    if not logs:
+        print(f"no log in {LOGS} - run callbot.apps.reading_replay first")
         return 1
     items: dict[str, dict] = {}                       # model|task|prompt hash -> item (exact duplicates collapsed)
     dropped = Counter()
-    for line in LOG.open(encoding="utf-8"):
+    for line in (ln for log in logs for ln in log.open(encoding="utf-8")):
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
             dropped["unreadable line (log still being written?)"] += 1
+            continue
+        if row.get("prefix_until") is not None and (row.get("turn") or 0) < row["prefix_until"]:
+            dropped["generated call: unchanged script prefix"] += 1     # already in the script log
             continue
         task = row.get("task", "")
         model = MODEL_OF.get(task)
@@ -111,8 +146,9 @@ def main() -> int:
             "id": key[:16], "model": model, "task": task, "schema": row.get("schema", ""),
             "input": {"system": row.get("system", ""), "user": row.get("user", ""), **f},
             "output": row.get("output"), "label_source": "teacher", "teacher_model": row.get("model", ""),
-            "needs_human": task in NEEDS_HUMAN,
-            "source": row.get("source", ""), "source_id": row.get("source_id", ""), "turn": row.get("turn"),
+            "needs_human": task in NEEDS_HUMAN or disagrees(row), "teacher_disagrees_with_behaviour": disagrees(row),
+            "source": row.get("source", ""), "behaviour": row.get("behaviour", ""), "asr": bool(row.get("asr")),
+            "generator": row.get("generator", ""), "source_id": row.get("source_id", ""), "turn": row.get("turn"),
             "asked": row.get("asked", ""), "tree_version": row.get("tree_version", ""), "cluster": cl,
             "split": "report_only" if report_only else ("val" if int(cl, 16) % 10 == 0 else "train"), "count": 1,
         }
@@ -151,7 +187,9 @@ def main() -> int:
                 stats["labels"].setdefault(r["task"], Counter())[str(lab) or "(empty)"] += 1
         (d / "stats.json").write_text(json.dumps(stats, indent=1, default=dict), encoding="utf-8")
         summary[model] = {"items": len(rows), **dict(stats["splits"]), "clusters": stats["clusters"],
-                          "needs_human": stats["needs_human"]}
+                          "needs_human": stats["needs_human"],
+                          "generated": sum(r["source"] == "generated" for r in rows),
+                          "generated_teacher_disagrees": sum(r["teacher_disagrees_with_behaviour"] for r in rows)}
 
     # blind labelling sheets for the gold set: sampled across tasks and teacher labels, teacher answer NOT shown
     lab_dir = OUT / "_labelling"
