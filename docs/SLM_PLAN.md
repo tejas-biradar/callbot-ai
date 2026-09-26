@@ -89,52 +89,55 @@ Row 22 is a safety backstop and **stays hosted and unchanged in every configurat
 
 ---
 
-## 4. The approach: a hybrid, decided per reading
+## 4. The approach: classifiers for classification, one small LLM for judgement and writing
 
-Most readings are classification: pick one label from a fixed set. A trained classifier is the natural tool for them -
-fast, cheap, always a valid label, and its scores can be calibrated for the cascade (7.3). Two jobs are not
-classification: the memory reading (a judgement over the whole conversation) and the restatement (writing text).
-So the approach is a hybrid:
+Most readings are classification: pick one label from a fixed set. Those go to **classifiers** - fast (milliseconds),
+cheap, always a valid label, calibrated scores for the cascade (7.3). The **small LLM** is kept for what needs it: the
+memory reading (a judgement over the whole conversation), placement (a judgement across several patients with nested
+output) and the restatement (writing text). Keeping classification out of the small LLM is deliberate:
 
-| Kind of job | Readings (section 3) | Served by |
-|---|---|---|
-| Classification, closed labels | `move`, `waits`, `asks_about`, `answers`, the second looks (identifier, presence check, new occurrence, told us already, eligibility established, speaks of a patient, nothing left, rules out), `match_reply` verdict, `states_barrier`, the faithfulness verdict | **classifiers** (encoders) |
-| Classification + the rep's words as proof | `events`, `said` (facts), `outcome`, routing | **classifier + span extractor** (the quote is a pointer into the reply) |
-| Extraction | `identity` fields, `placement` (patients, counts) | **span / tagging model** |
-| Judgement over the whole conversation | the memory reading and its premise check | **one small LLM** (3-8B, fine-tuned), hosted while uncertain |
-| Writing text | the spoken restatement, the say-back clause | **the same small LLM**, or read back the rep's own words |
-| Safety net, recap summary, offline testing | row 22, `summarise`, the large model | **hosted**, unchanged |
+- **Focus.** A small model fine-tuned on many classification tasks can lose quality on the judgement and writing jobs
+  (limited capacity). The small LLM is trained and judged only on what it is needed for.
+- **Accuracy, one task at a time.** Each classifier has its own accuracy target, its own gold-set test and its own
+  improvement loop; improving one never trades off another, and each can be retrained and signed off alone.
+- **Speed where it matters.** The classification readings run on almost every turn (events and move in 92% of turns,
+  measured); a classifier answers in about 10 ms against about 100 ms for a small LLM.
+- Each task needs its own labelled data and test whichever model does it; separate classifiers do not add data work.
 
-### 4.1 The models the hybrid needs: two
+### 4.1 The models: five classifiers and one small LLM
 
-| Model | What it is | Jobs it does |
-|---|---|---|
-| **1. Reader** | one encoder classifier, served once, with one output head per job | reply act, events and facts, relevance, outcome, identity and roster match, patient placement, second looks, faithfulness |
-| **2. Small LLM** | one fine-tuned generative model, 3-8B parameters (LoRA) | the memory reading (what the rep already said, anywhere in the call) and the short restatement |
-| *Hosted, unchanged* | gpt-5.4-mini / gpt-5.4 | the adverse-event backstop, the recap summary, offline test generation and judging |
+| # | Model | Type | Replaces (rows in section 3) | Output | Input |
+|---|---|---|---|---|---|
+| 1 | **Reply act** | encoder classifier | `move`, `waits`, `asks_about` (1-3) | what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4) | bot's last line, reply, record summary, question topic |
+| 2 | **Question matcher** | encoder cross-encoder: the reply paired with a question's `asks_for`, an outcome's definition or a fact's definition, with a task indicator, plus the span of the rep's words | `answers`, routing, `states_barrier`, `outcome`, `said` (6-8, 10, 11) | answered / partly / other subject; which later question the reply covers; which outcome or fact it states; the proving words | the definition text from the tree, the reply, the task |
+| 3 | **Identity** | encoder span tagger + classifier | `identity`, `match_reply` (12, 13) | doctor, last name (incl. spelled), account, location, other physicians; roster verdict (5) | question and reply; what the roster offered |
+| 4 | **Checker** | encoder pair classifier with a task indicator | the second looks (5, 9, 15, 21) and `_check` faithfulness (16) | yes / no per check; faithful / changes (omitting safety content, a barrier or a hedge counts as a change) | the reading or restatement being checked and the text it is based on |
+| 5 | **Safety events** | encoder classifier + span, recall-tuned | `events` (4) | adverse event, product issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue, with the rep's words | reply, earlier rep turns, events already followed up |
+| 6 | **Small LLM** | generative, 3-8B, LoRA fine-tuned | the memory reading and premise (19, 20); `placement` (14); `reflect` restatement (17) | nothing / part / all + missing parts + the rep's words; patients, phases and counts with their words; the short restatement | the whole conversation and the question with its `asks_for`, premise and parts; the reply with the patients on record and the previous visit's counts; the rep's words to restate |
+| - | *Hosted, unchanged* | gpt-5.4-mini / gpt-5.4 | the adverse-event backstop (22), `summarise` (18), offline test generation and judging | - | - |
 
-The heads of model 1 - one model, several output layers. Each head has its own labels, training data and evaluation,
-which is why they are listed separately:
+Why each is its own model:
 
-| Head | Replaces (rows in section 3) | Output | Input |
-|---|---|---|---|
-| Reply act | `move`, `waits`, `asks_about` (1-3) | what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4) | bot's last line, reply, record summary, question topic |
-| Events and facts | `events`, `said` (4, 6) | which events and facts hold, with the rep's words; combined with the hosted backstop by OR only | reply, earlier rep turns, events already followed up |
-| Relevance | `answers`, routing, `states_barrier` (7, 8, 10) | answered / partly / other subject; which later question the reply speaks to, with a span; barrier yes/no | question wording + `asks_for` + parts, candidate text, task |
-| Outcome | `outcome` (11) | the question's own outcome or none, with the proving words (reply paired with each outcome definition) | question, its outcome labels and definitions, reply |
-| Identity and roster match | `identity`, `match_reply` (12, 13) | doctor, last name (incl. spelled), account, location, other physicians; roster verdict | question and reply; what the roster offered |
-| Patient placement | `placement` (14) | patient mentions with phase (U/B/C/M/D), counts with their words, flags; INLEXZO-pathway specific | reply, patients on record, previous visit's counts |
-| Second looks | identifier, presence, new occurrence (5); told us already (9); eligibility, speaks of a patient (15) | yes / no per check, trained on its own labels, separate from the heads it checks | the first reading's output and the text it is based on |
-| Faithfulness | `_check` (16) | faithful / changes or adds (omitting safety content, a barrier or a hedge counts as a change) | the rep's words and the restatement |
+- **Question matcher (2)** takes three task families because all three read a reply against a definition taken from the
+  tree. New questions, outcomes and facts are new definition text, not retraining, so sharing one model does not couple
+  their release.
+- **Checker (4)** must be a different model from the ones it checks; otherwise its mistakes are theirs and the check
+  checks nothing.
+- **Safety events (5)** needs its own recall-tuned threshold, its own validation and PV sign-off, and may only add to
+  the hosted backstop (combined by OR, never suppressing it).
+- **Placement stays on the small LLM**: it runs in 8% of turns, its output is nested (several patients, phases, counts),
+  and the teacher is wrong on 29% of patient lists - a judgement, not a label pick.
 
-A head may later be split into its own model if it needs its own release schedule, or if a shared head does not keep
-the second looks independent enough (the second-look head is then the first to split). Both models serve all brands
-and roles, with the tree supplying questions and label definitions as input; expect retraining per brand until a
-second tree shows otherwise (8.2). The benchmark below decides whether each job moves; a job can stay hosted.
+All six serve every brand and role, with the tree supplying questions and label definitions as input; expect
+retraining per brand until a second tree shows otherwise (8.2). Rules for the classifiers:
 
-The benchmark compares, **for each reading**, a classifier (where it applies), the small LLM and the hosted
-gpt-5.4-mini on the gold set (7.1), and the reading goes to whichever is non-inferior on its costly classes at the
-lowest latency. A reading can stay hosted.
+- **Tree-specific labels are inputs, not fixed outputs** wherever the tree defines them (question matcher; safety events
+  scores each event definition). Fixed output heads would make every new label a retrain.
+- **One task indicator per task** in a shared classifier, so different criteria are never pooled into one target.
+- Pair models need one pass per pair (routing scores every open question): plan the batching.
+
+The benchmark compares each model with the hosted gpt-5.4-mini on the gold set (7.1), per task. A task moves only if
+its model is non-inferior on the task's costly classes; otherwise it stays hosted.
 
 Rules for the classifiers:
 
@@ -225,8 +228,8 @@ What this requires of a trained model:
 - **Enough context length**: a call is typically 1,500-3,000 tokens; small LLMs read 8,000-32,000 or more.
 - **Measure it separately**: this is the hardest reading and the one the design rests on (in the last domain review,
   gpt-5.4-mini and MiniMax disagreed on it). It is scored on the gold set's memory items, and while the model is
-  uncertain the cascade (7.3) sends it to the hosted model. This is why the hybrid gives the memory reading to a small
-  LLM rather than to a classifier.
+  uncertain the cascade (7.3) sends it to the hosted model. This is why the memory reading goes to the small LLM (model 6)
+  rather than to a classifier.
 
 ---
 
