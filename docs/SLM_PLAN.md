@@ -1,25 +1,28 @@
 # Replacing the hosted LLM calls with in-house models
 
 A plan for the data science team. It describes where the call-debrief bot uses language models today, which of
-those calls can be replaced by models we train and serve ourselves on GPU, what data exists to train them, and how
-each replacement will be judged before it goes live.
+those calls could be replaced by models we train and serve ourselves on GPU, what has to be in place before any
+training, and how a replacement will be judged before it goes live.
 
-Scope: the debrief core (`callbot/debrief/`, `DIALOGUE_CORE=debrief`), the INLEXZO / OS tree. Code paths below are
-relative to the repository root.
+Scope: the debrief core (`callbot/debrief/`, `DIALOGUE_CORE=debrief`), the INLEXZO / OS tree. Code paths are relative
+to the repository root.
+
+**Status (2026-09-26).** Revision 2. The first version was reviewed independently by a senior data scientist; all 18
+findings were accepted. Section 12 lists them and what changed. The main change in direction: no model is trained
+until a human-labelled, deduplicated test set, the logging replay and a critical-path latency measurement exist; and
+the first build is a benchmark between two options (section 4), not eight separate datasets.
 
 ---
 
 ## 1. Why
 
-Two reasons.
-
 1. **Domain accuracy.** Today every decision is made by a general-purpose hosted model (gpt-5.4-mini, gpt-5.4-nano)
    steered by a prompt. The errors the domain team finds are domain-specific: a rep's "sure" read as an answer, "not
    at the moment" read as a request to pause, "one or two patients in mind" read as an eligible patient. A model
-   trained on this domain's language should make fewer of these errors.
-2. **Latency.** Each hosted call takes about 0.8-1.7 s. A turn makes 6-10 of them in two parallel waves, and reading
-   a reply takes about 1.2 s at the median and 2-3.8 s at the 90th percentile. A small model on a local GPU answers in
-   roughly 5-30 ms per call. The time budget for a voice turn is about one second end to end.
+   trained on this domain's language may make fewer of these errors. This is a hypothesis to test, not a given.
+2. **Latency.** Each hosted call takes about 0.8-1.7 s. A small model on a local GPU answers in milliseconds (an
+   encoder) to about 50-150 ms (a small generative model with short JSON output). How much of that reaches the rep
+   depends on the turn's critical path (section 8), not on the per-call time.
 
 ---
 
@@ -31,283 +34,357 @@ A rep calls in after visiting a doctor. The bot walks a fixed tree of questions 
 For each rep reply, the bot:
 
 1. **Reads the reply** with several small, separate model calls (`callbot/debrief/comprehend.py`, method `read`).
-   Each call answers one narrow question: did the reply answer what was asked, did it mention an adverse event, which
-   of the question's answers did it give, and so on.
-2. **Updates a structured record** of the visit (`callbot/debrief/record.py`, `VisitRecord`): who was visited, the
-   patients and where each stands, the rep's words per question, events, corrections.
+   Each answers one narrow question: did the reply answer what was asked, did it mention an adverse event, which of
+   the question's answers did it give.
+2. **Updates a structured record** of the visit (`callbot/debrief/record.py`, `VisitRecord`).
 3. **Decides the next question** from the tree and the record (`callbot/debrief/policy.py`). For each candidate
-   question it also checks the conversation so far: has the rep already answered it, or said something that makes it
-   pointless? This check is the "memory reading" (`Comprehender.hear`).
+   question it checks the conversation so far: has the rep already answered it, or ruled it out? This is the "memory
+   reading" (`Comprehender.hear`).
 4. **Speaks** the domain team's wording, sometimes preceded by a short restatement of what the rep said. The
    restatement is the only generated text, and it is checked for faithfulness before it is spoken.
 
-Almost all model calls are classification ("pick one of these labels") or extraction ("copy the rep's words that say
-X"). That is why most of them can be replaced by small trained models.
+Most model calls are classification or extraction. Several are **second looks**: a separate check that exists because
+the first reading made a measured kind of error (wrong skips fell from 9.6% to 1.1%, invented facts from 6.5 to 0 per
+100 replies, once the second looks were added). Any replacement must keep those checks independent (section 4).
 
 ---
 
 ## 3. Where models are used today
 
-Every call below goes through `Comprehender._call` in `callbot/debrief/comprehend.py`, which sends a prompt and
-parses a JSON answer into a Pydantic schema (schemas in `callbot/debrief/record.py`). Latencies are medians from
-`python -m callbot.apps.latency_profile` on gpt-5.4-mini / gpt-5.4-nano.
+Every reading goes through `Comprehender._call` in `callbot/debrief/comprehend.py` (a prompt, a JSON answer parsed
+into a Pydantic schema from `callbot/debrief/record.py`). Latencies are medians from `python -m
+callbot.apps.latency_profile` on gpt-5.4-mini / gpt-5.4-nano.
 
 | # | Method | What it decides | Output | When it runs | p50 |
 |---|---|---|---|---|---|
-| 1 | `move` | what the reply does: answers, more_info, correction, question, off_topic, stop, resume, will_do; plus "also says more" and "mentions a new patient" | 8-way label + 2 flags | every turn | 0.8 s |
-| 2 | `waits` | is the rep still asking the bot to wait when the reply ends | yes / no | every turn | ~0.8 s |
-| 3 | `asks_about` | if the rep asked a question: about the question, repeat it, what has been recorded, other | 4-way | when move = question | ~0.8 s |
-| 4 | `events` | adverse event, product quality issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue | multi-label + quoted words | every turn | 0.8 s |
-| 5 | `_is_identifier`, `_is_presence_check`, `_is_new_occurrence` | second looks before acting on an event | yes / no | when an event fires | ~0.8 s |
-| 6 | `said`, `_says_fact` | facts the reply states literally (access issue raised, staff training wanted), with the rep's words | multi-label + quoted words | most turns | 0.9 s |
+| 1 | `move` | what the reply does: answers, more_info, correction, question, off_topic, stop, resume, will_do; plus "also says more", "mentions a new patient" | 8-way + 2 flags | every turn | 0.8 s |
+| 2 | `waits` | is the rep still asking the bot to wait when the reply ends (today it reads the reply without the question - a known defect) | yes / no | every turn | ~0.8 s |
+| 3 | `asks_about` | if the rep asked a question: about the question, repeat, what has been recorded, other | 4-way | when move = question | ~0.8 s |
+| 4 | `events` | adverse event, product quality issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue | multi-label + quote | every turn | 0.8 s |
+| 5 | `_is_identifier`, `_is_presence_check`, `_is_new_occurrence` | second looks on an event | yes / no | when an event fires | ~0.8 s |
+| 6 | `said`, `_says_fact` | facts stated literally (access issue raised, staff training wanted), and a second look | multi-label + quote | most turns | 0.9 s |
 | 7 | `answers` | did the reply answer the question asked | ANSWERED / OTHER_SUBJECT | open questions | 0.9 s |
-| 8 | `_route_raw` | which later questions the reply already speaks to, with the words | list of (question id, quote) | when the reply says more | 1.0 s |
-| 9 | `_makes_pointless` | second look before a later question is skipped: would asking it add anything | TOLD_US / NOT_TOLD | per routed item | ~0.9 s |
+| 8 | `_route_raw` | which later questions the reply already speaks to, with the words | list of (question, quote) | when the reply says more | 1.0 s |
+| 9 | `_makes_pointless` | second look before a later question is skipped | TOLD_US / NOT_TOLD | per routed item | ~0.9 s |
 | 10 | `states_barrier` | does the text raise a barrier | yes / no | some sweeps | ~0.8 s |
-| 11 | `outcome` | which of a question's closed answers the reply states, with the proving words (e.g. proceeding / delaying / not starting / undecided; scheduled / not scheduled) | label from the question's own set, or none + quote | questions with outcomes | 0.9 s |
-| 12 | `identity` | doctor's name, last name (incl. spelled out), account, city/state, other physicians named | extracted fields | identity turns | ~0.9 s |
-| 13 | `match_reply` | the rep's reply to the roster match: confirms / same doctor, other place / other doctor / rejects / unclear, plus what differs | 5-way + fields | once per call | ~0.9 s |
-| 14 | `placement` | patients on the treatment pathway (U evaluating, B eligible, C in execution, M on treatment, D stopped), counts with the words that state them, flags | list of cases + counts + flags | opener, new patients | 0.9 s |
+| 11 | `outcome` | which of a question's closed answers the reply states, with the proving words | the question's own label, or none + quote | questions with outcomes | 0.9 s |
+| 12 | `identity` | doctor, last name (incl. spelled), account, city/state, other physicians | fields | identity turns; also on heard words (`engine.py`) | ~0.9 s |
+| 13 | `match_reply` | the reply to the roster match (5 verdicts) + what differs | 5-way + fields | once per call | ~0.9 s |
+| 14 | `placement` | patients on the pathway (U/B/C/M/D), counts with proof, flags | cases + counts + flags | opener, new patients | 0.9 s |
 | 15 | `_eligibility_established`, `_speaks_of_a_patient` | second looks on placements | yes / no | when placement finds B / U | ~0.8 s |
-| 16 | `_check` (faithfulness) | does a restatement add, change or attribute anything the rep did not say | FAITHFUL / CHANGES_OR_ADDS + attribution words | before every say-back and recap | 0.9 s |
-| 17 | `reflect` | the short spoken restatement ("Got it - the office is waiting on the approval.") | ≤14-word clause | when a question is skipped or re-asked | 1.7 s |
-| 18 | `summarise` | one-sentence restatement of a long answer for the recap | ≤20-word sentence | between turns | ~1 s |
-| 19 | `hear` (memory) | what the rep has already said, anywhere in the call, to one upcoming question: nothing / part / all, missing parts, the words, a restatement | label + quote + parts + text | per candidate question | 1.1 s |
+| 16 | `_check` (faithfulness) | does a restatement add, change or attribute anything | FAITHFUL / CHANGES_OR_ADDS | before every say-back, inside the memory path (`_speakable`), and the recap | 0.9 s |
+| 17 | `reflect` | the short spoken restatement | ≤14-word clause | on a skip or re-ask | 1.7 s |
+| 18 | `summarise` | one-sentence restatement of a long answer for the recap | ≤20-word sentence | between turns (off the latency path) | ~1 s |
+| 19 | `hear` (memory) | what the rep already said, anywhere in the call, to one upcoming question | nothing / part / all + quote + parts + text | per candidate question | 1.1 s |
 | 20 | premise reading (inside `hear`) | has the rep ruled out what the question presumes | STANDS / RULED_OUT + words | per candidate question with a premise | 0.9 s |
-| 21 | `_nothing_left`, `_rules_out` | second looks before a question is taken as answered or dropped | yes / no | when the memory proposes a skip | ~0.9 s |
+| 21 | `_nothing_left`, `_rules_out` | second looks before a question is taken or dropped | yes / no | when the memory proposes a skip | ~0.9 s |
+| 22 | `compliance.detect_adverse_event` (`callbot/debrief/service.py`, the adverse-event backstop) | fail-open safety net: regex plus a hosted LLM second opinion on every turn | yes / no | every turn | - |
 
-The large model (gpt-5.4) is used only offline: writing test scenarios and judging test calls. It is not on the call
-path and is out of scope here.
-
----
-
-## 4. Proposed models
-
-**The models are per kind of job, not per brand or role.** What varies by brand and role (the questions, what each
-asks for, the answer labels and their definitions, the events) lives in the tree file, one per (brand, role). The
-models take those as input rather than having them built in, the same way today's prompts do. Adding a brand or role
-means a new tree file and examples from it in the training data, not new models. Section 4.1 shows how the jobs below
-collapse into three served models.
-
-The jobs, one entry per kind of task: Six are encoders (BERT-family models that read text and output labels or mark spans; they do
-not generate text), one is a pair classifier for faithfulness, and one is a small generative model for the only text
-the bot writes.
-
-| Model | Type | Replaces (rows in section 3) | Output heads | Phase |
-|---|---|---|---|---|
-| **M1 reply act** | encoder, pair input (bot line, rep reply) | 1, 2, 3 | move (8), also_says_more, about_patients, waits, asks_about (4) | 1 |
-| **M2 events and facts** | encoder, multi-label + span tagging | 4, 5, 6 | 8 event labels, 2 facts (and their negations), word spans for each | 1 |
-| **M3 relevance** | cross-encoder (question text + what it asks for, candidate text) | 7, 8, 9, 10 | answered / partly / other subject; used as a scorer over every open question for routing, with a span | 1 |
-| **M4 outcome** | cross-encoder + span | 11 | the question's own outcome labels (about 30 labels across 13 questions) or none, plus the proving span | 1 |
-| **M5 identity and roster match** | encoder, span tagging + classification | 12, 13 | spans: doctor, last name, account, location, other physicians; first-and-last-name flag; match verdict (5) | 1 |
-| **M6 patient placement** | encoder, span tagging + per-span classification | 14, 15 | patient mention spans, phase per mention (U/B/C/M/D), count spans, flags (4) | 2 |
-| **M7 faithfulness** | cross-encoder (NLI style) | 16 | faithful / changes or adds; attributes-to-the-rep flag | 2 |
-| **M8 restatement** | small generative model, fine-tuned | 17, 18 (and the `restated` fields of 19, 20) | one short clause / one sentence | 2 |
-| **Memory** | stays on the hosted LLM | 19, 20, 21 | - | 3 |
-
-Notes on the choices:
-
-- **One model per kind of task, not one per method.** Several methods ask the same kind of question of different
-  inputs. M3 is the clearest case: "does this text speak to this question?" covers the answered check, routing, the
-  skip second look and the barrier check. Multi-head models (M1, M2, M5) share one encoder pass.
-- **Extraction instead of generation where the output must be the rep's words.** Today several readings return a
-  quote that the code then verifies against the reply (`_in_reply`, `_all_in`). A span-tagging model returns
-  positions in the reply, so the quote is the rep's words by construction.
-- **Label sets come from the tree.** Moves, events, flags, phases and outcomes are defined in the tree file. A model's
-  label set must be generated from it, so that adding an outcome to the tree is a retraining event, not a code
-  change. Outcome labels are per question: M4 takes the question as input and must choose among that question's
-  labels only.
-- **Placement is the one brand-specific job.** Its phases (U/B/C/M/D) follow INLEXZO's pathway (BCG failure,
-  insertion). Other brands have other pathways. Giving the model the tree's phase definitions as input keeps it
-  general; if that does not hold up, placement is the one head that may need per-pathway training.
-- **Suggested base models.** A ModernBERT or DeBERTa-v3 base or large encoder for M1-M7 (ModernBERT reads up to
-  ~8,000 tokens, which matters for the memory later). A 1-4B parameter instruction model for M8. These are starting
-  points to benchmark, not decisions.
-
-### 4.1 What is actually served: three models for all brands and roles
-
-M1-M6 are all encoders reading similar inputs. They share one backbone with a separate small output head per job and
-are served as one model.
-
-| Served model | Covers | Used for |
-|---|---|---|
-| **Reader** (one encoder, multi-head) | M1 reply act, M2 events and facts, M3 relevance, M4 outcome, M5 identity and roster match, M6 placement | every brand and role |
-| **Faithfulness checker** (pair classifier) | M7 | every brand and role |
-| **Restatement writer** (small generative model) | M8 | every brand and role |
-| hosted LLM, until phase 3 | the memory reading | every brand and role |
-
-Trade-off to decide (section 10): one shared backbone is cheaper to serve and learns from all jobs' data; separate
-models are easier to retrain one at a time. The heads can be split out later if one job needs its own schedule.
+Row 22 is a safety backstop and **stays hosted and unchanged in every configuration** (section 7.4). The large model
+(gpt-5.4) is used only offline (writing test scenarios, judging) and is out of scope.
 
 ---
 
-## 5. Context each model needs
+## 4. The two options, decided by a benchmark
 
-Some decisions need only the latest reply. Others need the question, what is already on record, or the whole
-conversation. Each model is trained and served with the same context the current prompt gives it.
+### Option A: one fine-tuned small LLM for all readings
 
-| Model | Input at inference |
+One small instruction model (roughly 3-8B parameters), fine-tuned with LoRA on (prompt, JSON answer) pairs from the
+logging replay (section 6.1), serving all readings behind the existing `Comprehender` interface, with prefix caching
+and batching (e.g. vLLM). Short JSON answers typically take about 50-150 ms per call.
+
+- Keeps the tree's text (questions, `asks_for`, label definitions) as prompt input, so a new outcome or event is a
+  data change, not a new output layer. This is what the design relies on today.
+- Covers every reading, including the memory and the restatements, with one dataset format.
+- Keeps prompts editable while the tree is still changing (section 9, readiness).
+
+### Option B: encoders for the simplest, hottest readings
+
+BERT-family encoders (read text, output labels or mark spans; they do not generate text), used only where option A
+is not fast or accurate enough. Candidates: `waits`, `move`, and span extraction for quotes (a span model returns
+positions in the reply, so a quote is the rep's words by construction).
+
+Rules if option B is used:
+
+- **Tree-specific labels are inputs, not fixed outputs.** For events, facts, outcomes and phases, pair the reply with
+  each label's definition and score every pair. Fixed output heads (8 moves, 8 events, 5 phases) would make every new
+  label a new output unit and a retrain.
+- **Second looks stay separate.** Each second look (rows 5, 9, 15, 21) is either kept as its own model / input, or
+  replaced by a calibrated threshold on the first model, and then shown not to bring back the error it was added for.
+  Merging a first reading and its second look into one head removes the independent check.
+- **A shared model needs a task indicator.** The relevance-style readings (rows 7-10) apply different criteria; pooling
+  their labels without saying which task an example is for trains on inconsistent targets.
+- One encoder pass is shared only where the input is the same (the reply). Pair models (question or label definition +
+  text) need one pass per pair; routing scores every open question - plan the batching.
+
+### The benchmark
+
+A two-week spike, after the prerequisites in section 9 exist: option A against the hosted gpt-5.4-mini, and option B
+for `waits` / `move` / quote spans, all scored on the gold set (section 7.1). Decide from that. Do not build per-model
+datasets for option B before the spike.
+
+### What stays hosted in every option
+
+- The adverse-event backstop (row 22).
+- `summarise` (row 18): it runs between turns, so moving it gains no latency.
+- The large model's offline jobs.
+
+### The restatement (rows 17, 16)
+
+Before training a restatement writer, test the fallback that already exists: an extractive say-back of the rep's own
+words (a span, not generated text), with the domain team. If a trained writer is kept, the faithfulness checker must be
+trained and evaluated on that writer's actual outputs, and its threshold set for high precision on FAITHFUL (its
+fallback, the rep's own words, is safe).
+
+---
+
+## 5. Context each reading needs
+
+Each model is trained and served with exactly the context the production reading gets. The logging replay (section
+6.1) captures it; builders must not reconstruct it independently.
+
+| Reading | Input at inference |
 |---|---|
-| M1 | the bot's last line (the question), the rep's reply, a short summary of what is on record (a correction only makes sense against something said earlier) |
-| M2 | the rep's reply, the events already followed up in this call and their words (to tell a new adverse event from the same one mentioned again) |
-| M3 | the question's wording and its `asks_for` text from the tree, and the candidate text (the reply, or earlier words being checked) |
-| M4 | the question's wording, its outcome labels and their definitions, the reply |
-| M5 | the question and the reply; for the roster match, the doctor, account and place that were offered |
-| M6 | the reply and the patients already on record (so "the second one is now scheduled" updates the right patient) |
-| M7 | the rep's words and the restatement |
-| M8 | the rep's words to restate; for the recap, the question's topic |
-| Memory | the whole conversation so far, the question, its `asks_for`, its `premise` and its parts |
+| reply act (`move`, `waits`, `asks_about`) | the bot's last line, the rep's reply, a short summary of what is on record, the question's topic |
+| events and facts | the reply, the events already followed up in this call with their words |
+| relevance (`answers`, routing, second look) | the question's wording, its `asks_for` and parts, the candidate text, and which task |
+| outcome | the question's wording, its labels and their definitions, the reply |
+| identity / roster match | the question and the reply; for the match, what was offered |
+| placement | the reply and the patients already on record |
+| faithfulness | the rep's words and the restatement |
+| restatement | the rep's words; for the recap, the question's topic |
+| memory | the whole conversation, the question, its `asks_for`, `premise` and parts |
 
-Most history is carried by the structured record, not by the model: the engine passes each model the slice it needs.
-The memory is the one job that needs the whole conversation. Two options for phase 3:
-
-- a long-context encoder over the whole conversation (a debrief script is about 400 words at the median and 590 at
-  most; live calls with talkative reps run longer, but typically within 1,500-3,000 tokens), or
-- evidence first, then decision: M3 scores each of the rep's past sentences against the question, and a small
-  classifier decides nothing / part / all from the top-scoring sentences.
+Most history is carried by the structured record; the engine passes each reading the slice it needs. The memory needs
+the whole conversation: a debrief script is about 400 words at the median, 590 at most; live calls with talkative reps
+run longer, typically within 1,500-3,000 tokens.
 
 ---
 
-## 6. Training data
+## 6. Data
 
-### What exists
+### 6.1 Phase 0: the logging replay (built once, in `callbot/`)
 
-| Source | Location | Size | Use |
-|---|---|---|---|
-| Domain team's scripted calls | `../feedbacks/generated_os_training_transcripts_14k.xlsx` (loaded by `callbot.debrief.corpus.load_corpus`) | 1,407 calls, 19,945 bot turns, 19,945 rep turns; split dev 281 / held-out 1,126 | question-reply pairs; every bot turn maps to a tree question (`callbot/debrief/inventory.py`) |
-| Test banks (written by the large model) | `.debrief_cache/*_bank.json` | answers 469; outcome 278 dev / 267 sealed; identity 108 / 108; filing (routing second look); facts 4 x 247; off-script 2 x 8 kinds x 14 | evaluation, and training for the dev halves only |
-| Domain team review calls | `../feedbacks/` and `../feedbacks/feedback*/` (`.md` + `.json` exports; the later ones carry per-turn readings) | 11 calls so far | the hardest real cases; evaluation first, training with care |
-| Domain labelling sheets | `docs/nbq/labelling/` (`bot_lines.csv`, `skip_candidates.csv`) | exported for the domain team | human labels for skips and bot lines once returned |
-| Live gate transcripts | produced by `apps/live_judge_eval` | 12-24 calls per run | off-script rep behaviour written by the large model |
+The reading cache (`.debrief_cache/readings.<model>.jsonl`, about 140,000 entries) stores only a hash of the prompt
+and the answer, so it cannot be used for training. Phase 0 is:
 
-### What does not exist yet
+1. a logging hook in `Comprehender._call_model` that writes (method, full prompt, structured inputs, output, model,
+   tree version) to a file, with redaction applied before storage (section 10);
+2. a replay driver that runs the **real engine** (`DebriefEngine`) over the domain scripts, the off-script suites and
+   generated calls, so every input is produced by production code.
 
-- **Input-output pairs for each reading.** The on-disk reading cache (`.debrief_cache/readings.<model>.jsonl`, about
-  140,000 entries for gpt-5.4-mini) stores only a hash of the prompt and the answer. It cannot be used for training as
-  it is.
-- **Step 1 is a logging replay:** add a hook in `Comprehender._call_model` that writes (method, inputs, output) to a
-  file, then replay the domain scripts, the dev test banks and the off-script suites through gpt-5.4-mini. This
-  produces a labelled set for every reading in section 3 with the exact inputs the model will see live.
+Every dataset is generated from this log. This removes train/serve skew (eight builders reconstructing inputs eight
+ways). The prototype builders written on 2026-09-26 (`training/build_m*.py`, stopped after this review) are kept only
+as references for label rules and perturbations.
 
-### Cautions
+### 6.2 What exists, and what it is worth
 
-1. **Distilled labels cap accuracy at the teacher.** A model trained only on gpt-5.4-mini's readings learns its
-   mistakes. To beat it, part of the labels must be checked by people: the domain team's labelling sheets, and the
-   cases from their reviews where the correct reading is known.
-2. **The scripts are clean; real reps are not.** Every failure in the latest domain review came from behaviour the
-   scripts never contain: "sure" to a spelling request (94 of 95 scripted replies spell the name at once), a question
-   back to the bot (the scripts contain none except "are you there?"). Training data must include off-script replies:
-   the domain review calls, the live-gate transcripts, and generated variants.
-3. **Never train on sealed sets.** The `sealed` halves of the test banks and live scenarios are for reporting only.
-   Keep them out of training so the comparison with gpt-5.4-mini stays honest.
-4. **Class imbalance.** Events such as adverse events and patient identifiers are rare and safety-relevant. Report
-   recall on them separately; do not let overall accuracy hide a missed adverse event.
-
----
-
-## 7. How a model is judged
-
-A model replaces its hosted call only if it matches or beats gpt-5.4-mini on held-out data, with the costly errors
-counted separately.
-
-### Per-model evaluation
-
-| Model | Existing eval | Errors that matter most |
+| Source | Size | What it is worth |
 |---|---|---|
-| M1 | off-script suites (`apps/deviation_eval`, `apps/deviation_random`) | a false "hold on" (the call pauses), "sure" read as an answer, a correction missed |
-| M2 | off-script suites; adverse-event cases | a missed adverse event or patient identifier (safety); a false one (noise to the safety team) |
-| M3 | `apps/answers_eval`, `apps/filing_eval` | a wrong skip (a question lost from the log) |
-| M4 | `apps/outcome_eval` (dev / sealed) | an invented outcome (a claim the rep never made) |
-| M5 | `apps/identity_eval` (dev / sealed) | the visit logged against the wrong doctor or account |
-| M6 | placement cases from the scripts and reviews | a patient placed as eligible or on treatment without the rep saying so |
-| M7 | `apps/recap_eval` | an unfaithful restatement accepted |
-| M8 | `apps/recap_eval`, faithfulness pass rate | restatements that fail M7 (the bot then falls back to the rep's words) |
+| Domain team's scripted calls (`../feedbacks/generated_os_training_transcripts_14k.xlsx`) | 1,407 calls, 19,945 rep turns - but only **2,384 distinct rep replies** after lower-casing, removing punctuation and replacing digits; single lines repeat up to 3,148 times; 92.7% of dev-split replies appear verbatim in the held-out split | a small, clean, on-script set; LLM-generated; **all INLEXZO / OS** |
+| Adverse events in the scripts | **0** rep turns | none; every adverse-event example so far would be generated |
+| Patient identifiers in the scripts | 51 turns, all the literal string `[REDACTED]` | not realistic; `events()` already handles that string |
+| Test banks (`.debrief_cache/*_bank.json`), written by the large model | answers 469; outcome 278 / 267; identity 108 / 108; filing; facts; off-script | used by the gates - see 6.4 before using any for training |
+| Domain team review calls (`../feedbacks/`) | 11 calls, **101 rep turns**, 1 adverse event | the only human-grounded material; too small to decide a swap on its own |
+| Domain labelling sheets (`docs/nbq/labelling/`) | exported, not yet returned | human labels once returned |
 
-### System-level gates (run after any model is swapped in)
+### 6.3 Rules for building datasets
 
-- `python -m callbot.apps.replay_eval --system policy --split dev` - next-question agreement with the domain
-  scripts. Current: 91.1% strict, 96.6% counting skips the domain team approved.
-- `python -m callbot.apps.deviation_eval --repeats 3` - hand-written off-script cases. Current: 145/150.
-- `python -m callbot.apps.live_judge_eval --set sealed --n 12` (two runs) - unseen calls played by the large model,
-  every bot line judged. Current: 4.9-5.4% of lines state something the rep never said, 8.5-9.0% ask for something
-  already given.
-- The domain team's review calls as scripts: `python -m callbot.apps.nbq run docs/nbq/scripts/domain6_*.txt`.
-- `python -m callbot.apps.latency_profile` for per-turn time, and `python -m callbot.apps.load_check` for
-  concurrency (no model needed).
+- **Deduplicate before splitting.** Normalise replies (lower case, no punctuation, digits replaced), cluster near
+  duplicates (e.g. MinHash), and keep every copy of a cluster in one split. Report test results on replies never seen
+  in training.
+- **Label provenance, with distinct names.** `domain_reviewer` (a person on the domain team), `engineer_seed` (written
+  by an engineer or an agent), `rule_structural` (derived from script structure or a guaranteed perturbation),
+  `teacher` (gpt-5.4-mini), `third_opinion` (another model). **Only `domain_reviewer` labels count as gold.**
+- **Generator and teacher from different families.** Generate part of the off-script training data, and all
+  generated test data, with a model from another family (another vendor or an open model) and from human-written
+  seeds. Report results separately on generated and non-generated items.
+- **ASR noise.** Production input will be speech recognition output: no punctuation, "in lexo" for INLEXZO, numbers as
+  words, disfluencies, cut-off endings. Add a noise channel (text to speech to the chosen ASR, plus rule-based
+  perturbations) and test on ASR-transcribed items. Expect retraining once real ASR output exists.
+- **Spend on diversity, not volume.** Teacher calls go to off-script, rare, hard and ASR-style items, not to repeats of
+  on-script answers.
 
-Numbers from a single live-gate run vary by several points; compare over at least two runs, and read the flagged
-lines, not just the rate.
+### 6.4 Data that is never used for training (held by the lead)
+
+The final swap decision uses only these plus the gold set (7.1). Builders never see them.
+
+- the sealed halves of every bank and the sealed live scenarios;
+- the `deviation_eval` hand cases;
+- the `docs/nbq/scripts/domain*.txt` scripts (replays of the review calls);
+- one live-gate dev file;
+- the domain team's review calls.
+
+The corpus dev split is what the current prompts were tuned on; results there favour the teacher and are reported as
+such, not used to decide.
 
 ---
 
-## 8. Serving and integration
+## 7. How a replacement is judged
 
-- **Hardware:** one GPU serves all encoders; they are small (roughly 100-400M parameters each). The generative model
-  (M8) needs its own memory budget.
-- **Interface:** each model is served behind the same method it replaces in `Comprehender`
-  (`move`, `events`, `answers`, `outcome`, ...), with the same return type. The engine, the policy and the tree do not
-  change. A setting per reading chooses between the hosted LLM and the in-house model, so each can be switched and
-  rolled back independently.
-- **Latency target:** a turn's reading in 0.1-0.3 s for phases 1 and 2, plus about 1 s for the memory reading until
-  phase 3. The current `read` runs readings in two parallel waves; with millisecond models the waves can be simplified.
-- **Offline tests:** `pytest` (625 tests) runs with a mock model and needs no GPU. Each in-house model needs a small
-  fixture test with fixed inputs and expected labels.
+### 7.1 The gold set
 
-### 8.1 Scalability
+A test set labelled by people on the domain team, independent of both the teacher and the candidate model:
+deduplicated, including off-script behaviour, ASR-noised items and multi-brand items once a second tree exists. Both
+the hosted model and the candidate are scored against it, item by item.
 
-The models are designed to scale in four directions. For each, what makes it scale and what has to hold.
+Size it per costly class. With zero errors observed in n items, the 95% upper bound on the error rate is about 3/n; to
+show a miss rate under 1% on adverse events needs about 300 real positives.
 
-**More brands and roles.** The number of models does not grow. Each (brand, role) has its own tree file, and the
-models read the tree's questions, labels and definitions as input (section 4). Adding one is a new tree file plus
-examples from it in the training data and a retraining run - no new model, no code change. What has to hold: the
-training data covers more than one tree, and each new tree is added to the evaluation sets before it goes live.
-Placement is the one job tied to a treatment pathway (section 4, notes).
+Until the gold set exists, the only honest claim is "agrees with the teacher X% of the time". A teacher-labelled test
+set cannot show a candidate beating the teacher.
 
-**More calls at the same time.** The models are stateless: each request carries its own input (the reply, the
-question, the slice of the record it needs), and the call state stays in the engine. So model servers can be
-replicated behind a load balancer, and requests from many calls can be batched on one GPU - encoders are well suited
-to batching. What has to hold: the batching window stays small enough to keep the per-turn target (section 8), and
-capacity is measured, not assumed. `python -m callbot.apps.load_check` already measures the service under concurrent
-calls without a model (current result with the hosted LLM: no call hangs up to 32 at once; turns slow from about
-1.5 s at 4 calls to 3-5 s at 32). Point it at the in-house models once they exist to size the GPUs.
+### 7.2 Metrics and the decision rule
 
-**More jobs.** A new kind of reading is a new output head on the shared reader (section 4.1), trained on its own
-labels, without retraining the others from scratch. A job that needs its own release schedule can be split into its
-own model.
+- **Paired comparison** on the same items (McNemar test; bootstrap confidence intervals resampling by call).
+- **Pre-registered non-inferiority margins per costly class**: a wrong skip, an invented outcome, a missed adverse
+  event or identifier, a false "hold on", the visit logged against the wrong doctor, a patient placed as eligible
+  without the rep saying so, an unfaithful restatement accepted.
+- **A minimum number of positives per class** before a gate may pass.
+- **Calibration**: temperature scaling on validation data; report the calibration error.
 
-**Tree changes over time.** Because labels come from the tree, a new question, outcome or event is a data change
-followed by retraining and re-running the evaluations in section 7. This needs a defined trigger and pipeline (open
-question 4, section 10).
+### 7.3 Cascade, shadow mode, monitoring
 
-**Limits outside the models.** Scaling the models does not scale the whole service. Today the service keeps each
-call's state, and what it remembers between visits, in the running process, so it runs as one instance
-(`docs/FASTAPI.md`, "Before real users reach it"). Running several instances needs that state in shared storage; the
-state document is already the format the SQL store backends persist, so this is a configuration and deployment task,
-not a model task.
+1. **Thresholds from a cost matrix** per class (one extra question costs far less than a wrong skip).
+2. **Cascade**: accept confident answers; send uncertain ones to the hosted model. Report error against coverage at the
+   chosen thresholds.
+3. **Shadow mode**: run the candidate alongside the hosted readings on real calls, log disagreements, and have the
+   domain team adjudicate a sample.
+4. **Switch** only after shadow mode, and keep a sampled hosted comparison (e.g. 5% of calls) as a drift monitor.
+
+### 7.4 Safety
+
+- The adverse-event backstop (row 22) stays hosted and unchanged, after every turn, in every configuration.
+- No trained model becomes the deciding detector for adverse events or patient identifiers until there is a set of
+  real reports written by pharmacovigilance / safety staff with enough positives (7.1). Until then a trained events
+  model can only run in a cascade, with its threshold set for recall.
+
+### 7.5 System-level gates (after any swap)
+
+- `python -m callbot.apps.replay_eval --system policy --split dev` (current: 91.1% strict, 96.6% counting approved skips)
+- `python -m callbot.apps.deviation_eval --repeats 3` (current: 145/150)
+- `python -m callbot.apps.live_judge_eval --set sealed --n 12`, **at least four runs** (current, two runs: 4.9-5.4% of
+  lines state something the rep never said, 8.5-9.0% ask for something already given). The judge is from the same
+  family as the teacher; do not read it as independent.
+- `python -m callbot.apps.nbq run docs/nbq/scripts/domain6_*.txt`
+- `python -m callbot.apps.latency_profile` and `python -m callbot.apps.load_check`
+
+---
+
+## 8. Latency: the critical path
+
+Per-call time does not decide the turn time; the chain of dependent calls does. Measured today:
+
+- **The memory is a chain**: the heard reading (~1.1 s), then `_nothing_left` (~0.9 s) when it proposes a skip, then
+  the faithfulness check inside `_speakable` (~0.9 s) - about 2-3 s in sequence, not 1 s. The engine may also call
+  `identity` on the heard words.
+- **`reflect` then its faithfulness check** (1.7 s + 1.0 s) is the longest chain inside `read`.
+- Today the memory is partly hidden because it is started early (`hear_ahead`) while `read` is slow. If `read` drops
+  to about 50 ms, that overlap disappears and the memory is fully exposed.
+- The voice loop (ASR, end-of-speech detection, TTS) is not built. End-of-speech detection alone typically costs
+  300-700 ms.
+
+**Before training anything**: measure the critical path per turn type (opener, after a pause, a skip or say-back, a
+plain answer) with `latency_profile`, replacing hosted calls with fake ~20 ms calls (the `load_check` approach).
+Expect a small gain from moving only the simple readings on turns that touch the memory. Latency is not, by itself, a
+reason to move the simple readings before the memory.
+
+### 8.1 Serving
+
+- **Interface**: each replacement is served behind the method it replaces in `Comprehender`, with the same return
+  type; the engine, policy and tree do not change. A setting per reading chooses hosted, in-house, or cascade.
+- **Hardware**: one GPU for option A (a 3-8B model with LoRA adapters) or for the encoders; size it with `load_check`.
+- **Offline tests**: `pytest` (625 tests) runs with a mock model and no GPU; each in-house model needs a fixture test.
+
+### 8.2 Scalability
+
+- **More calls at the same time.** The models hold no call state (each request carries its input; the call state is
+  in the engine), so model servers replicate behind a load balancer and batch on one GPU. Capacity is measured with
+  `load_check` (current, hosted: no call hangs up to 32 at once; turns slow from about 1.5 s at 4 calls to 3-5 s at 32).
+- **More brands and roles.** The number of models does not have to grow, provided the tree's labels and definitions
+  are inputs (option A, or the paired design in option B). But all training data today is INLEXZO / OS, so
+  **generalisation to a new tree is unproven; per (brand, role) retraining should be expected** until it is measured:
+  hold out whole questions and outcomes from training and score on them, and build a second tree (e.g. the Tremfya /
+  IS product in `data/jnj.py`) with scripts before claiming it.
+- **More jobs.** Option A: a new reading is a new prompt plus data. Option B: a new pair task or a new model.
+- **Limits outside the models.** The service keeps call state and between-visit memory in one process, so it runs as
+  one instance (`docs/FASTAPI.md`). Several instances need that state in shared storage (the state document is the
+  format the SQL store backends persist): a deployment task, not a model task.
 
 ---
 
 ## 9. Phases
 
-| Phase | Models | Why this order | Exit criteria |
-|---|---|---|---|
-| 0 | logging replay | no training data without it | a labelled set per reading, with inputs as seen live |
-| 1 | M1, M2, M3, M4, M5 | run on every turn (largest latency gain); most data; label sets fixed by the tree | each at or above gpt-5.4-mini on its eval, costly errors not worse; system gates unchanged or better |
-| 2 | M6, M7, M8 | errors go into the clinical log; need more human-checked labels | as above, plus faithfulness pass rate at or above today's |
-| 3 | memory | the judgement the design rests on; the hardest task | beats gpt-5.4-mini on a labelled set checked by the domain team |
+| Phase | Work | Exit criteria |
+|---|---|---|
+| 0a | Logging replay in `callbot/` (6.1), with redaction | every reading logged with its full input, produced by the real engine |
+| 0b | Gold set (7.1): domain team labels, deduplicated, off-script and ASR-noised items | per-class sizes agreed and reached |
+| 0c | Critical-path latency measurement (section 8) | per-turn-type critical path known, with fake fast models |
+| 0d | Governance answers (section 10) | data use, redaction, retention, validation route agreed |
+| 1 | Two-week spike: option A vs option B vs hosted, on the gold set | a decision, with paired results per costly class |
+| 2 | Build the chosen option for the readings that pass; cascade + shadow mode | non-inferior per class; system gates unchanged or better; shadow disagreements adjudicated |
+| 3 | The memory reading (if option B was chosen for the rest) | beats gpt-5.4-mini on the gold set's memory items |
+
+**Readiness criterion.** The tree still changes (draft wordings awaiting approval; new moves and `asks_for` texts in the
+last review). Moving a reading into a trained model turns each prompt fix into data, retraining and re-running the
+gates. Move a reading only after its labels have been stable for an agreed period (e.g. no new moves, events or
+outcomes for four weeks), or use option A, which keeps prompts editable.
 
 ---
 
-## 10. Open questions for the DS team
+## 10. Governance, cost and people
 
-1. Base models: which encoder family and size, and which small generative model for M8, given the GPU available.
-2. One multi-task encoder for M1-M6 (section 4.1), or separate models? One is cheaper to serve and shares data;
-   separate ones are easier to retrain when the tree changes.
-6. Other brands and roles: which trees exist or are planned, so the training data covers more than INLEXZO / OS from
-   the start. With only one tree in training, "general across brands" is an assumption, not a measurement.
-3. How many human-checked labels are needed per model to beat the teacher, and how to get them from the domain team
-   without a large labelling effort (active learning on the disagreements between the model and gpt-5.4-mini is one
-   option).
-4. Retraining trigger: the tree will change (new questions, outcomes, events). Define how a tree change maps to
-   retraining and re-evaluation.
-5. Monitoring in production: which readings to log and sample for review, so drift on real reps is caught.
+- **Data**: the logging replay and any production logs hold rep speech with adverse events and possibly patient
+  information. Required: redaction before storage (`_names_a_patient` in `service.py` is a narrow pattern that runs only
+  at write time); a check that every adverse event in any log was reported to the safety queue; retention and access
+  rules; ownership of the J&J transcripts; whether training on production calls is permitted.
+- **Validation**: a model that influences adverse-event routing in a pharma system may fall under computerised-system
+  validation. Ask QA / regulatory before phase 2.
+- **Versioning**: tie each model version to the tree version (hash) and the data build, and write the reading model's
+  version into each logged Interaction for audit.
+- **Cost**: a GPU (always-on or autoscaled), engineering and labelling time, against current hosted spend. Estimate
+  hosted volume from logged calls per month.
+- **People**: who labels, how much of their time, turnaround. The labelling sheets exported to the domain team have
+  not come back yet.
+
+---
+
+## 11. Open questions for the DS team
+
+1. Option A: which base model and size fits the GPU, and what per-call latency does it reach with batching?
+2. Option B: which encoder family, and does a paired (label definition + text) design hold up for events and outcomes?
+3. Gold set: the per-class sizes, and how to get them from the domain team with the least effort (e.g. active learning
+   on disagreements between the candidate and gpt-5.4-mini).
+4. Retraining trigger: how a tree change maps to retraining and re-evaluation.
+5. Monitoring in production: the sampled hosted comparison, which readings to log, how drift is reviewed.
+6. Other brands and roles: which trees exist or are planned, so training and testing cover more than INLEXZO / OS.
+7. ASR: which recognizer will be used, so the noise channel matches it.
+
+---
+
+## 12. Independent review (2026-09-26): findings and what changed
+
+All accepted. The two strongest factual claims were re-measured before accepting: 2,384 distinct rep replies in
+19,945 turns, 92.7% of dev-split replies verbatim in the held-out split, 0 adverse events, 1,407 of 1,407 calls
+INLEXZO / OS.
+
+| # | Severity | Finding | Change |
+|---|---|---|---|
+| 1 | critical | The corpus is ~88% duplicates; split-by-call measures memorisation | dedupe and cluster before splitting; report on unseen replies (6.3) |
+| 2 | critical | A teacher-labelled test set cannot show a candidate beating the teacher; 101 human-grounded turns | gold set labelled by people; paired tests (7.1, 7.2) |
+| 3 | critical | The planned training data overlaps the gates used to approve a swap | frozen list of never-trained data held by the lead (6.4) |
+| 4 | critical | No real adverse-event or identifier data | backstop stays hosted; no trained deciding detector until real positives exist (7.4) |
+| 5 | major | Latency claims ignored the critical path (memory chain, overlap, voice loop) | measure per turn type before training (8) |
+| 6 | major | A single fine-tuned small LLM may be the better first bet | option A vs B benchmark (4) |
+| 7 | major | No calibration, thresholds or hosted fallback | calibration, cost-based thresholds, cascade, shadow mode, drift sampling (7.3) |
+| 8 | major | Merging second looks into one head removes independent checks | second looks stay separate or are proven by threshold; task indicator (4) |
+| 9 | major | "General across brands" is not true with fixed heads and one tree | labels as inputs; leave-questions-out; second tree; per-brand retraining expected (4, 8.2) |
+| 10 | major | Training text is typed and LLM-written; production will be ASR | ASR noise channel and ASR test set (6.3) |
+| 11 | major | Generator, teacher and judge are one model family | other-family generation for test; separate reporting (6.3, 7.5) |
+| 12 | major | Agent-written labels looked like human labels | distinct provenance names; only domain reviewers are gold (6.3) |
+| 13 | major | Builders skipped Phase 0; eight input reconstructions | one logging replay through the real engine (6.1) |
+| 14 | major | Restatement writer and checker errors are correlated; `summarise` gains nothing | `summarise` stays hosted; test extractive say-back first; train the checker on the writer's outputs (4) |
+| 15 | major | Trained heads slow the fix loop while the tree changes | readiness criterion; option A keeps prompts editable (9) |
+| 16 | major | Governance, validation, versioning, cost, people missing | section 10 |
+| 17 | minor | No non-inferiority margins or power | pre-registered margins, minimum positives, ≥4 live-gate runs (7.2, 7.5) |
+| 18 | minor | Document errors (numbering, shared-pass claim, budget focus) | fixed |

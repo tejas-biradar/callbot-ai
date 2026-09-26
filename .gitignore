@@ -78,3 +78,6 @@ nbq_exports/
 
 # debrief core: cached model readings of the domain scripts (apps/replay_eval)
 .debrief_cache/
+
+# derived training data: built from domain transcripts, never committed (docs/SLM_PLAN.md section 10)
+training_data/
