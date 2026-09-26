@@ -1976,3 +1976,43 @@ def test_the_feedback6_tree_authoring_is_sound(tree, inv):
             assert not w.endswith("?") and w.format(**slots), (nid, w)      # a clarification states, never asks
     assert eng._bridge("go_ahead") in ("Go ahead.", "Please go ahead.")
     assert eng._bridge("clarify_plain", topic="the planned site") == "I mean the planned site."
+
+
+def test_the_reading_log_records_every_reading_with_its_full_input_and_is_off_by_default(tree, tmp_path):
+    """Phase 0 of docs/SLM_PLAN.md: in-house models are trained on (input, output) pairs logged from the real engine, so
+    training matches production. The log must carry the full prompt, the task, the call it belongs to (also for
+    readings run in the pool), mark a failed call - and write nothing unless switched on."""
+    import json
+
+    from callbot.debrief.comprehend import LOG_CONTEXT, Comprehender
+
+    class Model:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            if response_model is None:
+                return "Noted - the ASC has no buy-and-bill process yet"
+            if response_model.__name__ == "MoveReading":
+                raise RuntimeError("quota")                 # a failed call must be marked, never look like a label
+            return json.dumps({})
+
+    comp = Comprehender(Model(), tree, cache_path=None)
+    comp.waits("hold on a second")                          # off by default: nothing is written anywhere
+    log = tmp_path / "readings.jsonl"
+    comp.log_path = str(log)
+    token = LOG_CONTEXT.set({"source": "script", "source_id": "42", "turn": 3})
+    try:
+        comp.waits("hold on a second")
+        comp.move("Any barriers?", "no", "", "barriers")
+        comp._pool.submit(comp.waits, "one moment").result()   # a reading run in the pool keeps its call context
+        comp.reflect("The ASC has no buy-and-bill process yet.")
+    finally:
+        LOG_CONTEXT.reset(token)
+    rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    tasks = [r["task"] for r in rows]
+    assert tasks.count("waits") == 2 and "move" in tasks and "reflect" in tasks
+    assert all(r["source"] == "script" and r["source_id"] == "42" and r["turn"] == 3 for r in rows)
+    waits = next(r for r in rows if r["task"] == "waits")
+    assert "hold on a second" in waits["user"] and waits["system"] and waits["schema"] == "OutcomeReading" and not waits["failed"]
+    assert next(r for r in rows if r["task"] == "move")["failed"] is True
+    assert next(r for r in rows if r["task"] == "reflect")["output"]["text"].startswith("Noted")
