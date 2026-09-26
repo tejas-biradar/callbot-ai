@@ -30,8 +30,7 @@ All 1,407 scripts are INLEXZO/OS, and they are on-script by design. In the scrip
 
 A model trained only on the scripts would learn that reps always answer, and the domain review found the opposite.
 
-`generate_offscript.py` asks a model from a different family (MiniMax-M3, not the OpenAI teacher) to write rep lines in
-context. For each line, the generator is shown:
+`generate_offscript.py` asks a generator model (`--generator`, MiniMax-M3 by default) to write rep lines in context. For each line, the generator is shown:
 
 - the last four turns of a held-out script;
 - the question just asked, and the scripted answer to it;
@@ -50,8 +49,14 @@ are tagged `prefix_until` and skipped by the builder, since the script log alrea
 
 ## How items are labelled
 
-Every label is the teacher's reading: gpt-5.4-mini, or the memory model in `.env`, through the production prompts. The
-label source is `label_source: "teacher"`.
+Every label is the teacher's reading: the reader models set in `.env` (CLASSIFIER and MEMORY), through the
+production prompts. The label source is `label_source: "teacher"`, and each item records `teacher_model`. The current
+build uses MiniMax-M3 as teacher. OpenAI is used only for validation runs.
+
+The generator and the teacher are currently the same model (MiniMax-M3). SLM_PLAN 6.3 asks for generation from a
+different family than the teacher, so the teacher does not grade its own writing. The behaviour check below partly
+covers this, because it compares the teacher's reading against what the line was written to do. Before the gold set is
+built, the lines should also be generated from a second family.
 
 - Teacher labels are training material. They cannot show that a model is better than the teacher; only the gold set
   can (SLM_PLAN 7.1).
