@@ -80,7 +80,9 @@
    "only_after": [
     "challenge_sweep",
     "challenge_sweep_besides",
-    "account_challenges"
+    "account_challenges",
+    "account_barrier_1",
+    "account_barrier_2"
    ]
   },
   "adverse_event": {
@@ -396,6 +398,36 @@
   "id_name": {
    "asks_for": "the visited doctor's FIRST and LAST name, both",
    "premise": ""
+  },
+  "account_barrier_1": {
+   "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
+   "premise": "",
+   "answered_by_outcome": true,
+   "after_heard": [
+    "Where does that stand now?"
+   ],
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the item on the account's file: {barrier_1}, logged {barrier_1_when}.",
+     "I mean the item on the account's file: {barrier_1}."
+    ]
+   }
+  },
+  "account_barrier_2": {
+   "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
+   "premise": "",
+   "answered_by_outcome": true,
+   "after_heard": [
+    "And where does that one stand now?"
+   ],
+   "clarify": {
+    "draft": true,
+    "say": [
+     "I mean the item on the account's file: {barrier_2}, logged {barrier_2_when}.",
+     "I mean the item on the account's file: {barrier_2}."
+    ]
+   }
   }
  },
  "frame": [
@@ -682,6 +714,110 @@
    "needs": [
     "event:vague_process_issue"
    ]
+  },
+  {
+   "id": "account_barrier_1",
+   "level": 2,
+   "topic": "an update on the barrier documented at this account",
+   "ask": [
+    "Earlier you logged {barrier_1}. Any update on that from this visit?",
+    "Earlier you logged {barrier_1}. Any update on that from {dr}?",
+    "The account file notes {barrier_1}. Any update on that from this visit?",
+    "The account file notes {barrier_1}. Any update on that from {dr}?"
+   ],
+   "informs": [],
+   "outcomes": {
+    "resolved": "the rep says the barrier is resolved now",
+    "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
+    "still_open": "the barrier is still there (with or without what changed)",
+    "no_update": "there is no update: it did not come up, the rep did not get to it, or does not know",
+    "disputed": "the rep says it was never an issue at this account, or the record is wrong"
+   },
+   "needs": [
+    "barrier:1"
+   ],
+   "builds_on": {
+    "Earlier you logged {barrier_1}. Any update on that from this visit?": {
+     "assumes": "this rep logged it; it is about the account",
+     "needs": [
+      "barrier:1_mine",
+      "not:barrier:1_doctor"
+     ]
+    },
+    "Earlier you logged {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "this rep logged it; it is about this doctor",
+     "needs": [
+      "barrier:1_mine",
+      "barrier:1_doctor"
+     ]
+    },
+    "The account file notes {barrier_1}. Any update on that from this visit?": {
+     "assumes": "someone else logged it; it is about the account",
+     "needs": [
+      "not:barrier:1_mine",
+      "not:barrier:1_doctor"
+     ]
+    },
+    "The account file notes {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "someone else logged it; it is about this doctor",
+     "needs": [
+      "not:barrier:1_mine",
+      "barrier:1_doctor"
+     ]
+    }
+   }
+  },
+  {
+   "id": "account_barrier_2",
+   "level": 2,
+   "topic": "an update on the barrier documented at this account",
+   "ask": [
+    "Also, earlier you logged {barrier_2}. Any update on that from this visit?",
+    "Also, earlier you logged {barrier_2}. Any update on that from {dr}?",
+    "The account file also notes {barrier_2}. Any update on that from this visit?",
+    "The account file also notes {barrier_2}. Any update on that from {dr}?"
+   ],
+   "informs": [],
+   "outcomes": {
+    "resolved": "the rep says the barrier is resolved now",
+    "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
+    "still_open": "the barrier is still there (with or without what changed)",
+    "no_update": "there is no update: it did not come up, the rep did not get to it, or does not know",
+    "disputed": "the rep says it was never an issue at this account, or the record is wrong"
+   },
+   "needs": [
+    "barrier:2"
+   ],
+   "builds_on": {
+    "Also, earlier you logged {barrier_2}. Any update on that from this visit?": {
+     "assumes": "this rep logged it; it is about the account",
+     "needs": [
+      "barrier:2_mine",
+      "not:barrier:2_doctor"
+     ]
+    },
+    "Also, earlier you logged {barrier_2}. Any update on that from {dr}?": {
+     "assumes": "this rep logged it; it is about this doctor",
+     "needs": [
+      "barrier:2_mine",
+      "barrier:2_doctor"
+     ]
+    },
+    "The account file also notes {barrier_2}. Any update on that from this visit?": {
+     "assumes": "someone else logged it; it is about the account",
+     "needs": [
+      "not:barrier:2_mine",
+      "not:barrier:2_doctor"
+     ]
+    },
+    "The account file also notes {barrier_2}. Any update on that from {dr}?": {
+     "assumes": "someone else logged it; it is about this doctor",
+     "needs": [
+      "not:barrier:2_mine",
+      "barrier:2_doctor"
+     ]
+    }
+   }
   },
   {
    "id": "close",
@@ -1942,6 +2078,48 @@
    "say": [
     "I mean {topic}."
    ]
+  },
+  "barrier_resolved": {
+   "draft": true,
+   "when": "the rep reported a documented account barrier resolved (logged by them)",
+   "say": [
+    "Good to hear - I'll note it as resolved."
+   ]
+  },
+  "barrier_reported_resolved": {
+   "draft": true,
+   "when": "the rep reported ANOTHER team's documented barrier resolved: recorded as reported, for its owner to confirm",
+   "say": [
+    "Good to hear - I'll note that you reported it resolved."
+   ]
+  },
+  "barrier_partly": {
+   "draft": true,
+   "when": "resolved in part",
+   "say": [
+    "Noted - partly sorted, I'll keep it open."
+   ]
+  },
+  "barrier_still_open": {
+   "draft": true,
+   "when": "still open",
+   "say": [
+    "Noted - still open."
+   ]
+  },
+  "barrier_no_update": {
+   "draft": true,
+   "when": "no update: it becomes a topic for the rep's next visit",
+   "say": [
+    "Okay - I'll keep it as a topic for your next visit."
+   ]
+  },
+  "barrier_disputed": {
+   "draft": true,
+   "when": "the rep says it was never an issue / the record is wrong",
+   "say": [
+    "Understood - I'll flag that for review."
+   ]
   }
  },
  "moves": {
@@ -2001,7 +2179,22 @@
   ],
   "no_candidate_barrier": [
    "Is that mainly a lack of appropriate patients right now, or did the doctor raise another blocker?"
-  ]
+  ],
+  "account_barrier_1": [
+   "Earlier you logged {barrier_1}. Any update on that from this visit?",
+   "Earlier you logged {barrier_1}. Any update on that from {dr}?",
+   "The account file notes {barrier_1}. Any update on that from this visit?",
+   "The account file notes {barrier_1}. Any update on that from {dr}?",
+   "Where does that stand now?"
+  ],
+  "account_barrier_2": [
+   "Also, earlier you logged {barrier_2}. Any update on that from this visit?",
+   "Also, earlier you logged {barrier_2}. Any update on that from {dr}?",
+   "The account file also notes {barrier_2}. Any update on that from this visit?",
+   "The account file also notes {barrier_2}. Any update on that from {dr}?",
+   "And where does that one stand now?"
+  ],
+  "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval."
  },
  "persist": {
   "why": "What is written to the HCP x product edge at the end of the call, in Flow NBQ stage ids: the most advanced phase any of the rep's patients is in decides (order below), refined by the decision the rep reported.",
@@ -2043,6 +2236,7 @@
    "other_patients": "possible new patients"
   },
   "max_items": 4,
-  "max_words": 28
+  "max_words": 28,
+  "next_visit": "For your next visit: {barrier}"
  }
 }

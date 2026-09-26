@@ -312,6 +312,9 @@ class VisitRecord(BaseModel):
     say_back: list[dict] = Field(default_factory=list)        # {restated, words}: what the next line must SAY BACK so a wrong reading is heard
     said_back: list[str] = Field(default_factory=list)        # the rep's sentences the bot has ALREADY said back: said once, not every line
     file_voiced: list[str] = Field(default_factory=list)      # what of the FILE the bot has already said aloud ('counts', a node id)
+    # documented account barriers bound to this call's slots: {slot, id, say, mine, about_doctor, when}
+    # (docs/ACCOUNT_BARRIERS.md). Bound at the VISITED doctor's roster lookup; raised only on a confirmed identity.
+    account_barriers: list[dict] = Field(default_factory=list)
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
@@ -390,6 +393,9 @@ class VisitRecord(BaseModel):
                 parts.append(f"{label[:1].upper()}{label[1:]}: {' '.join(kept).rstrip('.')}")
         if "adverse_event" in self.events_seen:
             parts.append("An adverse event came up" + (f": {self.said['ae_reported'][-1].rstrip('.')}" if self.said.get("ae_reported") else ""))
+        for b in self.account_barriers:
+            if self.outcomes.get(f"account_barrier_{b.get('slot')}") == "no_update" and b.get("say"):
+                parts.append(str(spec.get("next_visit") or "For your next visit: {barrier}").format(barrier=b["say"]))
         if self.unscripted:
             n = len(self.unscripted)
             parts.append(f"I also noted {n} other point{'s' if n > 1 else ''} you mentioned")

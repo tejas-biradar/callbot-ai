@@ -1,0 +1,241 @@
+"""Barriers DOCUMENTED at an account, brought up by the debrief (docs/ACCOUNT_BARRIERS.md). Offline."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from callbot.account_barriers import BarrierRepository
+from callbot.debrief.engine import DebriefEngine, fold, question_for
+from callbot.debrief.inventory import Inventory
+from callbot.debrief.policy import next_node
+from callbot.debrief.record import Case, TurnReading, VisitRecord
+from callbot.debrief.tree import DebriefTree
+
+TODAY = date.today()
+
+
+def _d(days_ago: int) -> str:
+    return (TODAY - timedelta(days=days_ago)).isoformat()
+
+
+@pytest.fixture(scope="module")
+def tree() -> DebriefTree:
+    return DebriefTree.load()
+
+
+@pytest.fixture(scope="module")
+def inv() -> Inventory:
+    return Inventory.load()
+
+
+def _repo(tmp_path, barriers, state=None) -> BarrierRepository:
+    seed = tmp_path / "seed.json"
+    seed.write_text(json.dumps({"product_id": "brand_inlexzo", "barriers": barriers}), encoding="utf-8")
+    return BarrierRepository(seed, state)
+
+
+def _b(bid, **kw):
+    base = {"id": bid, "account": "acct_a", "category": "prior_auth", "documented": "CRM text", "say": f"{bid} still pending",
+            "as_of": _d(10), "logged_by": "os_001", "source": "rep call note", "status": "open"}
+    return {**base, **kw}
+
+
+# ---- the repository: what a visit may raise ----
+
+def test_only_open_fresh_speakable_barriers_for_this_account_and_doctor_are_offered(tmp_path):
+    repo = _repo(tmp_path, [
+        _b("ok"),
+        _b("stale", as_of=_d(400)),
+        _b("past_review", review_by=_d(1)),
+        _b("resolved", status="resolved"),
+        _b("frm", source="field reimbursement manager"),                 # firewalled from sales until compliance rules
+        _b("pref", category="clinical_preference"),                        # never read to a rep as something to overcome
+        _b("unsaid", say=""),                                              # nothing checked to say: never raised
+        _b("other_doc", hcp="hcp_other"),
+        _b("other_acct", account="acct_b"),
+    ])
+    got = [b.id for b in repo.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001")]
+    assert got == ["ok"]
+
+
+def test_this_doctors_barrier_comes_first_then_the_one_raised_least_recently(tmp_path):
+    repo = _repo(tmp_path, [_b("acct_new", as_of=_d(2)), _b("acct_old", as_of=_d(30)), _b("mine", hcp="hcp_1", as_of=_d(60))])
+    assert [b.id for b in repo.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001")] == ["mine", "acct_new", "acct_old"]
+    repo.record("acct_new", {"date": TODAY.isoformat(), "rep_id": "os_002", "outcome": "still_open"})
+    # raised today: the other account barrier now comes before it (a third barrier is not starved by a cap of one)
+    assert [b.id for b in repo.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001")] == ["mine", "acct_old", "acct_new"]
+
+
+def test_an_answer_puts_it_on_cooldown_for_that_rep_only_and_still_open_keeps_it_fresh(tmp_path):
+    repo = _repo(tmp_path, [_b("x", as_of=_d(170))])
+    repo.record("x", {"date": TODAY.isoformat(), "rep_id": "os_001", "outcome": "no_update", "next_visit": True})
+    assert repo.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001") == []
+    assert [b.id for b in repo.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_002")] == ["x"]
+    # confirmed still open today: fresh again, even though it was logged long ago
+    repo2 = _repo(tmp_path, [_b("y", as_of=_d(300))])
+    assert repo2.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001") == []
+    repo2.record("y", {"date": _d(5), "rep_id": "os_002", "outcome": "still_open"})
+    assert [b.id for b in repo2.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001")] == ["y"]
+
+
+def test_only_the_rep_who_logged_it_closes_it_and_every_update_survives_a_restart(tmp_path):
+    state = tmp_path / "state.json"
+    repo = _repo(tmp_path, [_b("mine", logged_by="os_001"), _b("theirs", logged_by="", source="account manager")], state)
+    assert repo.record("mine", {"date": TODAY.isoformat(), "rep_id": "os_001", "outcome": "resolved"}).status == "resolved"
+    assert repo.record("theirs", {"date": TODAY.isoformat(), "rep_id": "os_001", "outcome": "resolved"}).status == "reported_resolved"
+    again = BarrierRepository(tmp_path / "seed.json", state)             # a restart
+    recs = {b.id: b for b in again.for_account("acct_a")}
+    assert recs["mine"].status == "resolved" and recs["theirs"].status == "reported_resolved"
+    assert recs["theirs"].history[0]["rep_id"] == "os_001"
+    assert again.for_visit("acct_a", "brand_inlexzo", "hcp_1", "os_001") == []     # neither is raised again
+
+
+def test_what_a_caller_reads_is_a_copy(tmp_path):
+    repo = _repo(tmp_path, [_b("x")])
+    repo.for_account("acct_a")[0].status = "resolved"
+    assert repo.for_account("acct_a")[0].status == "open"
+
+
+# ---- the walk: where it is raised, and when not at all ----
+
+def _identified(barriers=({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
+                           "mine": False, "about_doctor": False, "when": "in August"},)) -> VisitRecord:
+    r = VisitRecord(rep_name="Carlos Jones", ready=True)
+    for n in ("greet_ready", "id_who", "id_lookup", "id_confirm_match", "opener_broad"):
+        r.asked.append(n)
+        r.said.setdefault(n, []).append("ok")
+    r.identity.hcp_name, r.identity.has_first_and_last_name, r.identity.confirmed = "Dr. Elena Marsh", True, True
+    r.cases = [Case(who="on treatment", phase="M", count=1)]
+    r.account_barriers = [dict(b) for b in barriers]
+    return r
+
+
+def _walk_to_close(r: VisitRecord, tree: DebriefTree) -> list[str]:
+    order = []
+    while (nxt := next_node(r, tree)) and nxt != "close" and len(order) < 40:
+        order.append(nxt)
+        r.asked.append(nxt)
+        r.said.setdefault(nxt, []).append("ok")
+    return order
+
+
+def test_the_barrier_is_raised_after_the_whole_walk_right_before_the_close(tree):
+    r = _identified()
+    order = _walk_to_close(r, tree)
+    assert order[-1] == "account_barrier_1" and order.count("account_barrier_1") == 1
+    assert "challenge_sweep" in order and order.index("challenge_sweep") < order.index("account_barrier_1")
+    assert next_node(r, tree) == "close"
+
+
+@pytest.mark.parametrize("how", ["unconfirmed", "rejected", "other_doctor", "stopping", "none_bound"])
+def test_nothing_is_raised_on_an_identity_we_are_not_sure_of_or_a_rep_who_wants_to_stop(tree, how):
+    r = _identified()
+    if how == "unconfirmed":
+        r.identity.confirmed = False
+        r.asked += ["id_confirm_match"]                                      # asked twice, never confirmed
+    elif how == "rejected":
+        r.identity.match_rejected = True
+    elif how == "other_doctor":
+        r.identity.doctor_changed = True
+    elif how == "stopping":
+        r.wants_to_stop = True
+    elif how == "none_bound":
+        r.account_barriers = []
+    assert "account_barrier_1" not in _walk_to_close(r, tree)
+
+
+def test_a_barrier_already_taken_from_what_the_rep_said_is_not_asked(tree):
+    r = _identified()
+    r.taken.append("account_barrier_1")
+    assert "account_barrier_1" not in _walk_to_close(r, tree)
+
+
+# ---- how it is worded: who logged it, and what it is about ----
+
+@pytest.mark.parametrize("mine,doctor,starts,ends", [
+    (True, False, "Earlier you logged", "from this visit?"),
+    (True, True, "Earlier you logged", "from {dr}?"),
+    (False, False, "The account file notes", "from this visit?"),
+    (False, True, "The account file notes", "from {dr}?"),
+])
+def test_you_logged_only_for_this_reps_own_record_and_the_doctor_only_for_a_doctors_barrier(tree, mine, doctor, starts, ends):
+    r = _identified(({"slot": 1, "id": "b1", "say": "x", "mine": mine, "about_doctor": doctor},))
+    ws = tree.wordings("account_barrier_1", r.present(), r)
+    assert len(ws) == 1 and ws[0].startswith(starts) and ws[0].endswith(ends)
+    assert "last time" not in ws[0].lower()                                   # never a time claim it cannot check
+
+
+def test_each_barrier_is_read_with_its_own_words(tree):
+    r = _identified(({"slot": 1, "id": "a", "say": "the Blue Cross prior authorization still pending"},
+                     {"slot": 2, "id": "b", "say": "cystoscopy slots booked about six weeks out"}))
+    q1, q2 = question_for(r, tree, "account_barrier_1"), question_for(r, tree, "account_barrier_2")
+    assert "Blue Cross prior authorization" in q1 and "cystoscopy slots" in q2 and q1 != q2
+    assert "{" not in q1 + q2
+
+
+# ---- the answer: said back as the status that will be written ----
+
+class _Reads:
+    def __init__(self, reading):
+        self.reading = reading
+
+    def read(self, node_id, question, reply, record):
+        return self.reading
+
+
+def _engine_at_barrier(tree, inv, reading, mine=True) -> DebriefEngine:
+    eng = DebriefEngine(tree, inv, _Reads(reading), rep_name="Carlos Jones", seed=1)
+    eng.record = _identified(({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
+                               "mine": mine, "about_doctor": False, "when": "in August"},))
+    _walk_to_close(eng.record, tree)
+    eng.record.asked.remove("account_barrier_1")
+    eng.record.said.pop("account_barrier_1", None)
+    eng._last = ("account_barrier_1", "Earlier you logged the Blue Cross prior authorization still pending. Any update?")
+    eng._asked_now = ""
+    return eng
+
+
+@pytest.mark.parametrize("outcome,mine,said", [
+    ("no_update", True, "Okay - I'll keep it as a topic for your next visit."),
+    ("resolved", True, "Good to hear - I'll note it as resolved."),
+    ("resolved", False, "Good to hear - I'll note that you reported it resolved."),
+    ("still_open", True, "Noted - still open."),
+    ("disputed", True, "Understood - I'll flag that for review."),
+])
+def test_the_status_is_said_back_before_the_close(tree, inv, outcome, mine, said):
+    eng = _engine_at_barrier(tree, inv, TurnReading(move="answers", outcome=outcome), mine=mine)
+    line = eng.turn("they resubmitted, still waiting on Blue Cross")
+    assert line.startswith(said), line
+    assert eng.record.outcomes["account_barrier_1"] == outcome
+    if outcome == "no_update":
+        assert "For your next visit: the Blue Cross prior authorization still pending" in line      # the recap says it
+
+
+def test_hold_on_at_the_barrier_question_keeps_it_open(tree, inv):
+    eng = _engine_at_barrier(tree, inv, TurnReading(move="answers", waits=True))
+    eng.turn("hang on, let me pull up my notes")
+    assert eng.record.reask == "account_barrier_1"
+    assert "account_barrier_1" not in eng.record.said
+
+
+def test_a_reply_read_against_the_barrier_question_keeps_its_outcome(tree):
+    r = _identified()
+    fold(r, tree, _Reads(TurnReading(move="answers", outcome="partly_resolved")), "account_barrier_1",
+         "The account file notes the Blue Cross prior authorization still pending. Any update on that from this visit?",
+         "approved for one of them, the other one is still pending")
+    assert r.outcomes["account_barrier_1"] == "partly_resolved"
+    assert r.said["account_barrier_1"] == ["approved for one of them, the other one is still pending"]
+
+
+def test_the_tree_authoring_for_account_barriers_is_sound(tree):
+    from callbot.debrief.conditions import problems
+    for nid in ("account_barrier_1", "account_barrier_2"):
+        node = tree.node(nid)
+        assert node is not None and nid in tree.frame and not tree.premise(nid)     # a premise would drop 'it got sorted'
+        assert set(node.outcomes) == {"resolved", "partly_resolved", "still_open", "no_update", "disputed"}
+        assert (tree.questions[nid] or {}).get("answered_by_outcome")
+        for w, spec in node.builds_on.items():
+            assert all(not problems(c, tree) for c in spec["needs"]), (w, spec)

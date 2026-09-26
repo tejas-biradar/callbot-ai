@@ -76,6 +76,28 @@ def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
     return reading
 
 
+def barrier_slots(record: VisitRecord) -> dict:
+    """The documented account barriers bound to this call, as wording slots: barrier_1 = its spoken form, barrier_1_when."""
+    out = {}
+    for b in record.account_barriers:
+        out[f"barrier_{b.get('slot')}"] = b.get("say", "")
+        out[f"barrier_{b.get('slot')}_when"] = b.get("when", "")
+    return out
+
+
+def question_for(record: VisitRecord, tree: DebriefTree, node_id: str) -> str:
+    """The question as a READING is shown it. A documented-barrier question is shown with ITS barrier, in the wording the
+    record licenses: without it, every barrier would be read as the same generic question - and share one cached reading."""
+    if node_id.startswith("account_barrier_"):
+        slots = {**{k: v for k, v in barrier_slots(record).items() if v}, "dr": "the doctor"}
+        for wording in tree.wordings(node_id, record.present(), record):
+            try:
+                return wording.format(**slots)
+            except (KeyError, IndexError):
+                continue
+    return tree.canonical(node_id)
+
+
 def _identity_content(reading: TurnReading, node_id: str) -> bool:
     """Did the reply give what THIS identity question asked for? The spelling question is answered by a last name, the
     city question by a location - the doctor's or account's name given elsewhere is not an answer to them."""
@@ -168,8 +190,9 @@ def _only_flow(record: VisitRecord, tree: DebriefTree, reading: TurnReading, eve
     agrees = reading.move == "will_do" and not has_content and not reading.filed
     if not (waits or agrees or (silent and not has_content and not reading.filed and reading.move != "correction")):
         return False
+    barrier_nodes = tuple(n for n in tree.frame if n.startswith("account_barrier_"))
     if ((waits or agrees) and not silent and not record.said.get(node_id)
-            and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) + ("opener_broad",)):
+            and node_id in tree.identity_nodes() + tuple(tree.branch_node_ids()) + ("opener_broad",) + barrier_nodes):
         _leave_open(record, tree, node_id, free=True)
     return True
 
@@ -299,7 +322,7 @@ def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str)
     """The memory reading for ONE proposed question (`policy.decide`), on the conversation as it stands. When the rep's
     earlier words answer a question that has outcomes, the outcome is read from those words too - the questions it
     opens depend on it."""
-    question = tree.canonical(node_id)
+    question = question_for(record, tree, node_id)
     h = comprehender.hear(record.convo, node_id, question)
     node = tree.node(node_id)
     # A SHORT reply belongs to the question it answered. 'not at the moment' was given to the support question and then
@@ -497,7 +520,7 @@ class DebriefEngine:
                 # ...only when those two ARE the patients in between: '4 identified, 1 started' gave 'the 2nd or 4th'
                 "nth2": _ordinal(r.identified) if nxt and r.identified == nxt + 1 else "",
                 # a wording that needs the HCP's pronoun is only used when the pronoun is KNOWN
-                "dr_full": full, "account": account, "he": self.pronouns[0], "his": self.pronouns[1]}
+                "dr_full": full, "account": account, "he": self.pronouns[0], "his": self.pronouns[1], **barrier_slots(r)}
 
     def _bridge(self, name: str, **slots) -> str:
         """The glue around a tree question; the first wording whose slots can all be filled."""
@@ -523,6 +546,22 @@ class DebriefEngine:
         node = self.tree.node(node_id)
         return self._bridge("clarify_plain", topic=node.topic if node is not None else "")
 
+    def _barrier_said_back(self, reading: TurnReading, reply: str) -> str:
+        """The answer to a documented-barrier question, said back as the STATUS that will be written to the account, so a
+        wrong reading is heard before the note closes. The rep's words are then counted as said back: the recap and the
+        sweep do not repeat them."""
+        asked = getattr(self, "_asked_now", "")
+        if not asked.startswith("account_barrier_") or not reading.outcome:
+            return ""
+        b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == asked), {})
+        name = {"resolved": "barrier_resolved" if b.get("mine") else "barrier_reported_resolved",
+                "partly_resolved": "barrier_partly", "still_open": "barrier_still_open",
+                "no_update": "barrier_no_update", "disputed": "barrier_disputed"}.get(reading.outcome, "")
+        line = self._bridge(name) if name else ""
+        if line:
+            self.record.said_back += [s for s in _sentences(reply) if s not in self.record.said_back]
+        return line
+
     def _prefix(self, reading: Optional[TurnReading], reply: str) -> str:
         """What the bot says about the reply it just heard, before its next question."""
         if reading is None:
@@ -538,6 +577,9 @@ class DebriefEngine:
             return self._bridge("corrected") if reading.changed_record else self._bridge("noted", reflection=reading.reflection)
         if reading.move == "resume":
             return ""                                          # 'okay, go ahead': nothing to acknowledge, just carry on
+        barrier = self._barrier_said_back(reading, reply)
+        if barrier:
+            return barrier
         if reading.filed or reading.move == "more_info" or reading.says_more:
             # say back WHAT WAS VOLUNTEERED - the part that skips a question (restated in wave 2)
             return self._bridge("noted", reflection=reading.reflection)
@@ -696,7 +738,7 @@ class DebriefEngine:
             if nxt is None or nxt == "close" or len(ahead) >= self.hear_ahead:
                 break
             if self.tree.asks_for(nxt):
-                ahead.append((nxt, self.tree.canonical(nxt)))
+                ahead.append((nxt, question_for(sim, self.tree, nxt)))
             sim.asked.append(nxt)
         if ahead:
             self.comprehender.hear_ahead(convo, ahead)
@@ -729,7 +771,7 @@ class DebriefEngine:
                 if nxt is None or nxt == "close" or len(ahead) >= self.hear_ahead:
                     break
                 if self.tree.asks_for(nxt):
-                    ahead.append((nxt, self.tree.canonical(nxt)))
+                    ahead.append((nxt, question_for(sim, self.tree, nxt)))
                 sim.asked.append(nxt)
             if ahead:
                 self.comprehender.hear_ahead(list(sim.convo), ahead)
@@ -738,6 +780,7 @@ class DebriefEngine:
     def turn(self, reply: str) -> Optional[str]:
         asked, question = self._last
         spoken = self._spoken
+        self._asked_now = asked
         self._start_hearing_ahead(asked, question, reply, spoken)
         reading = fold(self.record, self.tree, self.comprehender, asked, question, reply,
                        on_wave1=self._aim_after_wave1(asked, question, reply, spoken), spoken=spoken)

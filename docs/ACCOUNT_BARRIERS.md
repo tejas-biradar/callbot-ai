@@ -1,0 +1,164 @@
+# Known account barriers in the debrief
+
+Status: design, revision 2 (2026-09-26), after an independent review (section 10). Branch `feat/account-barriers`.
+
+## 1. The requirement
+
+An account often already has a barrier documented: a prior authorization pending with a payer, no buy-and-bill process
+at the surgery center, cystoscopy slots booked out, staff not trained. When a rep confirms a visit to a doctor at that
+account, the bot brings the barrier up if it has not already come up in this call, for two reasons:
+
+- the rep may have news on it (resolved, partly, still stuck), which the account's record needs;
+- if there is no update, it becomes a topic for the rep's next visit.
+
+## 2. What exists today
+
+- A per-(HCP, product) file left by the last debrief call on the same doctor (`record.OnFile`), whose open items are said
+  before the tree question they were recorded under. It only covers what an earlier debrief on the SAME doctor logged.
+- The legacy `Account.barriers: list[str]` (free text, no status, date, source or spoken form). The debrief never reads it.
+- One urologist on the INLEXZO/OS roster (`hcp_uro_fulton`).
+
+## 3. Data
+
+**Synthetic accounts and doctors** (`fixtures/jnj/accounts/inlexzo_os_accounts.json`, loaded by `data/jnj.py`): 12 US
+urology accounts (group practices, surgery centers, an academic center, community hospitals, a VA medical center; real
+city/state pairs, invented names), 28 urologists aligned to OS reps `os_001`-`os_003` (one shared by two reps), INLEXZO
+added to those reps. `acct_uro` / Dr. Fulton (the domain regression scripts) are untouched and carry no barrier.
+
+**Documented barriers** live in ONE process-wide repository (`callbot/account_barriers.py`, `BarrierRepository`), not
+in the per-rep stores: an account's barrier is the same for every rep, so it must not depend on which rep's store was
+warmed. It has its own lock, is seeded from the fixture and persists every update to `DEBRIEF_BARRIER_STATE` (a JSON file
+of status and history per barrier). Record fields:
+
+| field | meaning |
+|---|---|
+| `id`, `account_id`, `product_id` | the barrier is about one product at one account |
+| `hcp_id` | '' = the whole account; else the one doctor it concerns |
+| `category` | prior_auth, coverage, formulary, buy_and_bill, site_of_care, capacity, staff_training, patient_cost, contracting, clinical_preference |
+| `documented` | the CRM text - never spoken |
+| `say` | the only spoken form: short, states the open problem ("the Blue Cross prior authorization still pending for the first two patients"), no pronoun that assumes a gender |
+| `as_of`, `review_by` | logged date; the date after which the record may be out of date (a P&T meeting in November) |
+| `logged_by`, `source` | rep id or ''; `rep call note` / `account manager` / `field reimbursement manager` |
+| `status` | open, reported_resolved, resolved |
+| `history` | {date, rep_id, call, outcome, words, next_visit} per debrief that raised it |
+
+## 4. Which barriers a call raises
+
+Loaded at the VISITED doctor's own roster lookup (never at the lookup of another physician the rep names - that path
+also stops reloading the visit file, an existing defect). Raised only when the identity is confirmed, the match was not
+rejected and the doctor not changed. Candidates:
+
+- this product, this account, account-level or about this doctor;
+- status `open`; `say` present;
+- **speakable**: not `clinical_preference` and not from a field reimbursement manager until compliance rules (both are
+  kept on the record and the log, never spoken);
+- fresh: the last confirmation (`as_of` or the latest history entry that found it still open) within
+  `DEBRIEF_BARRIER_DAYS` (180), and `review_by` not passed;
+- not in cooldown: this rep did not answer on it within `DEBRIEF_BARRIER_COOLDOWN_DAYS` (14) - any answer, so a rep who
+  just gave an update is not asked again at the next doctor of the same account; other reps still hear it;
+- ordered: about this doctor first, then least recently raised, then newest.
+
+At most `DEBRIEF_BARRIERS_PER_CALL` (default 1; the tree has two slots) are bound to the call. `DEBRIEF_ACCOUNT_BARRIERS`
+(default off in code, on in `.env`) switches the whole feature.
+
+## 5. How it is asked
+
+**Fixed tree nodes, slots bound in the record.** The tree gains `account_barrier_1` and `account_barrier_2` (frame,
+level 2). `record.account_barriers` binds slot 1/2 to a barrier: {id, say, mine, about_doctor, when}. Everything keyed by
+node id (walk, asked/taken, the memory, reasks, recap, notes) works unchanged; the barrier's words reach the wording
+through slots `{barrier_1}` / `{barrier_2}` and reach every reading through the question text (`tree.canonical` is given
+the record's slots, so each barrier's memory reading names that barrier and has its own cache key).
+
+**Where**: right before `close`, after the whole branch walk and its sweeps. Every branch then has had the whole debrief
+to mention it, including the sweep ("any other challenges?"), and the domain's order is untouched. Not raised when the
+rep wants to stop (that goes straight to close already).
+
+**Wordings** (tree, draft), one open question, never a time claim, the doctor only when the barrier is about the doctor:
+
+| condition | wording |
+|---|---|
+| this rep logged it, account-level | "Earlier you logged {barrier_1}. Any update on that from this visit?" |
+| this rep, about the doctor | "Earlier you logged {barrier_1}. Any update on that from {dr}?" |
+| someone else, account-level | "The account file notes {barrier_1}. Any update on that from this visit?" |
+| someone else, about the doctor | "The account file notes {barrier_1}. Any update on that from {dr}?" |
+
+Conditions `barrier:1_mine`, `barrier:1_doctor` (new condition kind, checked by the authoring test). `after_heard`
+(the rep already spoke to it, part of it): "Where does that stand now?". `clarify` ("what barrier?"): "I mean the item on
+the account's file: {barrier_1}, logged {barrier_1_when}."
+
+**The memory decides first** (`policy.decide`, unchanged). `asks_for`: any update on the barrier named in the question
+from this visit. No premise (a premise "it is still open" would drop the question on "that got sorted" and lose the
+resolution). `answered_by_outcome`: a stated outcome heard earlier is the answer, said back, not asked.
+
+**Outcomes**: `resolved`, `partly_resolved`, `still_open`, `no_update` (did not come up, did not get to it, does not
+know), `disputed` (the rep says it was never an issue).
+
+**Said back on the next line** (bridges, draft), so a wrong reading is heard:
+resolved "Good to hear - I'll note it as resolved." · partly "Noted - partly sorted, I'll keep it open." ·
+still open "Noted - still open." · no update "Okay - I'll keep it as a topic for your next visit." ·
+disputed "Understood - I'll flag that for review." The rep's words are then marked as said back, so the close does not
+repeat them.
+
+**Recap**: "For your next visit: {say}." when the outcome is no_update.
+
+## 6. Write-back (`DebriefCall.end`, after the call)
+
+For each raised barrier: a history entry {date, rep, call, outcome, words, next_visit} (words dropped when they look like
+a patient identifier). Status: `resolved` only when the rep who logged it reports it resolved, else `reported_resolved`
+(for the owner to confirm); every other outcome leaves it open. One Interaction note per raised barrier, and a
+`commitments` entry "Next visit: follow up on {say}" for no_update. `GET /accounts/{id}/barriers` returns the records
+with status and history (the next-visit list). Barrier answers are not copied into the visit file.
+
+New barriers raised during a debrief are NOT written to the account in this iteration (they stay in the visit file as
+today): merging them onto existing records needs a matching step and a compliance review.
+
+## 7. What does not change
+
+The script gate and the off-script gates (no barriers are loaded in replay), the domain regression scripts (Dr. Fulton's
+account has none), the tree walk up to close. Latency: loading is a dictionary read; the barrier's memory reading is
+proposed like any question, so hear-ahead starts it; measured in the test run (section 8).
+
+## 8. Tests
+
+Unit (offline): repository filters (stale, review_by, resolved, cooldown, speakable, ordering, cap); the policy puts the
+slot before close and never before the walk ends; nothing raised when unconfirmed / rejected / doctor changed / stopping;
+wordings by attribution and level; the reading prompt names the barrier; hold on / sure keep it open; bridges per
+outcome; recap line; write-back status rules and patient-identifier drop; persistence round trip; another physician's
+lookup changes nothing.
+
+Live (`apps/barrier_check.py`, real engine in-process, MiniMax readings), in the reps' own language: update given; already
+said in the narrative (not asked, said back); mentioned without status; resolved; partly (one patient approved); "didn't
+get to it"; "I don't know"; "we never had a PA issue there"; "talked to the billing lady, not the doc"; "what barrier?";
+"hold on"; stop at the barrier; a different barrier in reply; AE in the reply; no barrier / stale / resolved / FRM-only
+accounts; another rep's barrier; rejected match; another physician looked up; the shared doctor on the second rep; a
+second call on the account after an update. Plus an LLM-played rep with a hidden truth about the barrier, judged on the
+record. Converged = every scenario passes on two consecutive runs and the transcripts read right; then pytest, the
+script gate and the live call check.
+
+## 9. Open for the domain and compliance teams
+
+The wordings and bridges (draft); whether reimbursement-manager records and clinical preferences may ever be spoken to a
+rep; how many per call; whether a rep's "resolved" closes another team's record; account-level barriers when the doctor
+is not on the roster but the account is known.
+
+## 10. Independent review (2026-09-26) and what changed
+
+| # | severity | finding | change |
+|---|---|---|---|
+| 1 | critical | instance ids `account_barrier#id` break silently (no asks_for, shared cache key, inventory slot patterns, silent NOT ASKED) | two fixed slot nodes, barrier text via slots and the reading prompt |
+| 2 | critical | per-rep stores share mutable Account objects; who sees an update depends on process history | one process-wide repository with its own lock and persistence |
+| 3 | critical | looking up another physician reloads the visit file (existing defect) and would load that doctor's barriers | load only on the visited doctor's lookup; gate on confirmed, unrejected |
+| 4 | major | the policy and the say-back need new code | stated (sections 5, 8) |
+| 5 | major | "last time", "with the doctor", two questions in one, gendered `say`, audit tone, clinical preference | open question, no time claim, doctor only for doctor-level, cap 1, clinical preference not spoken |
+| 6 | major | outcome set incomplete; a premise would lose "resolved" | five outcomes, no premise, answered_by_outcome |
+| 7 | major | a rep closing another team's record; reimbursement information to sales | reported_resolved; FRM records not spoken |
+| 8 | major | staleness from creation, time-bound records, third barrier never raised, re-raised every call | last confirmation, review_by, least recently raised, cooldown |
+| 9 | major | writing new barriers duplicates and pollutes | not written in this iteration |
+| 10 | major | latency of a taken barrier is several serial calls | measured in the live run |
+| 11 | major | test plan in our own words | reps' language, LLM-played rep, legacy suites |
+| 12 | minor | over-built parts | follow-up node, resolver and write path cut |
+| 13 | major | the next-visit half | commitments + `GET /accounts/{id}/barriers` |
+| 14 | minor | fixture/write-back details | fixed |
+
+Not taken: raising it before the final sweep. Before `close` puts it after the sweep on every branch (the review showed
+one branch has a sweep mid-walk), and a barrier the rep raises in the sweep is then heard, not asked.
