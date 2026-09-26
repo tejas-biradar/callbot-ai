@@ -117,12 +117,15 @@ def main() -> int:
             "split": "report_only" if report_only else ("val" if int(cl, 16) % 10 == 0 else "train"), "count": 1,
         }
 
-    # a cluster that appears in report_only must not be trained on either (the dev split shares ~93% of its replies)
-    report_clusters = {it["cluster"] for it in items.values() if it["split"] == "report_only"}
+    # No reply may sit in both training and a report set. The corpus dev split shares ~93% of its replies with the
+    # held-out scripts, so a dev item whose cluster is already in training is DROPPED (moving the training side instead
+    # emptied it); report_only keeps only dev replies never seen in training. Held-out scripts are the training source.
+    train_clusters = {it["cluster"] for it in items.values() if it["split"] != "report_only"}
     moved = 0
-    for it in items.values():
-        if it["split"] != "report_only" and it["cluster"] in report_clusters:
-            it["split"], moved = "report_only", moved + 1
+    for key in [k for k, it in items.items() if it["split"] == "report_only" and it["cluster"] in train_clusters]:
+        del items[key]
+        moved += 1
+    dropped["dev item whose reply is already in training"] = moved
 
     by_model: dict[str, list[dict]] = defaultdict(list)
     for it in items.values():
@@ -170,7 +173,7 @@ def main() -> int:
             for r in picked[:400]:
                 w.writerow([r["id"], r["task"], r["input"]["question"], r["input"]["reply"], r["input"]["user"], "", ""])
 
-    print(json.dumps({"dropped": dropped, "moved_to_report_only_by_cluster": moved, "models": summary}, indent=1,
+    print(json.dumps({"dropped": dropped, "dev_items_dropped_as_seen_in_training": moved, "models": summary}, indent=1,
                      default=dict))
     return 0
 
