@@ -159,6 +159,42 @@ Most history is carried by the structured record; the engine passes each reading
 the whole conversation: a debrief script is about 400 words at the median, 590 at most; live calls with talkative reps
 run longer, typically within 1,500-3,000 tokens.
 
+### 5.1 Where the state lives, and how a trained model uses it
+
+A model - hosted or in-house - holds no memory of the call. Each call it reads its input, answers, and forgets. The
+**engine** keeps the state, in the visit record (`VisitRecord`, `callbot/debrief/record.py`):
+
+- the whole conversation so far, word for word (`record.convo`);
+- the rep's words filed under each question (`record.said`), e.g. barriers: "the ASC has no buy-and-bill process yet";
+- what was volunteered, taken as answered or ruled out (`volunteered`, `taken`, `not_applicable`);
+- the patients and where each stands, the adverse events already followed up, the corrections.
+
+The engine passes the relevant part of that state into every call, as the prompts do today. A fine-tuned small LLM
+(option A) works the same way.
+
+**Example: a barrier already discussed.** The rep mentioned the buy-and-bill problem in the opener, and the tree's next
+question is "Any barriers or delays to starting INLEXZO?".
+
+1. Before asking, the engine runs the memory reading (`Comprehender.hear`): the model gets the whole conversation, the
+   barriers question and what it asks for.
+2. The model answers: already given - all, with the rep's words "the ASC has no buy-and-bill process yet".
+3. The engine's code (`policy.decide`) takes the question as answered, files those words under it, and says them back
+   ("You mentioned the ASC has no buy-and-bill process yet.") so a wrong reading is heard and corrected.
+4. The catch-all ("Any other challenges or concerns?") is still asked later, with that barrier said back rather than
+   asked again.
+
+The trained model replaces only step 2. Steps 1, 3 and 4 are the engine and the tree, and do not change.
+
+What this requires of a trained model:
+
+- **Train on the same inputs it gets live**: whole conversations with the question, not single replies. The logging
+  replay (6.1) records the full prompt of every call, conversation included, so training matches production.
+- **Enough context length**: a call is typically 1,500-3,000 tokens; small LLMs read 8,000-32,000 or more.
+- **Measure it separately**: this is the hardest reading and the one the design rests on (in the last domain review,
+  gpt-5.4-mini and MiniMax disagreed on it). It is scored on the gold set's memory items, and while the model is
+  uncertain the cascade (7.3) sends it to the hosted model. This is also why option A is preferred: option B's encoders
+  leave the memory on the hosted model.
+
 ---
 
 ## 6. Data
