@@ -124,6 +124,8 @@ def main() -> int:
         except json.JSONDecodeError:
             dropped["unreadable line (log still being written?)"] += 1
             continue
+        if row.get("kind") == "done":
+            continue                                  # a resume marker, not a reading
         if row.get("prefix_until") is not None and (row.get("turn") or 0) < row["prefix_until"]:
             dropped["generated call: unchanged script prefix"] += 1     # already in the script log
             continue

@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from callbot.apps.reading_replay import LoggingReplay, covering_order  # noqa: E402
+from callbot.apps.reading_replay import LoggingReplay, covering_order, finished  # noqa: E402
 from callbot.apps.replay_eval import label  # noqa: E402
 from callbot.debrief import comprehend  # noqa: E402
 from callbot.debrief.comprehend import LOG_CONTEXT, Comprehender  # noqa: E402
@@ -269,13 +269,7 @@ def main() -> int:
         return 0
 
     # 2. replay each line through the real engine with the reading log on (lines already replayed are skipped)
-    done = set()
-    if LOG_OUT.exists():
-        for ln in LOG_OUT.open(encoding="utf-8"):
-            try:
-                done.add(json.loads(ln).get("gid"))
-            except json.JSONDecodeError:
-                pass
+    done = finished(LOG_OUT, "gid", args.workers)
     todo = [r for k in kinds for r in have.get(k, [])[: args.per_kind] if r["gid"] not in done and r["script"] in by_id]
     tree_version = hashlib.sha1(Path(TREE_PATH).read_bytes()).hexdigest()[:12]
     LOG_OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -291,6 +285,9 @@ def main() -> int:
                                  "corpus_split": "heldout", "tree_version": tree_version})
         try:
             system.run_from(sc, seq, at)
+            comp._log({"kind": "done", "task": "_done"})      # the resume point: only a finished line is skipped
+        except Exception as exc:                              # one bad line never stops the run; it is retried next time
+            print(f"  line {r['gid']} failed: {type(exc).__name__}: {exc}"[:200], flush=True)
         finally:
             LOG_CONTEXT.reset(token)
 

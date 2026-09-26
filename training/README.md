@@ -118,6 +118,19 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe training/build_datasets.py              
 - Check for `*** INVALID RUN` and the failure report at the end of each run. The builder drops failed calls, but a run
   with many failures is missing data.
 
+## After a restart
+
+Run `bash training/resume_labelling.sh` from the repository root. It is safe to run any number of times:
+
+- lines already written are reused;
+- a line or script whose run finished (a `done` row in its log) is skipped, and one cut off mid-run is redone;
+- every reading already made is in the on-disk cache, so redoing one costs nothing;
+- one failing line or script is reported and retried next time, and never stops the run;
+- it refuses to start if `.env` points a reader role at OpenAI.
+
+It runs the generated lines, then the scripts, then the dataset build. Progress is in `training_data/_gen/run.log` and
+`training_data/_log/replay.out`.
+
 ## What is still missing
 
 - **Gold labels.** The domain team labels the sheets, and PV rules on what is reportable. Until then no swap can be

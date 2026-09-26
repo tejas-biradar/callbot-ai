@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sys
 import time
@@ -58,6 +59,26 @@ def covering_order(scripts, inv: Inventory) -> list:
         covered |= remaining.pop(best)
         order.append(by_id[best])
     return order
+
+
+def finished(log: Path, key: str, workers: int) -> set:
+    """What a restarted run may skip: units with a `done` row. Rows logged before the markers existed (no marker anywhere
+    before them) count as done too, except the last 2 x workers units started - those may have been cut off. A unit cut
+    off mid-run leaves some rows behind; rerunning it costs only cache hits and the builder collapses the duplicates."""
+    if not log.exists():
+        return set()
+    done, legacy, marked = set(), [], False
+    for ln in log.open(encoding="utf-8"):
+        try:
+            row = json.loads(ln)
+        except json.JSONDecodeError:
+            continue                                  # a line cut off by the restart
+        if row.get("kind") == "done":
+            done.add(row.get(key))
+            marked = True
+        elif not marked and row.get(key) not in legacy:
+            legacy.append(row.get(key))
+    return done | set(legacy[: max(0, len(legacy) - 2 * workers)])
 
 
 class LoggingReplay(ReplaySystem):
@@ -105,6 +126,10 @@ def main() -> int:
     held = covering_order([s for s in scripts if s.split == "heldout"], inv)[: args.scripts]
     runs = [(s, "heldout") for s in held] + ([(s, "report_only") for s in scripts if s.split == "dev"] if args.dev else [])
 
+    done = finished(out, "source_id", args.workers)
+    if done:
+        print(f"resuming: {len(done)} scripts already in {out} are skipped")
+    runs = [(s, split) for s, split in runs if s.id not in done]
     Comprehender.log_path = str(out)
     system = LoggingReplay(inv, workers=args.workers, memory=True)
     comp = system.comprehender
@@ -116,6 +141,9 @@ def main() -> int:
                                  "tree_version": tree_version})
         try:
             system._run(s, labels[s.id])
+            comp._log({"kind": "done", "task": "_done"})      # the resume point: only a finished script is skipped
+        except Exception as exc:                              # one bad script never stops the run; retried next time
+            print(f"  script {s.id} failed: {type(exc).__name__}: {exc}"[:200], flush=True)
         finally:
             LOG_CONTEXT.reset(token)
 
