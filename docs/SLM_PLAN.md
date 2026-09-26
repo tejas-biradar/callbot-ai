@@ -139,19 +139,6 @@ retraining per brand until a second tree shows otherwise (8.2). Rules for the cl
 The benchmark compares each model with the hosted gpt-5.4-mini on the gold set (7.1), per task. A task moves only if
 its model is non-inferior on the task's costly classes; otherwise it stays hosted.
 
-Rules for the classifiers:
-
-- **Tree-specific labels are inputs, not fixed outputs.** For events, facts, outcomes and phases, pair the reply with
-  each label's definition from the tree and score every pair. Fixed output heads would make every new label a new
-  output unit and a retrain (a move, `will_do`, was added a week before this plan).
-- **Second looks stay separate.** Each second look (rows 5, 9, 15, 21) is kept as its own model / input, or replaced by
-  a calibrated threshold on the first model and then shown not to bring back the error it was added for.
-- **A shared model needs a task indicator.** The relevance-style readings (rows 7-10) apply different criteria.
-- One encoder pass is shared only where the input is the same (the reply). Pair models need one pass per pair; routing
-  scores every open question - plan the batching.
-- **Events may only add.** A trained events model is combined with the hosted backstop by logical OR: it can raise a
-  safety event the backstop missed, never suppress one (7.4).
-
 ### What stays hosted
 
 - The adverse-event backstop (row 22).
