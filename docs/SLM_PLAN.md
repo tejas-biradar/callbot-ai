@@ -105,26 +105,32 @@ So the approach is a hybrid:
 | Writing text | the spoken restatement, the say-back clause | **the same small LLM**, or read back the rep's own words |
 | Safety net, recap summary, offline testing | row 22, `summarise`, the large model | **hosted**, unchanged |
 
-### 4.1 The models the hybrid needs
+### 4.1 The models the hybrid needs: two
 
-| # | Model | Type | Replaces (rows in section 3) | Output | Input |
-|---|---|---|---|---|---|
-| 1 | **Reply act** | encoder classifier | `move`, `waits`, `asks_about` (1-3) | what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4) | bot's last line, reply, record summary, question topic |
-| 2 | **Events and facts** | encoder, reply paired with each event / fact definition + span | `events`, `said` (4, 6) | which events and facts hold, with the rep's words; combined with the hosted backstop by OR only | reply, earlier rep turns, events already followed up |
-| 3 | **Relevance** | encoder cross-encoder with a task indicator | `answers`, routing, `states_barrier` (7, 8, 10) | answered / partly / other subject; which later question the reply speaks to, with a span; barrier yes/no | question wording + `asks_for` + parts, candidate text, task |
-| 4 | **Outcome** | encoder, reply paired with each of the question's outcome definitions + span | `outcome` (11) | the question's own outcome or none, with the proving words | question, its outcome labels and definitions, reply |
-| 5 | **Identity and roster match** | encoder span tagger + classifier | `identity`, `match_reply` (12, 13) | doctor, last name (incl. spelled), account, location, other physicians; roster verdict (5) | question and reply; what the roster offered |
-| 6 | **Patient placement** | encoder span tagger + per-span classifier | `placement` (14) | patient mentions with phase (U/B/C/M/D), counts with their words, flags; INLEXZO-pathway specific | reply, patients on record, previous visit's counts |
-| 7 | **Second looks** | encoder pair classifier with a task indicator, separate from models 2-6 | identifier, presence check, new occurrence (5); told us already (9); eligibility established, speaks of a patient (15) | yes / no per check | the first reading's output and the text it is based on |
-| 8 | **Faithfulness** | encoder NLI-style pair classifier | `_check` (16) | faithful / changes or adds (omission of safety content, barriers or hedges counts as a change); carries its own attribution | the rep's words and the restatement |
-| 9 | **Small LLM** (3-8B, LoRA fine-tuned) | generative | memory reading and premise, `_nothing_left`, `_rules_out` (19-21); `reflect` restatement (17) | nothing / part / all + missing parts + the rep's words; the short restatement | whole conversation + the question, `asks_for`, premise, parts; the rep's words to restate |
-| - | **Hosted, unchanged** | gpt-5.4-mini / gpt-5.4 | adverse-event backstop (22), `summarise` (18), offline test generation and judging | - | - |
+| Model | What it is | Jobs it does |
+|---|---|---|
+| **1. Reader** | one encoder classifier, served once, with one output head per job | reply act, events and facts, relevance, outcome, identity and roster match, patient placement, second looks, faithfulness |
+| **2. Small LLM** | one fine-tuned generative model, 3-8B parameters (LoRA) | the memory reading (what the rep already said, anywhere in the call) and the short restatement |
+| *Hosted, unchanged* | gpt-5.4-mini / gpt-5.4 | the adverse-event backstop, the recap summary, offline test generation and judging |
 
-Models 1-8 are encoders of the same family and can share one or two backbones (separate heads, one served model),
-which keeps serving simple; they are listed separately because each has its own labels, data and evaluation. Every
-model serves all brands and roles, with the tree supplying questions and label definitions as input; expect
-retraining per brand until a second tree shows otherwise (8.2). Whether each reading actually moves is decided by the
-benchmark below; a reading can stay hosted.
+The heads of model 1 - one model, several output layers. Each head has its own labels, training data and evaluation,
+which is why they are listed separately:
+
+| Head | Replaces (rows in section 3) | Output | Input |
+|---|---|---|---|
+| Reply act | `move`, `waits`, `asks_about` (1-3) | what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4) | bot's last line, reply, record summary, question topic |
+| Events and facts | `events`, `said` (4, 6) | which events and facts hold, with the rep's words; combined with the hosted backstop by OR only | reply, earlier rep turns, events already followed up |
+| Relevance | `answers`, routing, `states_barrier` (7, 8, 10) | answered / partly / other subject; which later question the reply speaks to, with a span; barrier yes/no | question wording + `asks_for` + parts, candidate text, task |
+| Outcome | `outcome` (11) | the question's own outcome or none, with the proving words (reply paired with each outcome definition) | question, its outcome labels and definitions, reply |
+| Identity and roster match | `identity`, `match_reply` (12, 13) | doctor, last name (incl. spelled), account, location, other physicians; roster verdict | question and reply; what the roster offered |
+| Patient placement | `placement` (14) | patient mentions with phase (U/B/C/M/D), counts with their words, flags; INLEXZO-pathway specific | reply, patients on record, previous visit's counts |
+| Second looks | identifier, presence, new occurrence (5); told us already (9); eligibility, speaks of a patient (15) | yes / no per check, trained on its own labels, separate from the heads it checks | the first reading's output and the text it is based on |
+| Faithfulness | `_check` (16) | faithful / changes or adds (omitting safety content, a barrier or a hedge counts as a change) | the rep's words and the restatement |
+
+A head may later be split into its own model if it needs its own release schedule, or if a shared head does not keep
+the second looks independent enough (the second-look head is then the first to split). Both models serve all brands
+and roles, with the tree supplying questions and label definitions as input; expect retraining per brand until a
+second tree shows otherwise (8.2). The benchmark below decides whether each job moves; a job can stay hosted.
 
 The benchmark compares, **for each reading**, a classifier (where it applies), the small LLM and the hosted
 gpt-5.4-mini on the gold set (7.1), and the reading goes to whichever is non-inferior on its costly classes at the
