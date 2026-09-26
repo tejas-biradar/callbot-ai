@@ -255,7 +255,7 @@ as references for label rules and perturbations.
   in training.
 - **Label provenance, with distinct names.** `domain_reviewer` (a person on the domain team), `engineer_seed` (written
   by an engineer or an agent), `rule_structural` (derived from script structure or a guaranteed perturbation),
-  `teacher` (gpt-5.4-mini), `third_opinion` (another model). **Only `domain_reviewer` labels count as gold.**
+  `teacher` (the reader models set in `.env`; the current build uses MiniMax-M3, and OpenAI is kept for validation runs; each item records its `teacher_model`), `third_opinion` (another model). **Only `domain_reviewer` labels count as gold.**
 - **Generator and teacher from different families.** Generate part of the off-script training data, and all
   generated test data, with a model from another family (another vendor or an open model) and from human-written
   seeds. Report results separately on generated and non-generated items.
