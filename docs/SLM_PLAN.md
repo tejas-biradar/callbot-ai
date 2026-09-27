@@ -189,10 +189,11 @@ tokens, well within a small LLM's context.
   replays them the same way; `training/build_datasets.py` writes, per model, train / val / report-only splits
   (deduplicated, split by cluster, provenance on every item) and blind labelling sheets for the domain team.
   How to rebuild and resume: `training/README.md`.
-- Status 2026-09-27: 2,127 of 2,200 generated lines labelled with MiniMax-M3 as teacher; the 581 scripts to be relabelled
-  with MiniMax-M3 (paused, resumable). The script-only build showed what the scripts cannot give: reply acts 97%
-  "answers", one rep ever asks to wait, every roster match confirmed, adverse events from a few templates. The generated
-  data exists to fill those classes.
+- Status 2026-09-27: built and versioned in `training_data/` (per model `*.jsonl.gz`, `README.md` with the model's
+  requirements and the build's counts, `stats.json`; blind labelling sheets, 400 rows per model). Items: reply act
+  12.3k, question matcher 13.1k, identity 1.4k, checker 10.4k, safety events 6.6k, small LLM 13.1k, from the 581
+  scripts, 2,200 off-script lines and 991 account-barrier lines, MiniMax-M3 as teacher. The generated data fills the
+  classes the scripts lack (waits 1 -> 294, questions back 2 -> 201, roster rejections 0 -> 296).
 - Items where the teacher contradicts the behaviour a line was written for, or reads a patient name the generator
   never wrote, go to human review, as do all placement and restatement items.
 
