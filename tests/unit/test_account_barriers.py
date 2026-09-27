@@ -334,6 +334,26 @@ def test_a_question_back_states_no_status(tree, monkeypatch):
     assert comp.read("account_barrier_1", "The account file notes X. Any update?", "didn't get to it", r).outcome == "no_update"
 
 
+def test_a_stop_needs_the_rep_to_say_it(tree, monkeypatch):
+    """'One on INLEXZO, fine.' to the opener was read as stop and the bot closed the call: a stop is acted on only when a
+    second look finds the rep's own words asking to end the call."""
+    from callbot.debrief.comprehend import Comprehender
+    from callbot.debrief.record import MoveReading
+
+    class _LLM:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return "{}"
+
+    comp = Comprehender(_LLM(), tree, cache_path=None)
+    monkeypatch.setattr(comp, "move", lambda *a, **k: MoveReading(move="stop"))
+    monkeypatch.setattr(comp, "_ends_call", lambda q, r: "gotta run" in r)
+    r = _identified()
+    assert comp.read("opener_broad", "What came up at the visit?", "One on INLEXZO, fine.", r).move == "answers"
+    assert comp.read("opener_broad", "What came up at the visit?", "One on INLEXZO, gotta run.", r).move == "stop"
+
+
 def test_a_rep_asking_to_wait_states_no_status(tree, monkeypatch):
     """'Hang on, let me pull up my notes' was read as no_update: the bot said 'a topic for your next visit' and never asked
     again after the pause."""

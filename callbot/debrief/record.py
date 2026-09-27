@@ -159,6 +159,12 @@ class NothingLeftReading(BaseModel):
     verdict: str = Field("", description="NOTHING_NEW or SOMETHING_NEW")
 
 
+class EndsCallReading(BaseModel):
+    """The second look before a reply ENDS the call (the one thing the bot cannot take back). The rep's words come first."""
+    quote: str = Field("", description="the rep's exact words that ask to end the call now; '' when none do")
+    verdict: str = Field("", description="ENDS_THE_CALL or GOES_ON")
+
+
 class AboutItemReading(BaseModel):
     """The second look before a documented account barrier is passed over on EARLIER words: are they about THIS item?
     What the words are about comes BEFORE the label."""
