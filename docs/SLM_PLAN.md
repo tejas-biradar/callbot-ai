@@ -17,8 +17,8 @@ the domain team (pharma sales, medical affairs, pharmacovigilance); their findin
 
 ## 1. Why
 
-1. **Domain accuracy.** Today every decision is made by a general-purpose hosted model (gpt-5.4-mini, gpt-5.4-nano)
-   steered by a prompt. The errors the domain team finds are domain-specific: a rep's "sure" read as an answer, "not
+1. **Domain accuracy.** Today every decision is made by a general-purpose hosted model steered by a prompt (gpt-5.4-mini
+   and -nano in validation; MiniMax-M3 in development, and as the teacher for the training data). The errors the domain team finds are domain-specific: a rep's "sure" read as an answer, "not
    at the moment" read as a request to pause, "one or two patients in mind" read as an eligible patient. A model
    trained on this domain's language may make fewer of these errors. This is a hypothesis to test, not a given.
 2. **Latency.** Each hosted call takes about 0.8-1.7 s. A small model on a local GPU answers in milliseconds (an
@@ -79,10 +79,12 @@ callbot.apps.latency_profile` on gpt-5.4-mini / gpt-5.4-nano.
 | 19 | `hear` (memory) | what the rep already said, anywhere in the call, to one upcoming question | nothing / part / all + quote + parts + text | per candidate question | 1.1 s |
 | 20 | premise reading (inside `hear`) | has the rep ruled out what the question presumes | STANDS / RULED_OUT + words | per candidate question with a premise | 0.9 s |
 | 21 | `_nothing_left`, `_rules_out` | second looks before a question is taken or dropped | yes / no | when the memory proposes a skip | ~0.9 s |
+| 23 | `about_item` | second look before a documented account barrier is passed over on earlier words: are they about THIS item | ABOUT_THIS_ITEM / ABOUT_SOMETHING_ELSE | when the memory proposes a barrier skip | ~0.9 s |
 | 22 | `compliance.detect_adverse_event` (`callbot/debrief/service.py`, the adverse-event backstop) | fail-open safety net: regex plus a hosted LLM second opinion on every turn | yes / no | every turn | - |
 
-Row 22 is a safety backstop and **stays hosted and unchanged in every configuration** (section 7.4). The large model
-(gpt-5.4) is used only offline (writing test scenarios, judging) and is out of scope.
+Row 22 is a safety backstop and **stays hosted and unchanged in every configuration** (section 7.4). The documented
+account-barrier questions (`docs/ACCOUNT_BARRIERS.md`) use the same readings (rows 1, 4, 11, 19, 23). The large model is
+used only offline (writing test scenarios, judging) and is out of scope.
 
 ---
 
@@ -108,7 +110,7 @@ output) and the restatement (writing text). Keeping classification out of the sm
 | 1 | **Reply act** | encoder classifier | `move`, `waits`, `asks_about` (1-3) | what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4) | bot's last line, reply, record summary, question topic |
 | 2 | **Question matcher** | encoder cross-encoder: the reply paired with a question's `asks_for`, an outcome's definition or a fact's definition, with a task indicator, plus the span of the rep's words | `answers`, routing, `states_barrier`, `outcome`, `said` (6-8, 10, 11) | answered / partly / other subject; which later question the reply covers; which outcome or fact it states; the proving words | the definition text from the tree, the reply, the task |
 | 3 | **Identity** | encoder span tagger + classifier | `identity`, `match_reply` (12, 13) | doctor, last name (incl. spelled), account, location, other physicians; roster verdict (5) | question and reply; what the roster offered |
-| 4 | **Checker** | encoder pair classifier with a task indicator | the second looks (5, 9, 15, 21) and `_check` faithfulness (16) | yes / no per check; faithful / changes (omitting safety content, a barrier or a hedge counts as a change) | the reading or restatement being checked and the text it is based on |
+| 4 | **Checker** | encoder pair classifier with a task indicator | the second looks (5, 9, 15, 21, 23) and `_check` faithfulness (16) | yes / no per check; faithful / changes (omitting safety content, a barrier or a hedge counts as a change) | the reading or restatement being checked and the text it is based on |
 | 5 | **Safety events** | encoder classifier + span, recall-tuned | `events` (4) | adverse event, product issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue, with the rep's words | reply, earlier rep turns, events already followed up |
 | 6 | **Small LLM** | generative, 3-8B, LoRA fine-tuned | the memory reading and premise (19, 20); `placement` (14); `reflect` restatement (17) | nothing / part / all + missing parts + the rep's words; patients, phases and counts with their words; the short restatement | the whole conversation and the question with its `asks_for`, premise and parts; the reply with the patients on record and the previous visit's counts; the rep's words to restate |
 | - | *Hosted, unchanged* | gpt-5.4-mini / gpt-5.4 | the adverse-event backstop (22), `summarise` (18), offline test generation and judging | - | - |
@@ -136,13 +138,10 @@ retraining per brand until a second tree shows otherwise (section 8). Rules for 
 The benchmark compares each model with the hosted gpt-5.4-mini on the gold set (7.1), per task. A task moves only if
 its model is non-inferior on the task's costly classes; otherwise it stays hosted.
 
-### What stays hosted
+**Stays hosted:** the adverse-event backstop (row 22); `summarise` (row 18), which runs between turns so moving it gains
+no latency; the large model's offline jobs.
 
-- The adverse-event backstop (row 22).
-- `summarise` (row 18): it runs between turns, so moving it gains no latency.
-- The large model's offline jobs.
-
-### The restatement (rows 17, 16)
+### The restatement (rows 16-17)
 
 Before training a restatement writer, test the fallback that already exists: an extractive say-back of the rep's own
 words (a span, not generated text), with the domain team. If a trained writer is kept, the faithfulness checker must be
