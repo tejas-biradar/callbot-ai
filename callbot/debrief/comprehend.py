@@ -680,6 +680,20 @@ class Comprehender:
         user = f'The question: "{question}"\nWhat it asks for: {asks_for}\nThe rep said: "{words}"\n\nReturn the JSON.'
         return (self._call(NOTHING_LEFT_SYSTEM, user, NothingLeftReading, self._memory).verdict or "").strip().upper() == "NOTHING_NEW"
 
+    def _ends_call(self, question: str, reply: str) -> bool:
+        """Does the rep ask to END the call now? The second look before a stop is acted on - proof, not trust: the rep's
+        own words must say it ('I gotta run', 'let's end it here'); a reply that only sounds final ('that's it', 'fine',
+        'all good') gives visit information and the debrief goes on."""
+        from callbot.debrief.record import EndsCallReading
+        system = ("A pharmaceutical sales rep is debriefing a doctor visit to a note-taking assistant. Decide whether the "
+                  "rep's reply asks to END THIS CALL NOW - they have to go, are out of time, want to stop or wrap up the "
+                  "call. First copy the rep's exact words that ask for it (quote), then the verdict. A reply that describes "
+                  "the visit, however short or final it sounds ('that's it', 'all fine', 'nothing else'), does not ask to "
+                  "end the call: quote '' and GOES_ON. Verdicts: ENDS_THE_CALL or GOES_ON. Return ONLY the JSON.")
+        got = self._call(system, self._exchange(question, reply) + "\n\nReturn the JSON.", EndsCallReading)
+        return ((got.verdict or "").strip().upper() == "ENDS_THE_CALL" and bool((got.quote or "").strip())
+                and _all_in(got.quote, reply))
+
     def about_item(self, item: str, words: str) -> bool:
         """Do the rep's words say where THIS item on the account's file stands? The second look before a documented
         barrier is passed over on what the rep said EARLIER in the call. Live: 'they're good, no support needed' (about
@@ -783,6 +797,10 @@ class Comprehender:
 
         out = TurnReading(events=f_events.result())
         mv = f_move.result()
+        if mv.move == "stop" and not self._ends_call(question, reply):
+            # A stop ENDS the call, so it needs the rep to SAY it. Live, 'One on INLEXZO, fine.' and 'Good visit, that's
+            # it.' to the broad opener were read as stop under some of its wordings and the bot went straight to the close.
+            mv.move = "answers"
         out.move, out.also_says_more, out.about_patients = mv.move, mv.also_says_more, mv.about_patients
         scoped = f_scoped.result() if f_scoped is not None else None
         if at_opener:

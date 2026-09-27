@@ -148,6 +148,11 @@ SCENARIOS = [
              "One patient on INLEXZO, doing fine.", ["Pharmacy said it's on the November agenda, nothing new."],
              confirm="Yes, that's him.", expect_outcomes=("still_open", "no_update"),
              expect_in_line=("one item on the account's file",), expect_not_in_any=("you logged",), expect_status="open"),
+    # a terse opener must not end the call (it was read as a stop under some opener wordings)
+    Scenario("terse_opener", "os_001", "Dr. Elena Marsh at Lakeshore Urology", "One on INLEXZO, fine.",
+             ["Still pending."], expect_outcomes=("still_open",), expect_status="open"),
+    Scenario("thats_it_opener", "os_001", "Dr. Elena Marsh at Lakeshore", "Good visit, that's it.",
+             ["Nothing new on it."], expect_outcomes=("no_update",), expect_status="open"),
     Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              confirm="Yes, that's him.", expect_raised=False),
     Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
