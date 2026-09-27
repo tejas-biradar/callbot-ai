@@ -82,6 +82,7 @@ def barrier_slots(record: VisitRecord) -> dict:
     for b in record.account_barriers:
         out[f"barrier_{b.get('slot')}"] = b.get("say", "")
         out[f"barrier_{b.get('slot')}_when"] = b.get("when", "")
+        out[f"barrier_{b.get('slot')}_label"] = b.get("label", "")
     return out
 
 
@@ -541,6 +542,17 @@ class DebriefEngine:
                 return text.strip()
         return ""
 
+    def _short(self, node_id: str) -> str:
+        """The question's SHORT form (tree `questions[*].short`), said when the bot COMES BACK to it - after 'which one?',
+        after a pause - instead of the whole long line again (live: the barrier said twice in one breath)."""
+        slots = {k: v for k, v in self._slots().items() if v}
+        for wording in (self.tree.questions.get(node_id) or {}).get("short") or []:
+            try:
+                return wording.format(**slots)
+            except (KeyError, IndexError):
+                continue
+        return ""
+
     def _clarify_line(self, node_id: str) -> str:
         """What THIS question means or refers to, when the rep asks ('the new patient or the old one?'): the domain's own
         clarification from the tree, else a plain 'I mean <topic>.' - never the recap of what is recorded, which answers
@@ -631,9 +643,9 @@ class DebriefEngine:
             if kind == "REPEAT":
                 return pending, ""
             if kind == "ABOUT_THE_QUESTION":                       # what the question MEANS, then the question
-                return " ".join(x for x in (self._clarify_line(node_id), pending) if x), ""
+                return " ".join(x for x in (self._clarify_line(node_id), self._short(node_id) or pending) if x), ""
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
-            again = self._bridge("reask", pending_question=self._asked_as.get(node_id) or self._pending_line)
+            again = self._bridge("reask", pending_question=self._short(node_id) or self._asked_as.get(node_id) or self._pending_line)
             heard = self._heard_prefix(node_id, about_this_question=False)
             return " ".join(x for x in (prefix, heard, again) if x).strip(), ""
         # WHICH wording, before deciding whether to say anything back: a say-back earns its place only when the wording
@@ -642,8 +654,17 @@ class DebriefEngine:
         heard_here = self._worth_saying(node_id, self.record.heard.get(node_id) or {})
         if bare is None and heard_here and self.tree.after_heard(node_id):
             bare = next((w for w in self.tree.after_heard(node_id) if "{" not in w), None)
+        barrier_heard = ""
+        if node_id.startswith("account_barrier_") and bare is not None and heard_here:
+            # the rep MENTIONED this barrier without saying where it stands: tie their words to the item on the file,
+            # instead of quoting them back ('You said: "Just the Blue Cross PA thing came up again ..."')
+            b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node_id), {})
+            barrier_heard = self._bridge("barrier_heard", label=b.get("label") or "")
+            h = self.record.heard.get(node_id) or {}
+            self.record.said_back += [s for s in _sentences(h.get("words") or "") if s not in self.record.said_back]
         heard = " ".join(x for x in (self._file_prefix(node_id),
-                                     self._heard_prefix(node_id, about_this_question=bare is not None)) if x)
+                                     self._heard_prefix(node_id, about_this_question=bare is not None and not barrier_heard),
+                                     barrier_heard) if x)
         # What the rep VOLUNTEERED this turn is news and is said back first; the heard say-back only replaces a prefix that
         # says nothing of its own ('Noted - I've captured that.'), and otherwise follows it.
         says_nothing = not prefix or prefix == self._bridge("noted", reflection="")

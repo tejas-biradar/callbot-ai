@@ -139,9 +139,9 @@ class BarrierRepository:
 # How the bot names a barrier when it says what it is WRITING to the account ('I'll note the prior authorization item
 # on the account's file as resolved'): repeating the full spoken form there ('... still pending ... as resolved') reads
 # as a contradiction.
-LABELS = {"prior_auth": "the prior authorization item", "coverage": "the coverage item", "formulary": "the formulary item",
-          "buy_and_bill": "the buy-and-bill item", "site_of_care": "the credentialing item", "capacity": "the scheduling item",
-          "staff_training": "the training item", "patient_cost": "the patient cost item", "contracting": "the ordering item"}
+LABELS = {"prior_auth": "the prior authorization", "coverage": "the coverage question", "formulary": "the formulary review",
+          "buy_and_bill": "the buy-and-bill setup", "site_of_care": "the credentialing", "capacity": "the scheduling capacity",
+          "staff_training": "the staff training", "patient_cost": "the patient cost concern", "contracting": "the ordering issue"}
 
 
 def label_for(category: str) -> str:

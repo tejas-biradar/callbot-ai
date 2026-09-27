@@ -263,7 +263,7 @@ class _Hears(_Reads):
 def test_a_barrier_the_rep_already_settled_is_not_asked_and_the_status_written_is_said(tree, inv):
     eng = DebriefEngine(tree, inv, _Hears(TurnReading()), rep_name="Carlos Jones", seed=1)
     eng.record = _identified(({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
-                               "mine": False, "about_doctor": False, "label": "the prior authorization item"},))
+                               "mine": False, "about_doctor": False, "label": "the prior authorization"},))
     eng.record.memory = True
     eng.record.convo = ["AI : What happened?", "REP: the Blue Cross prior auth came through last Tuesday"]
     _walk_to_close(eng.record, tree)
@@ -271,7 +271,7 @@ def test_a_barrier_the_rep_already_settled_is_not_asked_and_the_status_written_i
     eng.record.said.pop("account_barrier_1", None)
     line = eng._next()
     assert "account_barrier_1" in eng.record.taken and eng.record.outcomes["account_barrier_1"] == "resolved"
-    assert line.startswith("Understood - I'll note the prior authorization item on the account's file as resolved."), line
+    assert line.startswith("Understood - I'll note the prior authorization on the account's file as resolved."), line
     assert "You said" not in line and eng._last[0] == "close"
 
 
@@ -348,3 +348,48 @@ def test_a_rep_asking_to_wait_states_no_status(tree, monkeypatch):
     monkeypatch.setattr(comp, "waits", lambda *a, **k: True)
     got = comp.read("account_barrier_1", "Any update on that from this visit?", "Hang on, let me pull up my notes.", _identified())
     assert got.waits and got.outcome == ""
+
+
+def _eng_after_barrier(tree, inv, reading):
+    eng = _engine_at_barrier(tree, inv, reading)
+    eng.record.account_barriers[0]["label"] = "the prior authorization"
+    eng._asked_as["account_barrier_1"] = eng._pending_line = eng._last[1]
+    return eng
+
+
+def test_coming_back_after_which_one_or_a_pause_uses_the_short_form_not_the_whole_line_again(tree, inv):
+    eng = _eng_after_barrier(tree, inv, TurnReading(move="question", asks_about="ABOUT_THE_QUESTION"))
+    line = eng.turn("Sorry, which barrier?")
+    assert line.startswith("I mean the item on the account's file: the Blue Cross prior authorization still pending.")
+    assert line.endswith("Any update on the prior authorization from this visit?") and line.count("Blue Cross") == 1, line
+    eng = _eng_after_barrier(tree, inv, TurnReading(move="answers", waits=True))
+    eng.turn("hang on, let me pull up my notes")
+    eng.last_reading = None
+    line, _ = eng._say("account_barrier_1")
+    assert "Any update on the prior authorization from this visit?" in line and "Before we wrap up" not in line, line
+
+
+class _HearsAMentionOnly(_Reads):
+    def hear(self, convo, node_id, question):
+        if node_id.startswith("account_barrier_"):
+            return {"words": "Just the Blue Cross PA thing came up again with the office manager", "gives": "PART",
+                    "restated": "", "ruled_out": None}
+        return {"words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
+
+    def outcome(self, node, question, words, options):
+        return ""
+
+
+def test_a_mention_without_a_status_is_tied_to_the_item_on_the_file_not_quoted_back(tree, inv):
+    eng = DebriefEngine(tree, inv, _HearsAMentionOnly(TurnReading()), rep_name="Carlos Jones", seed=1)
+    eng.record = _identified(({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
+                               "mine": False, "about_doctor": False, "label": "the prior authorization"},))
+    eng.record.memory = True
+    eng.record.convo = ["AI : Any other challenges?", "REP: Just the Blue Cross PA thing came up again with the office manager",
+                        "AI : What does the doctor do after BCG?", "REP: cystectomy first"]
+    _walk_to_close(eng.record, tree)
+    eng.record.asked.remove("account_barrier_1")
+    eng.record.said.pop("account_barrier_1", None)
+    line = eng._next()
+    assert line == ("You mentioned the prior authorization earlier - it's on the account's file as well. "
+                    "Did they say where it stands now?"), line

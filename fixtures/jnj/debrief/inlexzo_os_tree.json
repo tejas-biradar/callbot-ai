@@ -416,7 +416,11 @@
    "outcomes_only_when_asked": [
     "no_update"
    ],
-   "taken_only_with_outcome": true
+   "taken_only_with_outcome": true,
+   "short": [
+    "Any update on {barrier_1_label} from this visit?",
+    "Any update on that from this visit?"
+   ]
   },
   "account_barrier_2": {
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
@@ -435,7 +439,11 @@
    "outcomes_only_when_asked": [
     "no_update"
    ],
-   "taken_only_with_outcome": true
+   "taken_only_with_outcome": true,
+   "short": [
+    "Any update on {barrier_2_label} from this visit?",
+    "Any update on that from this visit?"
+   ]
   }
  },
  "frame": [
@@ -739,7 +747,7 @@
    "outcomes": {
     "resolved": "the rep says the barrier is resolved now",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
-    "still_open": "the rep says the barrier is still there, with or without what changed (resubmitted, still waiting)",
+    "still_open": "the rep says the barrier is still there or still being worked on: with or without what changed (resubmitted, waiting, a fix booked or nearly done)",
     "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",
     "disputed": "the rep says it was never an issue at this account, or the record is wrong"
    },
@@ -817,7 +825,7 @@
    "outcomes": {
     "resolved": "the rep says the barrier is resolved now",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
-    "still_open": "the rep says the barrier is still there, with or without what changed (resubmitted, still waiting)",
+    "still_open": "the rep says the barrier is still there or still being worked on: with or without what changed (resubmitted, waiting, a fix booked or nearly done)",
     "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",
     "disputed": "the rep says it was never an issue at this account, or the record is wrong"
    },
@@ -2187,6 +2195,13 @@
    "say": [
     "Understood - I'll note {label} on the account's file as {status}."
    ]
+  },
+  "barrier_heard": {
+   "draft": true,
+   "when": "the rep mentioned a documented account barrier earlier without saying where it stands: their mention is tied to the item on the file before asking",
+   "say": [
+    "You mentioned {label} earlier - it's on the account's file as well."
+   ]
   }
  },
  "moves": {
@@ -2265,7 +2280,15 @@
    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?",
    "And did they say where that one stands?"
   ],
-  "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval."
+  "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval.",
+  "account_barrier_1_short": [
+   "Any update on {barrier_1_label} from this visit?",
+   "Any update on that from this visit?"
+  ],
+  "account_barrier_2_short": [
+   "Any update on {barrier_2_label} from this visit?",
+   "Any update on that from this visit?"
+  ]
  },
  "persist": {
   "why": "What is written to the HCP x product edge at the end of the call, in Flow NBQ stage ids: the most advanced phase any of the rep's patients is in decides (order below), refined by the decision the rep reported.",
