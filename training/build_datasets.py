@@ -279,9 +279,17 @@ def main() -> int:
         for r in pool:
             o = r["output"] if isinstance(r["output"], dict) else {}
             strata[(r["task"], json.dumps(o, sort_keys=True)[:60])].append(r)
-        picked, per = [], 3
+        # every distinct answer at least 3 times (rare classes stay visible), then filled up to 400 from the rest, drawn
+        # evenly across strata - 3 per answer alone gave 64 rows for the reply act and 95 for safety events
+        picked, seen_ids = [], set()
         for key in sorted(strata):
-            picked += rng.sample(strata[key], min(per, len(strata[key])))
+            for r in rng.sample(strata[key], min(3, len(strata[key]))):
+                picked.append(r), seen_ids.add(r["id"])
+        rest = {k: [r for r in v if r["id"] not in seen_ids] for k, v in strata.items()}
+        while len(picked) < 400 and any(rest.values()):
+            for key in sorted(rest):
+                if rest[key] and len(picked) < 400:
+                    picked.append(rest[key].pop(rng.randrange(len(rest[key]))))
         rng.shuffle(picked)
         with (lab_dir / f"{model}.csv").open("w", encoding="utf-8", newline="") as fh:
             w = csv.writer(fh)
