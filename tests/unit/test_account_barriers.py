@@ -156,10 +156,10 @@ def test_a_barrier_already_taken_from_what_the_rep_said_is_not_asked(tree):
 # ---- how it is worded: who logged it, and what it is about ----
 
 @pytest.mark.parametrize("mine,doctor,starts,ends", [
-    (True, False, "Earlier you logged", "from this visit?"),
-    (True, True, "Earlier you logged", "from {dr}?"),
-    (False, False, "The account file notes", "from this visit?"),
-    (False, True, "The account file notes", "from {dr}?"),
+    (True, False, "Before we wrap up - earlier you logged", "from this visit?"),
+    (True, True, "Before we wrap up - earlier you logged", "from {dr}?"),
+    (False, False, "Before we wrap up, one item from the account's file:", "from this visit?"),
+    (False, True, "Before we wrap up, one item from the account's file:", "from {dr}?"),
 ])
 def test_you_logged_only_for_this_reps_own_record_and_the_doctor_only_for_a_doctors_barrier(tree, mine, doctor, starts, ends):
     r = _identified(({"slot": 1, "id": "b1", "say": "x", "mine": mine, "about_doctor": doctor},))

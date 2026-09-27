@@ -74,7 +74,7 @@ def test_the_reps_own_barrier_is_raised_before_the_close_and_the_update_is_writt
     at = asked.index("account_barrier_1")
     assert asked[at + 1] == "close"                                            # right before the close
     line = turns[at]["reply"]
-    assert "Earlier you logged the Blue Cross prior authorization still pending for the first two patients" in line, line
+    assert "Before we wrap up - earlier you logged the Blue Cross prior authorization still pending for the first two patients" in line, line
     assert "Any update on that from this visit?" in line                       # account-level: not 'from the doctor'
     assert turns[at + 1]["reply"].startswith("Noted - still open."), turns[at + 1]["reply"]
     assert end["written"]["barriers"] is True
@@ -89,7 +89,7 @@ def test_another_reps_barrier_is_the_account_files_and_their_resolved_is_only_re
     c = make_client("Dr. Rachel Feldman", "resolved")               # Feldman is aligned to os_001 AND os_002
     turns, end = _call(c, "os_002", "Met with Dr. Rachel Feldman at Lakeshore")
     line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
-    assert "The account file notes the Blue Cross" in line and "you logged" not in line.lower(), line
+    assert "one item from the account's file: the Blue Cross" in line and "you logged" not in line.lower(), line
     after = turns[[t["debrief"]["node"] for t in turns].index("account_barrier_1") + 1]["reply"]
     assert after.startswith("Good to hear - I'll note that you reported it resolved."), after
     rec = c.get("/accounts/acct_us_uro_01/barriers").json()

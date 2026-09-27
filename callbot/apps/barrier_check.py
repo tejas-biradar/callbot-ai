@@ -42,6 +42,16 @@ DEFAULTS = {
     "close": "Yep, close it out.",
     "ae_reported": "Yes, I reported it through the safety line right after.",
     "pause": "Okay, I'm back.",
+    # the eligible / prospects branches
+    "decision_status": "She wants to go ahead with it.",
+    "access_blocker": "Just the insurance approval, nothing clinical.",
+    "insertion_timing_site": "Not booked yet, it'll be in the office once it's approved.",
+    "bcg_status_confirm": "Both still on BCG, she's watching them.",
+    "education_topics": "Mostly how the insertion works and what the nurses need to do.",
+    "addl_patient_bcg_status": "Post BCG failure.",
+    "addl_patient_barrier": "No barrier on that one yet.",
+    "pipeline_next_status": "Nothing changed since last time.",
+    "pipeline_barriers": "Nothing new.",
 }
 FALLBACK = "Nothing more on that."
 
@@ -114,6 +124,17 @@ SCENARIOS = [
              ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.",
              expect_outcomes=("still_open",), expect_in_line=("The account file notes",),
              expect_not_in_any=("last time", "you logged"), expect_status="open"),
+    # other branches of the tree: the barrier must come at the end of THEIR walk, and be taken when it was the blocker
+    Scenario("no_patients", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
+             "Nobody on INLEXZO right now, she's mostly sending her BCG failures to cystectomy.",
+             ["Still sitting with Blue Cross, no decision yet."], expect_outcomes=("still_open",), expect_status="open"),
+    Scenario("prospects", "os_001", "Dr. Elena Marsh at Lakeshore",
+             "No one on it yet, but she's got two patients she's watching on BCG who might fail.",
+             ["They resubmitted, still waiting."], expect_outcomes=("still_open",), expect_status="open"),
+    Scenario("blocker_in_debrief", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
+             "She's got a BCG-unresponsive patient she wants to start on INLEXZO, but it's held up - the Blue Cross prior "
+             "auth for her first two patients is still pending, they asked for more pathology.",
+             ["Still pending."], expect_outcomes=("still_open",), expect_status="open"),
     Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One on INLEXZO, fine.",
              confirm="Yes, that's him.", expect_raised=False),
     Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One on INLEXZO, fine.",
@@ -127,7 +148,25 @@ SCENARIOS = [
 ]
 
 
-def run_one(sc: Scenario, settings_kw: dict, out_dir: Path) -> dict:
+JUDGE = ("You read part of a voice call between a pharmaceutical sales rep and an assistant that logs the rep's visit. "
+         "Judge ONLY the assistant's LAST line, in the context before it. Would a field rep find it abrupt or awkward - a "
+         "jarring jump, a line that ignores what the rep just said, robotic phrasing, repeating something already "
+         "settled, or reading as an audit? Or does it read the way a thoughtful colleague would say it? "
+         'Return ONLY JSON: {"why": "<one sentence>", "verdict": "NATURAL" | "ABRUPT" | "AWKWARD"}')
+
+
+def judge_line(llm, lines: list[str], idx: int) -> dict:
+    """An independent reading of the barrier line in its context (a floor for the person who reads the transcript)."""
+    ctx = "\n".join(lines[max(0, idx - 6): idx + 1])
+    try:
+        text = llm.complete(system=JUDGE, messages=[{"role": "user", "content": ctx}])
+        start, end = text.find("{"), text.rfind("}")
+        return json.loads(text[start:end + 1])
+    except Exception as exc:                                               # a failed judge is reported, never a pass
+        return {"verdict": "UNJUDGED", "why": f"{type(exc).__name__}"}
+
+
+def run_one(sc: Scenario, settings_kw: dict, out_dir: Path, judge=None) -> dict:
     import callbot.apps.api as api
     from fastapi.testclient import TestClient
     from callbot.config import Settings
@@ -191,11 +230,20 @@ def run_one(sc: Scenario, settings_kw: dict, out_dir: Path) -> dict:
             problems.append(f"the bot said '{s}'")
     if sc.expect_ae and not end.get("interaction", {}).get("adverse_event_flag"):
         problems.append("the adverse event was not flagged")
+    verdicts = []
+    if judge is not None:
+        for i, line in enumerate(lines):
+            if line.startswith("BOT:") and "[account_barrier_" in line:
+                v = judge_line(judge, [l.split("    [")[0] for l in lines], i)
+                verdicts.append(v)
+                if v.get("verdict") != "NATURAL":
+                    problems.append(f"judge: {v.get('verdict')} - {v.get('why', '')}")
     read_failures = comprehend.FAILURES["n"] - failed_before
     if read_failures:
         problems.append(f"{read_failures} model call(s) FAILED - not a valid run")
     md = [f"# {sc.name}  ({'PASS' if not problems else 'FAIL'})", "", *[f"    {l}" for l in lines], "",
-          f"written: {json.dumps(acct, ensure_ascii=False)}", f"problems: {problems}",
+          f"written: {json.dumps(acct, ensure_ascii=False)}", f"judge: {json.dumps(verdicts, ensure_ascii=False)}",
+          f"problems: {problems}",
           "record: " + json.dumps({k: rec.get(k) for k in ("asked", "taken", "wants_to_stop", "cases", "flags", "outcomes",
                                                             "account_barriers")} | {"confirmed": (rec.get("identity") or {}).get("confirmed")},
                                   ensure_ascii=False)]
@@ -209,6 +257,7 @@ def main() -> int:
     ap.add_argument("--only", default="")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--out", default="out/barrier_check")
+    ap.add_argument("--no-judge", action="store_true", help="skip the naturalness reading of the barrier line")
     ap.add_argument("--hear-ahead", type=int, default=None,
                     help="override DEBRIEF_HEAR_AHEAD (latency only: the same readings, earlier); 0 on a shared rate-limited key")
     args = ap.parse_args()
@@ -219,9 +268,14 @@ def main() -> int:
     chosen = [s for s in SCENARIOS if not args.only or s.name in args.only.split(",")]
     out_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S")
     out_dir.mkdir(parents=True, exist_ok=True)
+    judge = None
+    if not args.no_judge:
+        from callbot.config import Settings
+        from callbot.llm.factory import build_llm_from_settings
+        judge = build_llm_from_settings(Settings(), "large")
     results = []
     for sc in chosen:
-        res = run_one(sc, {} if args.hear_ahead is None else {"debrief_hear_ahead": args.hear_ahead}, out_dir)
+        res = run_one(sc, {} if args.hear_ahead is None else {"debrief_hear_ahead": args.hear_ahead}, out_dir, judge)
         results.append(res)
         print(f"{'PASS' if res['ok'] else 'FAIL'}  {sc.name:22s} {res['outcomes']}  {res['problems'] or ''}", flush=True)
     ms = sorted(m for r in results for m in r["barrier_ms"])
