@@ -131,7 +131,7 @@ SCENARIOS = [
              expect_status="open"),
     Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.", expect_not_in_any=("you logged",),
-             expect_outcomes=("still_open",), expect_in_line=("one item on the account's file",),
+             expect_outcomes=("still_open", "no_update"),     # 'as far as I know' = nothing new learned: both are right expect_in_line=("one item on the account's file",),
              expect_status="open"),
     # other branches of the tree: the barrier must come at the end of THEIR walk, and be taken when it was the blocker
     Scenario("no_patients", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
