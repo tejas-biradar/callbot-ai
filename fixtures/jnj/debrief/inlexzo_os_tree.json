@@ -2200,7 +2200,7 @@
    "draft": true,
    "when": "the rep mentioned a documented account barrier earlier without saying where it stands: their mention is tied to the item on the file before asking",
    "say": [
-    "You mentioned {label} earlier - it's on the account's file as well."
+    "You mentioned {label} earlier."
    ]
   }
  },

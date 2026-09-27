@@ -391,5 +391,4 @@ def test_a_mention_without_a_status_is_tied_to_the_item_on_the_file_not_quoted_b
     eng.record.asked.remove("account_barrier_1")
     eng.record.said.pop("account_barrier_1", None)
     line = eng._next()
-    assert line == ("You mentioned the prior authorization earlier - it's on the account's file as well. "
-                    "Did they say where it stands now?"), line
+    assert line == "You mentioned the prior authorization earlier. Did they say where it stands now?", line
