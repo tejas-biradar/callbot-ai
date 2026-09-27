@@ -1,0 +1,482 @@
+{
+ "_about": "SYNTHETIC US urology accounts, urologists and DOCUMENTED account barriers for INLEXZO (OS reps). Invented names, real US cities. Accounts and HCPs are loaded by callbot/data/jnj.py (_add_us_urology); barriers by callbot/account_barriers.py (one repository per process). Each barrier's `say` is the only form the bot may speak: short, lower-case start, authored with the record. `documented` is the CRM text and is never spoken. Dates are ISO; the bot does not speak a barrier older than DEBRIEF_BARRIER_DAYS. Cases covered on purpose: accounts with 0, 1 and 3 open barriers; a barrier on one doctor only; a resolved barrier; a stale barrier; barriers logged by the calling rep, by another rep and by a field reimbursement manager; a doctor aligned to two reps. Not spoken by design: clinical_preference records and field reimbursement manager records (compliance ruling pending); resolved ones; ones past review_by.",
+ "product_id": "brand_inlexzo",
+ "accounts": [
+  {
+   "id": "acct_us_uro_01",
+   "name": "Lakeshore Urology Associates",
+   "account_type": "Urology Group Practice",
+   "city": "Chicago",
+   "state": "IL",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_02",
+   "name": "Riverbend Surgery Center",
+   "account_type": "Ambulatory Surgery Center",
+   "city": "Columbus",
+   "state": "OH",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_03",
+   "name": "Desert Sky Urology",
+   "account_type": "Urology Group Practice",
+   "city": "Tucson",
+   "state": "AZ",
+   "region_id": "reg_west"
+  },
+  {
+   "id": "acct_us_uro_04",
+   "name": "Bayview Medical Center",
+   "account_type": "Community Hospital",
+   "city": "Tampa",
+   "state": "FL",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_05",
+   "name": "Piedmont Urologic Institute",
+   "account_type": "Academic Medical Center",
+   "city": "Charlotte",
+   "state": "NC",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_06",
+   "name": "Cascade Urology Partners",
+   "account_type": "Urology Group Practice",
+   "city": "Portland",
+   "state": "OR",
+   "region_id": "reg_west"
+  },
+  {
+   "id": "acct_us_uro_07",
+   "name": "Gulf Coast Urology",
+   "account_type": "Urology Group Practice",
+   "city": "Houston",
+   "state": "TX",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_08",
+   "name": "Hudson Valley Urology",
+   "account_type": "Urology Group Practice",
+   "city": "Albany",
+   "state": "NY",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_09",
+   "name": "Denver VA Medical Center",
+   "account_type": "VA Medical Center",
+   "city": "Aurora",
+   "state": "CO",
+   "region_id": "reg_west"
+  },
+  {
+   "id": "acct_us_uro_10",
+   "name": "Blue Ridge Urology Surgery Center",
+   "account_type": "Ambulatory Surgery Center",
+   "city": "Roanoke",
+   "state": "VA",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_11",
+   "name": "Twin Cities Urology Clinic",
+   "account_type": "Urology Group Practice",
+   "city": "Minneapolis",
+   "state": "MN",
+   "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_12",
+   "name": "Magnolia Health Urology",
+   "account_type": "Community Hospital",
+   "city": "Jackson",
+   "state": "MS",
+   "region_id": "reg_east"
+  }
+ ],
+ "hcps": [
+  {
+   "id": "hcp_us_01",
+   "name": "Dr. Elena Marsh",
+   "account": "acct_us_uro_01",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_02",
+   "name": "Dr. Thomas Okonkwo",
+   "account": "acct_us_uro_01",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_03",
+   "name": "Dr. Rachel Feldman",
+   "account": "acct_us_uro_01",
+   "reps": [
+    "os_001",
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_04",
+   "name": "Dr. Victor Almeida",
+   "account": "acct_us_uro_02",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_05",
+   "name": "Dr. Grace Whitaker",
+   "account": "acct_us_uro_02",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_06",
+   "name": "Dr. Samuel Brandt",
+   "account": "acct_us_uro_03",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_07",
+   "name": "Dr. Lucia Navarro",
+   "account": "acct_us_uro_03",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_08",
+   "name": "Dr. Kevin Tran",
+   "account": "acct_us_uro_04",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_09",
+   "name": "Dr. Denise Holloway",
+   "account": "acct_us_uro_04",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_10",
+   "name": "Dr. Arjun Mehta",
+   "account": "acct_us_uro_05",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_11",
+   "name": "Dr. Catherine Doyle",
+   "account": "acct_us_uro_05",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_12",
+   "name": "Dr. Marcus Bell",
+   "account": "acct_us_uro_05",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_13",
+   "name": "Dr. Hannah Lindqvist",
+   "account": "acct_us_uro_06",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_14",
+   "name": "Dr. Omar Haddad",
+   "account": "acct_us_uro_06",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_15",
+   "name": "Dr. Patricia Guerrero",
+   "account": "acct_us_uro_07",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_16",
+   "name": "Dr. William Pruitt",
+   "account": "acct_us_uro_07",
+   "reps": [
+    "os_002"
+   ],
+   "aliases": [
+    "Dr. Bill Pruitt"
+   ]
+  },
+  {
+   "id": "hcp_us_17",
+   "name": "Dr. Nathan Greer",
+   "account": "acct_us_uro_08",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_18",
+   "name": "Dr. Irene Kowalski",
+   "account": "acct_us_uro_08",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_19",
+   "name": "Dr. Benjamin Oyelaran",
+   "account": "acct_us_uro_09",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_20",
+   "name": "Dr. Megan Castillo",
+   "account": "acct_us_uro_09",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_21",
+   "name": "Dr. Charles Whitfield",
+   "account": "acct_us_uro_10",
+   "reps": [
+    "os_001"
+   ],
+   "aliases": [
+    "Dr. Chuck Whitfield"
+   ]
+  },
+  {
+   "id": "hcp_us_22",
+   "name": "Dr. Yvonne Baptiste",
+   "account": "acct_us_uro_10",
+   "reps": [
+    "os_001"
+   ]
+  },
+  {
+   "id": "hcp_us_23",
+   "name": "Dr. Erik Johansson",
+   "account": "acct_us_uro_11",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_24",
+   "name": "Dr. Amara Nwosu",
+   "account": "acct_us_uro_11",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_25",
+   "name": "Dr. Franklin Hayes",
+   "account": "acct_us_uro_12",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_26",
+   "name": "Dr. Lorraine Pickett",
+   "account": "acct_us_uro_12",
+   "reps": [
+    "os_003"
+   ]
+  },
+  {
+   "id": "hcp_us_27",
+   "name": "Dr. Gabriel Soto",
+   "account": "acct_us_uro_04",
+   "reps": [
+    "os_002"
+   ]
+  },
+  {
+   "id": "hcp_us_28",
+   "name": "Dr. Julia Reinholt",
+   "account": "acct_us_uro_02",
+   "reps": [
+    "os_001"
+   ]
+  }
+ ],
+ "barriers": [
+  {
+   "id": "bar_01a",
+   "account": "acct_us_uro_01",
+   "hcp": "",
+   "category": "prior_auth",
+   "documented": "Prior authorization for INLEXZO pending with Blue Cross Blue Shield of Illinois for the first two patients; payer requested additional TURBT pathology documentation.",
+   "say": "the Blue Cross prior authorization still pending for the first two patients",
+   "as_of": "2026-09-08",
+   "logged_by": "os_001",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_02a",
+   "account": "acct_us_uro_02",
+   "hcp": "",
+   "category": "buy_and_bill",
+   "documented": "ASC has no buy-and-bill process set up for INLEXZO; office manager unsure whether the J-code is on their fee schedule.",
+   "say": "no buy-and-bill process for INLEXZO at the surgery center yet",
+   "as_of": "2026-08-21",
+   "logged_by": "",
+   "source": "field reimbursement manager",
+   "status": "open"
+  },
+  {
+   "id": "bar_02b",
+   "account": "acct_us_uro_02",
+   "hcp": "",
+   "category": "capacity",
+   "documented": "Cystoscopy suite booked out roughly six weeks; insertion slots have to be requested through the scheduler.",
+   "say": "cystoscopy slots booked about six weeks out",
+   "as_of": "2026-09-15",
+   "logged_by": "os_001",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_02c",
+   "account": "acct_us_uro_02",
+   "hcp": "hcp_us_05",
+   "category": "staff_training",
+   "documented": "Dr. Whitaker's nursing team has not completed insertion and removal training; wants an in-service before the first case.",
+   "say": "the nursing team still needing insertion and removal training",
+   "as_of": "2026-09-02",
+   "logged_by": "os_001",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_03a",
+   "account": "acct_us_uro_03",
+   "hcp": "",
+   "category": "patient_cost",
+   "documented": "Patients on Medicare Advantage plans worried about coinsurance; practice asked about the patient support program.",
+   "say": "patients worried about coinsurance on Medicare Advantage plans",
+   "as_of": "2026-07-30",
+   "logged_by": "os_002",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_04a",
+   "account": "acct_us_uro_04",
+   "hcp": "",
+   "category": "formulary",
+   "documented": "INLEXZO not yet on the hospital formulary; P&T committee review scheduled for November.",
+   "say": "INLEXZO not on the hospital formulary until the November P&T review",
+   "as_of": "2026-09-10",
+   "logged_by": "",
+   "source": "account manager",
+   "status": "open",
+   "review_by": "2026-11-30"
+  },
+  {
+   "id": "bar_05a",
+   "account": "acct_us_uro_05",
+   "hcp": "hcp_us_12",
+   "category": "clinical_preference",
+   "documented": "Dr. Bell prefers radical cystectomy for fit BCG-unresponsive patients; open to INLEXZO only for patients who decline surgery.",
+   "say": "a preference for cystectomy in fit patients",
+   "as_of": "2026-08-12",
+   "logged_by": "os_003",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_06a",
+   "account": "acct_us_uro_06",
+   "hcp": "",
+   "category": "coverage",
+   "documented": "Regional payer requires step through a second BCG course before INLEXZO coverage.",
+   "say": "the payer requiring a second BCG course before covering INLEXZO",
+   "as_of": "2025-10-02",
+   "logged_by": "os_003",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_07a",
+   "account": "acct_us_uro_07",
+   "hcp": "",
+   "category": "prior_auth",
+   "documented": "Prior authorization delays with Aetna resolved after the payer updated its policy.",
+   "say": "the Aetna prior authorization delays",
+   "as_of": "2026-06-18",
+   "logged_by": "os_002",
+   "source": "rep call note",
+   "status": "resolved"
+  },
+  {
+   "id": "bar_09a",
+   "account": "acct_us_uro_09",
+   "hcp": "",
+   "category": "contracting",
+   "documented": "VA national formulary listing for INLEXZO pending; facility pharmacy cannot order until listed.",
+   "say": "the VA pharmacy unable to order until the national formulary listing",
+   "as_of": "2026-09-19",
+   "logged_by": "",
+   "source": "account manager",
+   "status": "open"
+  },
+  {
+   "id": "bar_10a",
+   "account": "acct_us_uro_10",
+   "hcp": "",
+   "category": "site_of_care",
+   "documented": "ASC credentialing for the INLEXZO insertion procedure still in progress; cases routed to the hospital outpatient department meanwhile.",
+   "say": "the surgery center's credentialing for the insertion procedure still in progress",
+   "as_of": "2026-09-01",
+   "logged_by": "os_002",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_12a",
+   "account": "acct_us_uro_12",
+   "hcp": "",
+   "category": "coverage",
+   "documented": "State Medicaid plan coverage for INLEXZO unclear; benefits verification returning inconsistent answers.",
+   "say": "Medicaid coverage for INLEXZO coming back unclear",
+   "as_of": "2026-08-27",
+   "logged_by": "",
+   "source": "field reimbursement manager",
+   "status": "open"
+  }
+ ]
+}

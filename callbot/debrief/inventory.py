@@ -33,6 +33,10 @@ _SLOT_PATTERNS = {
     "he": r"(?:he|she|they)",
     "his": r"(?:his|her|their)",
     "pending_question": r".+",
+    "barrier_1": r".+?",            # a documented account barrier's spoken form (account_barriers.py `say`)
+    "barrier_2": r".+?",
+    "barrier_1_when": r".+?",
+    "barrier_2_when": r".+?",
 }
 
 

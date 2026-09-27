@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     # debrief core: how old (days) a fact from an earlier call may be and still be SAID BACK. It stays on file either way;
     # this only governs speech, because 'last time you logged ...' about something months old is not continuity, it is noise.
     debrief_file_days: int = 120
+    # debrief core: bring up barriers DOCUMENTED at the visited account (docs/ACCOUNT_BARRIERS.md). Off in code; .env turns it on.
+    debrief_account_barriers: bool = False
+    debrief_barrier_days: int = 180           # a barrier last confirmed longer ago than this is not said as a fact
+    debrief_barriers_per_call: int = 1        # the tree has two slots; one per call until measured otherwise
+    debrief_barrier_cooldown_days: int = 14   # after this rep said 'no update', not raised again for this long
+    debrief_barrier_state: str = ".debrief_state/account_barriers.json"   # status + history per barrier, survives a restart
     # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"

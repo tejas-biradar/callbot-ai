@@ -82,6 +82,28 @@ def _as_provided(record: VisitRecord, spell: bool) -> Optional[str]:
     return "id_confirm_as_provided" if "id_confirm_as_provided" not in asked else None
 
 
+def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int) -> Optional[str]:
+    """A barrier DOCUMENTED at the account and bound to this call (docs/ACCOUNT_BARRIERS.md): proposed after the whole
+    walk, right before the close, so the rep has had the whole debrief - the sweep included - to raise it, and the domain's
+    order is untouched. Only on an identity the rep CONFIRMED: a rejected match or another doctor raises nothing, because
+    the barrier belongs to an account we are then not sure of."""
+    ident = record.identity
+    if not record.account_barriers or not ident.confirmed or ident.match_rejected or ident.doctor_changed:
+        return None
+    present = record.present()
+    for b in record.account_barriers:
+        nid = f"account_barrier_{b.get('slot')}"
+        node = tree.node(nid)
+        if node is None or node.level > richness:
+            continue
+        if nid in record.asked or nid in record.taken or nid in record.not_applicable or nid in record.passed:
+            continue
+        if not tree.wordings(nid, present, record):
+            continue
+        return nid
+    return None
+
+
 def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: int,
           parent_outcome: Optional[str] = None, tree: Optional[DebriefTree] = None) -> Optional[str]:
     asked = record.asked
@@ -188,7 +210,7 @@ def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, ri
                 record.reask, record.reask_free = "", False
             if not identity and not already_asked:           # a reply just given to the question needs no 'you mentioned'
                 record.say_back.append({"restated": h.get("restated", ""), "words": h.get("words", ""),
-                                        "topic": node.topic if node else ""})
+                                        "topic": node.topic if node else "", "node": node_id})
             continue
     return next_node(record, tree, env, richness)
 
@@ -225,6 +247,9 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
             nxt = _walk(branch.nodes, record, present, richness, None, tree)
             if nxt:
                 return nxt
+    barrier = _account_barrier(record, tree, richness)
+    if barrier:
+        return barrier
     if "close" not in asked or (record.reopen and asked.count("close") < 3):
         return "close"                               # offered again after the rep corrected the recap
     return None

@@ -68,7 +68,8 @@ def test_every_wording_on_the_tree_is_matched_back_to_its_own_node(inv):
     slots = {"rep": "Lauren", "dr": "Doctor Kim", "dr_full": "Dr. Lawrence Kim",
              "account": "Temple Urology Clinic in Princeton, New Jersey", "nth": "2nd", "nth2": "3rd",
              "when": "next week", "he": "he", "his": "his",
-             "pending_question": "Who did you meet with, and what was the account name and location?"}
+             "pending_question": "Who did you meet with, and what was the account name and location?",
+             "barrier_1": "the prior authorization still pending", "barrier_2": "cystoscopy slots booked out"}
     for it in inv.intents.values():
         for i in range(len(it.variants)):
             assert inv.match(inv.render(it.id, slots, variant=i))[0] == it.id
@@ -391,7 +392,8 @@ def test_render_never_falls_back_to_a_wording_the_record_does_not_license(inv):
 
 
 def test_a_cut_off_reply_is_only_clarified_after_a_challenges_question(tree):
-    assert tree.events["fragment"].only_after == ["challenge_sweep", "challenge_sweep_besides", "account_challenges"]
+    assert tree.events["fragment"].only_after == ["challenge_sweep", "challenge_sweep_besides", "account_challenges",
+                                                  "account_barrier_1", "account_barrier_2"]      # 'any update on that?'  'Now,
 
 
 def test_every_question_can_be_asked_without_assuming_anything_and_every_condition_is_sound(tree):
@@ -1970,6 +1972,8 @@ def test_the_feedback6_tree_authoring_is_sound(tree, inv):
     assert "will_do" in tree.moves
     eng = DebriefEngine(tree, inv, _Reads(None), rep_name="Carlos Diaz", seed=1)
     eng.record = identified([M(1)])
+    eng.record.account_barriers = [{"slot": 1, "say": "the prior authorization still pending", "when": "in August"},
+                                   {"slot": 2, "say": "cystoscopy slots booked out", "when": "in July"}]
     slots = {k: v for k, v in eng._slots().items() if v}
     for nid in tree.questions:
         for w in tree.clarify(nid):

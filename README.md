@@ -199,6 +199,7 @@ Start the service: `python -m callbot.apps.api` (or
 | `GET`  | `/targets` | which rep and HCP a validation call can be made as, per brand x role |
 | `POST` | `/calls/{id}/note` | a reviewer's comment at this point of the call (goes into the export) |
 | `GET`  | `/calls/{id}/export?fmt=md\|json` | the call so far - at any moment, also after it ended |
+| `GET`  | `/accounts/{account_id}/barriers` | barriers documented at an account: status, history, next-visit topics (debrief core) |
 
 ### Start a call
 
@@ -331,6 +332,69 @@ The paths and the lifecycle are unchanged; the payloads carry the visit record i
 Before the note closes the rep hears a recap and confirms it; a correction lands on the question it
 corrects and the recap is read back again. An adverse event goes to the safety queue on the turn it is
 heard (and words that merely look like one go there too - fail-open, a human triages).
+
+### Documented account barriers (debrief core)
+
+When the rep confirms a visit to a doctor whose account has a barrier on file (a prior authorization pending, no
+buy-and-bill process, cystoscopy slots booked out ...), the bot brings it up right before the close - unless the rep
+already said where it stands - and writes the rep's update back to the account. A barrier with no update becomes a
+topic for the rep's next visit. Design, rules and the independent review: `docs/ACCOUNT_BARRIERS.md`.
+
+**Where the barriers are set**: `fixtures/jnj/accounts/inlexzo_os_accounts.json`. The same file holds the synthetic US
+accounts and doctors they belong to. A doctor is linked to an account by `hcps[].account`, and to the reps who call on
+them by `hcps[].reps`; a barrier is linked to the ACCOUNT by `barriers[].account`, and optionally to ONE doctor there by
+`barriers[].hcp`.
+
+```json
+{
+  "accounts": [{"id": "acct_us_uro_01", "name": "Lakeshore Urology Associates", "account_type": "Urology Group Practice",
+                "city": "Chicago", "state": "IL", "region_id": "reg_east"}],
+  "hcps":     [{"id": "hcp_us_01", "name": "Dr. Elena Marsh", "account": "acct_us_uro_01", "reps": ["os_001"]}],
+  "barriers": [{"id": "bar_01a", "account": "acct_us_uro_01", "hcp": "",
+                "category": "prior_auth",
+                "documented": "Prior authorization for INLEXZO pending with Blue Cross ... (CRM text, never spoken)",
+                "say": "the Blue Cross prior authorization still pending for the first two patients",
+                "as_of": "2026-09-08", "review_by": "", "logged_by": "os_001", "source": "rep call note",
+                "status": "open"}]
+}
+```
+
+| field | what it does |
+|---|---|
+| `account` | the account it is documented at (an `accounts[].id`) |
+| `hcp` | `""` = about the whole account (asked "from this visit"); a doctor's id = only raised when that doctor is visited, asked "from Doctor X" |
+| `category` | `prior_auth`, `coverage`, `formulary`, `buy_and_bill`, `site_of_care`, `capacity`, `staff_training`, `patient_cost`, `contracting`, `clinical_preference` |
+| `documented` | the text as logged in the CRM. Never spoken and never returned by the API |
+| `say` | the ONLY words the bot speaks about it: short, states the open problem, no pronoun that assumes a gender. No `say` = never raised |
+| `as_of` | when it was logged. Older than `DEBRIEF_BARRIER_DAYS` (and not confirmed open since) = not raised |
+| `review_by` | optional: after this date the record may be out of date (a P&T review in November) and is not raised |
+| `logged_by` | the rep id who logged it, or `""`. With `source: rep call note` and the calling rep, the bot says it as that rep's own note, dated: "Before we wrap up - in September you logged ...". From any other source it is "Before we wrap up, one item on the account's file: ...". Only that rep's "resolved" closes it; anyone else's makes it `reported_resolved` (the rep hears the same line either way) |
+| `source` | `rep call note`, `account manager`, `field reimbursement manager` |
+| `status` | `open` (raised), `reported_resolved` / `resolved` (not raised) |
+
+Never spoken, by rule, until the compliance team rules otherwise: `category: clinical_preference` and
+`source: field reimbursement manager` (both stay on the record). The fixture covers the cases on purpose - an account
+with three barriers, one about a single doctor, a resolved one, a stale one, one past `review_by`, ones logged by the
+calling rep, another rep and the reimbursement team, a doctor shared by two reps; the Dr. Fulton account used by the
+domain regression scripts has none.
+
+**Settings** (`.env`): `DEBRIEF_ACCOUNT_BARRIERS=true` (off in code), `DEBRIEF_BARRIERS_PER_CALL` (1; at most 2),
+`DEBRIEF_BARRIER_DAYS` (180), `DEBRIEF_BARRIER_COOLDOWN_DAYS` (14: after a rep answered on a barrier it is not raised
+again for that rep for this long; other reps still hear it), `DEBRIEF_BARRIER_STATE` (the JSON file that keeps each
+barrier's status and history across restarts, default `.debrief_state/account_barriers.json`). The fixture is the seed;
+updates from calls go to the state file, never into the fixture. Delete the state file to start again from the fixture.
+The barriers are held once per process (`callbot/account_barriers.py`), shared by every rep's call.
+
+**What a call returns**: `POST /calls/{id}/end` adds `barriers` (per raised barrier: `id`, `outcome` = `resolved` |
+`partly_resolved` | `still_open` | `no_update` | `disputed` | `not_answered`, the rep's `words`, `taken` = not asked
+because the rep had already said it), `written.barriers`, an Interaction note per barrier and, for `no_update`, a
+`commitments` entry "Next visit: follow up on ...".
+
+**Reading them**: `GET /accounts/{account_id}/barriers` returns the speakable barriers at an account with status and
+history, and `next_visit` - the ones a rep said had no update, to follow up at the next visit.
+
+Live check (real models, reps' own wording, transcripts to `out/barrier_check/`):
+`python -m callbot.apps.barrier_check` (`--list`, `--only a,b`).
 
 ## Other entry points
 
