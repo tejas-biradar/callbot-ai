@@ -1,0 +1,27 @@
+{
+ "items": 13097,
+ "splits": {
+  "train": 10840,
+  "val": 1126,
+  "report_only": 1131
+ },
+ "tasks": {
+  "PremiseReading": 2258,
+  "HeardReading": 5226,
+  "reflect": 4726,
+  "placement": 887
+ },
+ "needs_human": 5613,
+ "clusters": 7980,
+ "labels": {
+  "PremiseReading": {
+   "STANDS": 2190,
+   "RULED_OUT": 68
+  },
+  "HeardReading": {
+   "PART": 1432,
+   "NOTHING": 3149,
+   "ALL": 643
+  }
+ }
+}

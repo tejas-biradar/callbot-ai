@@ -112,8 +112,7 @@ Each item carries:
 `training_data/_labelling/<model>.csv` holds blind labelling sheets for the domain team: up to 400 items per model,
 sampled across tasks and labels, with the teacher's answer hidden. The gold set is made from these.
 
-`training_data/` is not committed. It holds rep speech (synthetic, but the rule is the same as for production) and is
-rebuilt from the logs.
+`training_data/` is versioned in its BUILT form: per model `train` / `val` / `report_only` as `*.jsonl.gz` (read with `pandas.read_json(path, lines=True)` or `datasets.load_dataset("json", data_files=...)`), `README.md`, `stats.json`; the blind labelling sheets in `_labelling/`; the generated rep lines in `_gen/lines.jsonl`. The raw reading log (`_log/`, ~900 MB) and the plain `.jsonl` copies are not committed; `bash training/resume_labelling.sh` rebuilds them (cached readings cost nothing). All rep speech in it is synthetic: the domain team's scripted calls and model-generated lines - no production calls.
 
 ## What is never used here
 

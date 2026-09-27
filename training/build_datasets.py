@@ -22,6 +22,7 @@ material only; they cannot show a model beating the teacher. Tasks where the dom
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import json
 import random
@@ -170,7 +171,7 @@ def write_readme(d: Path, model: str, stats: dict, rows: list[dict]) -> None:
             lines.append(f"- `{task}`: {top}")
     lines += ["", "Files: `train.jsonl`, `val.jsonl`, `report_only.jsonl` (one JSON item per line: `input.system` / "
               "`input.user` = the exact prompt, `input.reply` / `input.question`, `output` = the teacher's reading, plus "
-              "provenance), `stats.json`. Blind labelling sheet for the gold set: `../_labelling/" + model + ".csv`."]
+              "provenance) - committed as `*.jsonl.gz` (`pandas.read_json(path, lines=True)` reads them directly), `stats.json`. Blind labelling sheet for the gold set: `../_labelling/" + model + ".csv`."]
     (d / "README.md").write_text(head.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -251,10 +252,11 @@ def main() -> int:
                  "needs_human": sum(r["needs_human"] for r in rows), "clusters": len({r["cluster"] for r in rows}),
                  "labels": {}}
         for split in ("train", "val", "report_only"):
-            with (d / f"{split}.jsonl").open("w", encoding="utf-8") as fh:
-                for r in rows:
-                    if r["split"] == split:
-                        fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+            body = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows if r["split"] == split)
+            (d / f"{split}.jsonl").write_text(body, encoding="utf-8")
+            # the versioned copy: gzip (the prompts repeat, so ~10x smaller); mtime 0 so an unchanged build is byte-identical
+            with gzip.GzipFile(d / f"{split}.jsonl.gz", "wb", mtime=0) as gz:
+                gz.write(body.encode("utf-8"))
         for r in rows:                                # label distribution for the simple label outputs
             o = r["output"] if isinstance(r["output"], dict) else {}
             lab = o.get("move") or o.get("outcome") or o.get("verdict") or o.get("gives") or o.get("premise")

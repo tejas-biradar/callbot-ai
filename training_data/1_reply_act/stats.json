@@ -1,0 +1,37 @@
+{
+ "items": 12250,
+ "splits": {
+  "train": 10136,
+  "val": 1218,
+  "report_only": 896
+ },
+ "tasks": {
+  "waits": 5005,
+  "move": 6982,
+  "asks_about": 263
+ },
+ "needs_human": 126,
+ "clusters": 4982,
+ "labels": {
+  "waits": {
+   "ASKS_TO_WAIT": 396,
+   "GOES_ON": 4566
+  },
+  "move": {
+   "stop": 91,
+   "will_do": 351,
+   "resume": 131,
+   "answers": 5592,
+   "off_topic": 108,
+   "more_info": 199,
+   "question": 263,
+   "correction": 247
+  },
+  "asks_about": {
+   "ABOUT_THE_QUESTION": 117,
+   "REPEAT": 35,
+   "OTHER": 6,
+   "WHAT_IS_RECORDED": 105
+  }
+ }
+}
