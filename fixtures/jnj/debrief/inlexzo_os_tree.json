@@ -404,7 +404,7 @@
    "premise": "",
    "answered_by_outcome": true,
    "after_heard": [
-    "Where does that stand now?"
+    "Did they say where it stands now?"
    ],
    "clarify": {
     "draft": true,
@@ -423,7 +423,7 @@
    "premise": "",
    "answered_by_outcome": true,
    "after_heard": [
-    "And where does that one stand now?"
+    "And did they say where that one stands?"
    ],
    "clarify": {
     "draft": true,
@@ -2254,7 +2254,7 @@
    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?",
    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?",
-   "Where does that stand now?"
+   "Did they say where it stands now?"
   ],
   "account_barrier_2": [
    "One more on the account's file: {barrier_2}. Any update on that one from this visit?",
@@ -2263,7 +2263,7 @@
    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?",
    "And on an earlier call you also logged {barrier_2}. Any update on that one from this visit?",
    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?",
-   "And where does that one stand now?"
+   "And did they say where that one stands?"
   ],
   "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval."
  },
