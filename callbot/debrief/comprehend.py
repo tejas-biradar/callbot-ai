@@ -774,7 +774,12 @@ class Comprehender:
         if at_opener:
             out.placement = scoped
         elif isinstance(scoped, str):
-            out.outcome = scoped
+            # A question may say that a reply which does not ANSWER it states none of its outcomes (tree
+            # `questions[*].no_outcome_unless_answered`): 'Sorry, which barrier?' was read as 'does not know' = no_update,
+            # and a status the rep never gave would have been written to the account.
+            spec = self.tree.questions.get(node_id) or {}
+            if not (spec.get("no_outcome_unless_answered") and mv.move in ("question", "off_topic", "stop")):
+                out.outcome = scoped
         elif scoped is not None:
             out.identity = scoped
         out.said = f_said.result() if f_said is not None else []

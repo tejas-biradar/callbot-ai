@@ -412,7 +412,12 @@
      "I mean the item on the account's file: {barrier_1}, logged {barrier_1_when}.",
      "I mean the item on the account's file: {barrier_1}."
     ]
-   }
+   },
+   "no_outcome_unless_answered": true,
+   "outcomes_only_when_asked": [
+    "no_update"
+   ],
+   "taken_only_with_outcome": true
   },
   "account_barrier_2": {
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
@@ -427,7 +432,12 @@
      "I mean the item on the account's file: {barrier_2}, logged {barrier_2_when}.",
      "I mean the item on the account's file: {barrier_2}."
     ]
-   }
+   },
+   "no_outcome_unless_answered": true,
+   "outcomes_only_when_asked": [
+    "no_update"
+   ],
+   "taken_only_with_outcome": true
   }
  },
  "frame": [
@@ -729,8 +739,8 @@
    "outcomes": {
     "resolved": "the rep says the barrier is resolved now",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
-    "still_open": "the barrier is still there (with or without what changed)",
-    "no_update": "there is no update: it did not come up, the rep did not get to it, or does not know",
+    "still_open": "the rep says the barrier is still there, with or without what changed (resubmitted, still waiting)",
+    "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",
     "disputed": "the rep says it was never an issue at this account, or the record is wrong"
    },
    "needs": [
@@ -781,8 +791,8 @@
    "outcomes": {
     "resolved": "the rep says the barrier is resolved now",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
-    "still_open": "the barrier is still there (with or without what changed)",
-    "no_update": "there is no update: it did not come up, the rep did not get to it, or does not know",
+    "still_open": "the rep says the barrier is still there, with or without what changed (resubmitted, still waiting)",
+    "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",
     "disputed": "the rep says it was never an issue at this account, or the record is wrong"
    },
    "needs": [
@@ -2119,6 +2129,13 @@
    "when": "the rep says it was never an issue / the record is wrong",
    "say": [
     "Understood - I'll flag that for review."
+   ]
+  },
+  "barrier_taken": {
+   "draft": true,
+   "when": "a documented account barrier is NOT asked because the rep already said where it stands: the status that will be written is said, so a wrong reading is heard",
+   "say": [
+    "Understood - I'll note {label} on the account's file as {status}."
    ]
   }
  },

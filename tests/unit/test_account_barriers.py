@@ -239,3 +239,85 @@ def test_the_tree_authoring_for_account_barriers_is_sound(tree):
         assert (tree.questions[nid] or {}).get("answered_by_outcome")
         for w, spec in node.builds_on.items():
             assert all(not problems(c, tree) for c in spec["needs"]), (w, spec)
+
+
+class _Hears(_Reads):
+    """A memory that heard the rep already say where the barrier stands - and nothing about any other question."""
+
+    def hear(self, convo, node_id, question):
+        if node_id.startswith("account_barrier_"):
+            return {"words": "the Blue Cross prior auth came through last Tuesday", "gives": "ALL", "restated": "", "ruled_out": None}
+        return {"words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
+
+    def outcome(self, node, question, words, options):
+        return "resolved" if node.id.startswith("account_barrier_") else ""
+
+
+def test_a_barrier_the_rep_already_settled_is_not_asked_and_the_status_written_is_said(tree, inv):
+    eng = DebriefEngine(tree, inv, _Hears(TurnReading()), rep_name="Carlos Jones", seed=1)
+    eng.record = _identified(({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
+                               "mine": False, "about_doctor": False, "label": "the prior authorization item"},))
+    eng.record.memory = True
+    eng.record.convo = ["AI : What happened?", "REP: the Blue Cross prior auth came through last Tuesday"]
+    _walk_to_close(eng.record, tree)
+    eng.record.asked.remove("account_barrier_1")
+    eng.record.said.pop("account_barrier_1", None)
+    line = eng._next()
+    assert "account_barrier_1" in eng.record.taken and eng.record.outcomes["account_barrier_1"] == "resolved"
+    assert line.startswith("Understood - I'll note the prior authorization item on the account's file as reported resolved."), line
+    assert "You said" not in line and eng._last[0] == "close"
+
+
+class _HearsAMention(_Reads):
+    """The rep MENTIONED the barrier earlier ('the Blue Cross PA thing came up again'), and a reading calls that 'no update'."""
+
+    def hear(self, convo, node_id, question):
+        if node_id.startswith("account_barrier_"):
+            return {"words": "the Blue Cross PA thing came up again", "gives": "ALL", "restated": "", "ruled_out": None}
+        return {"words": "", "gives": "NOTHING", "restated": "", "ruled_out": None}
+
+    def outcome(self, node, question, words, options):
+        return "no_update" if node.id.startswith("account_barrier_") else ""
+
+
+def test_no_update_is_never_taken_from_earlier_words_the_question_is_asked_on_what_was_heard(tree, inv):
+    from callbot.debrief.engine import hear_for
+    r = _identified()
+    r.convo = ["AI : Any challenges?", "REP: the Blue Cross PA thing came up again"]
+    h = hear_for(r, tree, _HearsAMention(TurnReading()), "account_barrier_1")
+    assert h["gives"] == "PART" and "account_barrier_1" not in r.outcomes
+
+
+class _HearsWithoutOutcome(_HearsAMention):
+    def outcome(self, node, question, words, options):
+        return ""
+
+
+def test_a_barrier_is_passed_over_only_when_a_status_can_be_written_for_it(tree):
+    from callbot.debrief.engine import hear_for
+    r = _identified()
+    r.convo = ["AI : Any challenges?", "REP: the Blue Cross PA thing came up again"]
+    assert hear_for(r, tree, _HearsWithoutOutcome(TurnReading()), "account_barrier_1")["gives"] == "PART"
+
+
+def test_a_question_back_states_no_status(tree, monkeypatch):
+    """'Sorry, which barrier?' was read as 'does not know' = no_update: a status the rep never gave."""
+    from callbot.debrief.comprehend import Comprehender
+    from callbot.debrief.record import MoveReading
+
+    class _LLM:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return "{}"
+
+    comp = Comprehender(_LLM(), tree, cache_path=None)
+    monkeypatch.setattr(comp, "move", lambda *a, **k: MoveReading(move="question"))
+    monkeypatch.setattr(comp, "outcome", lambda *a, **k: "no_update")
+    monkeypatch.setattr(comp, "asks_about", lambda *a, **k: "ABOUT_THE_QUESTION")
+    r = _identified()
+    got = comp.read("account_barrier_1", "The account file notes X. Any update on that from this visit?",
+                    "Sorry, which barrier?", r)
+    assert got.move == "question" and got.outcome == ""
+    monkeypatch.setattr(comp, "move", lambda *a, **k: MoveReading(move="answers"))
+    assert comp.read("account_barrier_1", "The account file notes X. Any update?", "didn't get to it", r).outcome == "no_update"

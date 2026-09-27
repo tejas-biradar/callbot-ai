@@ -210,7 +210,7 @@ def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, ri
                 record.reask, record.reask_free = "", False
             if not identity and not already_asked:           # a reply just given to the question needs no 'you mentioned'
                 record.say_back.append({"restated": h.get("restated", ""), "words": h.get("words", ""),
-                                        "topic": node.topic if node else ""})
+                                        "topic": node.topic if node else "", "node": node_id})
             continue
     return next_node(record, tree, env, richness)
 

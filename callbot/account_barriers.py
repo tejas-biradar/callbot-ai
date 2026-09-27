@@ -136,6 +136,18 @@ class BarrierRepository:
         os.replace(tmp, self._state_path)    # a crash mid-write leaves the previous file whole
 
 
+# How the bot names a barrier when it says what it is WRITING to the account ('I'll note the prior authorization item
+# on the account's file as resolved'): repeating the full spoken form there ('... still pending ... as resolved') reads
+# as a contradiction.
+LABELS = {"prior_auth": "the prior authorization item", "coverage": "the coverage item", "formulary": "the formulary item",
+          "buy_and_bill": "the buy-and-bill item", "site_of_care": "the credentialing item", "capacity": "the scheduling item",
+          "staff_training": "the training item", "patient_cost": "the patient cost item", "contracting": "the ordering item"}
+
+
+def label_for(category: str) -> str:
+    return LABELS.get(category, "that item")
+
+
 def spoken_when(as_of: str) -> str:
     """'in August' / 'in August 2025' - how old a record is, said plainly (never 'last time')."""
     d = _day(as_of)

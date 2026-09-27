@@ -354,10 +354,18 @@ def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str)
         # decides that, with the rep's words as proof ("wasn't ready to put anything on the calendar" = not scheduled). The
         # memory reading's own PART/ALL flipped between runs on exactly those words.
         got = comprehender.outcome(node, question, h["words"].replace(" ... ", ". "), options)
+        # Some outcomes are only ever an answer to the question ITSELF (tree `questions[*].outcomes_only_when_asked`):
+        # 'no update' said earlier in the call does not exist - 'the Blue Cross PA thing came up again' was read as no
+        # update and the question was never asked. The words then build the question instead ('Where does that stand now?').
+        if got and got in ((tree.questions.get(node_id) or {}).get("outcomes_only_when_asked") or []):
+            got = ""
+            h = {**h, "gives": "PART"}
         if got:
             record.outcomes[node_id] = got
             if (tree.questions.get(node_id) or {}).get("answered_by_outcome"):
                 h = {**h, "gives": "ALL"}              # a 'whether' question: a stated outcome IS its answer
+        elif h.get("gives") == "ALL" and (tree.questions.get(node_id) or {}).get("taken_only_with_outcome"):
+            h = {**h, "gives": "PART"}                 # passed over only when a stated outcome can be written for it
     return h
 
 
@@ -459,7 +467,7 @@ class DebriefEngine:
         and it must never pass in silence. About THIS question only when `about_this_question`: the caller knows whether
         the wording it is going to use asks for something those words do not give."""
         taken = list(self.record.say_back[:2])
-        parts = [self._heard_line("heard_taken", x, always=True) for x in taken]
+        parts = [self._barrier_taken_line(x) or self._heard_line("heard_taken", x, always=True) for x in taken]
         self.record.say_back.clear()
         h = self.record.heard.get(node_id) or {}
         if not parts and about_this_question and self._worth_saying(node_id, h):
@@ -545,6 +553,21 @@ class DebriefEngine:
                 continue
         node = self.tree.node(node_id)
         return self._bridge("clarify_plain", topic=node.topic if node is not None else "")
+
+    def _barrier_taken_line(self, taken: dict) -> str:
+        """A documented barrier NOT asked because the rep had already said where it stands: what is said is the STATUS that
+        will be written to the account (a quote of the rep's words would not tell them what we understood)."""
+        node = taken.get("node", "")
+        if not node.startswith("account_barrier_"):
+            return ""
+        b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node), {})
+        outcome = self.record.outcomes.get(node, "")
+        status = {"resolved": "resolved" if b.get("mine") else "reported resolved", "partly_resolved": "partly resolved",
+                  "still_open": "still open", "disputed": "disputed, for review",
+                  "no_update": "no update this visit"}.get(outcome, "")
+        if not status:
+            return ""
+        return self._bridge("barrier_taken", label=b.get("label") or "that item", status=status)
 
     def _barrier_said_back(self, reading: TurnReading, reply: str) -> str:
         """The answer to a documented-barrier question, said back as the STATUS that will be written to the account, so a

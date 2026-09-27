@@ -1,0 +1,45 @@
+warming the model clients: {'reader': '3531 ms', 'speaker': '3448 ms', 'memory': '3887 ms'}
+FAIL  update_given           ['still_open']  ['1 model call(s) FAILED - not a valid run']
+warming the model clients: {'reader': '1666 ms', 'speaker': '2001 ms', 'memory': '2252 ms'}
+PASS  already_said           ['resolved']  
+warming the model clients: {'reader': '1597 ms', 'speaker': '1558 ms', 'memory': '1916 ms'}
+FAIL  mentioned_no_status    ['no_update']  ["outcome ['no_update'], expected one of ('still_open',)"]
+warming the model clients: {'reader': '1550 ms', 'speaker': '1806 ms', 'memory': '1757 ms'}
+PASS  resolved               ['resolved']  
+warming the model clients: {'reader': '30273 ms', 'speaker': '32191 ms', 'memory': '31384 ms'}
+PASS  partly                 ['partly_resolved']  
+warming the model clients: {'reader': '1629 ms', 'speaker': '1646 ms', 'memory': '1902 ms'}
+PASS  didnt_get_to_it        ['no_update']  
+warming the model clients: {'reader': '1653 ms', 'speaker': '1516 ms', 'memory': '2322 ms'}
+PASS  dont_know              ['no_update']  
+warming the model clients: {'reader': '2190 ms', 'speaker': '1789 ms', 'memory': '2028 ms'}
+PASS  disputed               ['disputed']  
+warming the model clients: {'reader': '1793 ms', 'speaker': '2075 ms', 'memory': '2469 ms'}
+FAIL  billing_lady           ['still_open']  ['1 model call(s) FAILED - not a valid run']
+warming the model clients: {'reader': '1863 ms', 'speaker': '1722 ms', 'memory': '2256 ms'}
+FAIL  what_barrier           []  ['raised=False, expected True', "outcome [], expected one of ('still_open',)"]
+warming the model clients: {'reader': '1658 ms', 'speaker': '1688 ms', 'memory': '1829 ms'}
+PASS  hold_on                ['still_open']  
+warming the model clients: {'reader': '23456 ms', 'speaker': '24453 ms', 'memory': '24648 ms'}
+FAIL  stop_at_barrier        []  ['raised=False, expected True', "outcome [], expected one of ('not_answered', 'unread')"]
+warming the model clients: {'reader': '1705 ms', 'speaker': '1268 ms', 'memory': '1976 ms'}
+PASS  different_barrier      ['no_update']  
+warming the model clients: {'reader': '1852 ms', 'speaker': '1745 ms', 'memory': '1965 ms'}
+ADVERSE EVENT (suspected, source=debrief_reading) hcp=hcp_us_01 rep=os_001 -> safety queue: Still pending. Oh, and her patient had pretty bad bladder spasms after the last instillation.
+PASS  ae_in_reply            ['still_open']  
+warming the model clients: {'reader': '1824 ms', 'speaker': '1547 ms', 'memory': '2005 ms'}
+PASS  doctor_level           ['still_open']  
+warming the model clients: {'reader': '1886 ms', 'speaker': '1810 ms', 'memory': '1935 ms'}
+PASS  other_rep              ['still_open']  
+warming the model clients: {'reader': '1591 ms', 'speaker': '1565 ms', 'memory': '2278 ms'}
+FAIL  no_barrier_account     []  ['1 model call(s) FAILED - not a valid run']
+warming the model clients: {'reader': '1706 ms', 'speaker': '1726 ms', 'memory': '2255 ms'}
+PASS  stale_record           []  
+warming the model clients: {'reader': '1718 ms', 'speaker': '1554 ms', 'memory': '2024 ms'}
+PASS  resolved_record        []  
+warming the model clients: {'reader': '1582 ms', 'speaker': '1615 ms', 'memory': '1898 ms'}
+PASS  reimbursement_only     []  
+warming the model clients: {'reader': '3469 ms', 'speaker': '1608 ms', 'memory': '1924 ms'}
+FAIL  rejected_match         []  ['1 model call(s) FAILED - not a valid run']
+
+14/21 passed | barrier turns wall p50 7282 ms, max 35616 ms | transcripts: out\barrier_check\20260926-192300

@@ -1,0 +1,231 @@
+[
+ {
+  "name": "update_given",
+  "ok": false,
+  "problems": [
+   "1 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [
+   7282,
+   27140
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "already_said",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": [
+   "resolved"
+  ]
+ },
+ {
+  "name": "mentioned_no_status",
+  "ok": false,
+  "problems": [
+   "outcome ['no_update'], expected one of ('still_open',)"
+  ],
+  "barrier_ms": [],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "resolved",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   8340,
+   2112
+  ],
+  "outcomes": [
+   "resolved"
+  ]
+ },
+ {
+  "name": "partly",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   35616,
+   3117
+  ],
+  "outcomes": [
+   "partly_resolved"
+  ]
+ },
+ {
+  "name": "didnt_get_to_it",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   26979,
+   3015
+  ],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "dont_know",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   26322,
+   3837
+  ],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "disputed",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   7696,
+   3904
+  ],
+  "outcomes": [
+   "disputed"
+  ]
+ },
+ {
+  "name": "billing_lady",
+  "ok": false,
+  "problems": [
+   "1 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [
+   12795,
+   3869
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "what_barrier",
+  "ok": false,
+  "problems": [
+   "raised=False, expected True",
+   "outcome [], expected one of ('still_open',)"
+  ],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "hold_on",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   4823,
+   3307,
+   4703,
+   3853
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "stop_at_barrier",
+  "ok": false,
+  "problems": [
+   "raised=False, expected True",
+   "outcome [], expected one of ('not_answered', 'unread')"
+  ],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "different_barrier",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   6021,
+   6766
+  ],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "ae_in_reply",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   10126,
+   14069
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "doctor_level",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   7840,
+   3951
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "other_rep",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   9146,
+   20443
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "no_barrier_account",
+  "ok": false,
+  "problems": [
+   "1 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "stale_record",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "resolved_record",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "reimbursement_only",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "rejected_match",
+  "ok": false,
+  "problems": [
+   "1 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [],
+  "outcomes": []
+ }
+]

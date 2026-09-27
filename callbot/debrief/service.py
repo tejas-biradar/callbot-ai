@@ -166,7 +166,7 @@ class DebriefCall:
     def _bind_barriers(self, hcp_id: str) -> None:
         """Bind the documented barriers this visit may raise to the call's slots. Whether they are RAISED is decided later,
         by the walk, and only on an identity the rep confirmed (`policy._account_barrier`)."""
-        from callbot.account_barriers import spoken_when
+        from callbot.account_barriers import label_for, spoken_when
         repo, rec = self.rt.barriers, self.engine.record
         rec.account_barriers = []
         if repo is None or not self.rt.barriers_per_call:
@@ -181,7 +181,8 @@ class DebriefCall:
                                cooldown_days=self.rt.barrier_cooldown)[: self.rt.barriers_per_call]
         rec.account_barriers = [{"slot": i + 1, "id": b.id, "account_id": account_id, "say": b.say,
                                  "mine": bool(b.logged_by) and b.logged_by == self.rep_id, "about_doctor": b.hcp_id == hcp_id,
-                                 "when": spoken_when(b.as_of), "documented": b.documented, "as_of": b.as_of,
+                                 "when": spoken_when(b.as_of), "label": label_for(b.category),
+                                 "documented": b.documented, "as_of": b.as_of,
                                  "source": b.source} for i, b in enumerate(found)]
 
     def _match(self, identity: Identity) -> Optional[dict]:

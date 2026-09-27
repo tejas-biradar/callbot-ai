@@ -1,0 +1,89 @@
+[
+ {
+  "name": "update_given",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   2952,
+   3162
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "already_said",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": [
+   "resolved"
+  ]
+ },
+ {
+  "name": "mentioned_no_status",
+  "ok": false,
+  "problems": [
+   "outcome ['no_update'], expected one of ('still_open',)",
+   "5 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "billing_lady",
+  "ok": false,
+  "problems": [
+   "1 model call(s) FAILED - not a valid run"
+  ],
+  "barrier_ms": [
+   12543,
+   4255
+  ],
+  "outcomes": [
+   "still_open"
+  ]
+ },
+ {
+  "name": "what_barrier",
+  "ok": false,
+  "problems": [
+   "outcome ['no_update'], expected one of ('still_open',)"
+  ],
+  "barrier_ms": [
+   10457,
+   4228
+  ],
+  "outcomes": [
+   "no_update"
+  ]
+ },
+ {
+  "name": "stop_at_barrier",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [
+   5228,
+   3932
+  ],
+  "outcomes": [
+   "not_answered"
+  ]
+ },
+ {
+  "name": "no_barrier_account",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": []
+ },
+ {
+  "name": "rejected_match",
+  "ok": true,
+  "problems": [],
+  "barrier_ms": [],
+  "outcomes": []
+ }
+]
