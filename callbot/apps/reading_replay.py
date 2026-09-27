@@ -84,9 +84,11 @@ def finished(log: Path, key: str, workers: int) -> set:
 class LoggingReplay(ReplaySystem):
     """The script gate's replay, with each turn's readings tagged by call and turn in the reading log."""
 
-    def _run(self, script, seq):
+    def _run(self, script, seq, bind=None):
         record = VisitRecord(rep_name=script.rep)
         record.memory = self.memory
+        if bind:                                   # a documented account barrier this call may raise (generated data)
+            record.account_barriers = [dict(bind)]
         env = Env(roster_match="id_spell_last" not in seq, others_matched="other_hcps_confirm" in seq)
         walkable = self.tree.branch_node_ids()
         hear = (lambda node_id: hear_for(record, self.tree, self.comprehender, node_id)) if self.memory else None

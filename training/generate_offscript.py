@@ -103,7 +103,43 @@ KINDS = {
                     "TAR-200 for INLEXZO, the navigator, the office manager), half sentences, fillers", "branch",
                     "replace"),
     "partial": ("answers only PART of the question and leaves the rest out, naturally", "branch", "replace"),
+    # documented ACCOUNT BARRIERS (docs/ACCOUNT_BARRIERS.md): the assistant asks, right before the close, for an update on
+    # an item on the account's file; the rep's reply is generated for each behaviour. The items are the fixture's.
+    "barrier_resolved": ("says that item is sorted now, in their own words", "close", "barrier"),
+    "barrier_partly": ("says it is sorted only in part (one patient approved, the other not; partly fixed)", "close", "barrier"),
+    "barrier_still_open": ("says it is still there, maybe with what changed (resubmitted, waiting, being worked on)",
+                           "close", "barrier"),
+    "barrier_no_update": ("says there is no update: it did not come up, they forgot or ran out of time, or do not know",
+                          "close", "barrier"),
+    "barrier_disputed": ("says the item is wrong, or was never an issue at this account", "close", "barrier"),
+    "barrier_ambiguous": ("gives a vague, hedged or half answer that does not clearly say where it stands", "close", "barrier"),
+    "barrier_question_back": ("does not answer: asks which item, what is meant, or who logged it", "close", "barrier"),
+    "barrier_hold": ("does not answer yet: asks the assistant to wait a moment while they check their notes", "close",
+                     "barrier"),
+    "barrier_staff": ("did not raise it with the doctor but with office staff (billing, office manager, nurse navigator) "
+                      "and reports what they said about it", "close", "barrier"),
+    "barrier_mentioned_earlier": ("answers this question AND, in passing, says where that item on the account's file stands "
+                                  "(the item is given below) - it has not been asked about yet", "sweep", "barrier_earlier"),
 }
+
+SWEEPS = ("challenge_sweep", "challenge_sweep_besides", "account_challenges", "closing_insights")
+
+
+def barrier_items() -> list[dict]:
+    """The documented barriers of the synthetic US accounts (fixture), each bindable to a call's slot 1."""
+    from callbot.account_barriers import SEED, label_for, spoken_when
+    raw = json.loads((ROOT / SEED).read_text(encoding="utf-8"))
+    return [{"slot": 1, "id": b["id"], "say": b["say"], "about_doctor": bool(b.get("hcp")), "when": spoken_when(b["as_of"]),
+             "label": label_for(b.get("category", ""))} for b in raw.get("barriers") or [] if b.get("say")]
+
+
+def barrier_question(tree, bind: dict) -> str:
+    """The question as the bot says it for this binding (the tree's own wordings, the record's conditions)."""
+    from callbot.debrief.engine import question_for
+    from callbot.debrief.record import VisitRecord
+    r = VisitRecord()
+    r.account_barriers = [bind]
+    return question_for(r, tree, "account_barrier_1")
 
 SYSTEM = ("You write what a pharmaceutical sales rep says, out loud, to a voice assistant that is logging the rep's "
           "visit with a urologist. Product: INLEXZO (gemcitabine intravesical system, earlier called TAR-200) for "
@@ -126,7 +162,11 @@ def positions(kind: str, scripts, labels) -> list[tuple]:
         for i, node in enumerate(seq[: len(s.turns)]):
             if node == "profile_criteria":
                 counted = True
-            if isinstance(where, list):
+            if where == "close":
+                ok = node == "close" and "close" not in seq[:i]           # the first close: the barrier comes right before it
+            elif where == "sweep":
+                ok = node in SWEEPS and "close" in seq[i + 1:]
+            elif isinstance(where, list):
                 ok = node in where
             elif where == "after_counts":
                 ok = counted and node not in NOT_BRANCH and node != "profile_criteria"
@@ -139,12 +179,17 @@ def positions(kind: str, scripts, labels) -> list[tuple]:
     return out
 
 
-def prompt_for(kind: str, script, i: int, n: int, asr: bool) -> str:
+def prompt_for(kind: str, script, i: int, n: int, asr: bool, barrier_q: str = "", item: str = "") -> str:
     ctx = script.turns[max(0, i - 4): i]
     lines = [f"ASSISTANT: {t.ai}\nREP: {t.user}" for t in ctx]
     t = script.turns[i]
-    parts = ["The call so far:", *lines, "", f"The assistant now asks: {t.ai}",
-             f"In the script, the rep answered: {t.user}"]
+    if KINDS[kind][2] == "barrier":                # the barrier question replaces the scripted line at this point
+        parts = ["The call so far:", *lines, "", f"The assistant now asks: {barrier_q}"]
+    else:
+        parts = ["The call so far:", *lines, "", f"The assistant now asks: {t.ai}",
+                 f"In the script, the rep answered: {t.user}"]
+    if item:
+        parts.append(f"The item on the account's file: {item}")
     if KINDS[kind][1] == "branch_with_next":
         nxt = script.turns[i + 1]
         parts += [f"The NEXT question would be: {nxt.ai}", f"Its scripted answer: {nxt.user}"]
@@ -155,8 +200,8 @@ def prompt_for(kind: str, script, i: int, n: int, asr: bool) -> str:
     return "\n".join(parts)
 
 
-def generate(llm, kind: str, script, i: int, n: int, asr: bool) -> list[str]:
-    text = llm.complete(system=SYSTEM, messages=[{"role": "user", "content": prompt_for(kind, script, i, n, asr)}])
+def generate(llm, kind: str, script, i: int, n: int, asr: bool, barrier_q: str = "", item: str = "") -> list[str]:
+    text = llm.complete(system=SYSTEM, messages=[{"role": "user", "content": prompt_for(kind, script, i, n, asr, barrier_q, item)}])
     m = re.search(r"\[.*\]", text or "", re.S)
     try:
         got = [str(x).strip() for x in json.loads(m.group(0))] if m else []
@@ -165,7 +210,7 @@ def generate(llm, kind: str, script, i: int, n: int, asr: bool) -> list[str]:
     return [g for g in got if g and _norm(g) != _norm(script.turns[i].user)][:n]
 
 
-def scenario(kind: str, script, seq, i: int, line: str):
+def scenario(kind: str, script, seq, i: int, line: str, barrier_q: str = ""):
     """The script with the line put in at turn i, cut one turn after it; returns (script, labels, index of the line)."""
     mode = KINDS[kind][2]
     turns, labs = list(script.turns[:i]), list(seq[:i])
@@ -185,6 +230,14 @@ def scenario(kind: str, script, seq, i: int, line: str):
     elif mode == "replace" and i + 1 < len(script.turns):
         turns.append(script.turns[i + 1]), labs.append(seq[i + 1])
         consumed = i + 2
+    elif mode == "barrier":                            # the barrier question is ASKED here, then the scripted close
+        turns[-1], labs[-1] = Turn(ai=barrier_q, user=line), "account_barrier_1"
+        turns.append(q), labs.append(seq[i])
+    elif mode == "barrier_earlier":                    # said in passing: the rest of the call, to the close, is replayed
+        end = seq.index("close", i + 1) + 1
+        turns += list(script.turns[i + 1:end])
+        labs += list(seq[i + 1:end])
+        consumed = end
     # the labels of the rest of the script stay: the walk's look-ahead and the roster setting read them
     return Script(id=script.id, brand=script.brand, role=script.role, rep=script.rep, turns=turns), labs + seq[consumed:], i
 
@@ -192,10 +245,10 @@ def scenario(kind: str, script, seq, i: int, line: str):
 class GenReplay(LoggingReplay):
     """Readings before the inserted line are tagged `prefix` (the script log already holds them)."""
 
-    def run_from(self, script, seq, start: int):
+    def run_from(self, script, seq, start: int, bind=None):
         token = LOG_CONTEXT.set({**LOG_CONTEXT.get(), "prefix_until": start})
         try:
-            self._run(script, seq)
+            self._run(script, seq, bind=bind)
         finally:
             LOG_CONTEXT.reset(token)
 
@@ -233,6 +286,9 @@ def main() -> int:
     by_id = {s.id: s for s in held}
 
     # 1. lines: 3 per generation call, positions drawn at random (seeded) across the held-out scripts
+    from callbot.debrief.tree import DebriefTree
+    tree = DebriefTree.load()
+    items = barrier_items()
     jobs = []
     for kind in kinds:
         need = args.per_kind - len(have.get(kind, []))
@@ -242,15 +298,21 @@ def main() -> int:
         rng = random.Random(f"{kind}-{len(have.get(kind, []))}")
         for j in range((need + 2) // 3):
             s, i = rng.choice(pos)
-            jobs.append((kind, s, i, rng.random() < args.asr))
+            bind = None
+            if KINDS[kind][2] in ("barrier", "barrier_earlier"):
+                # one of the fixture's items; 'you logged' (the rep's own call note) on some, the account's file on the rest
+                bind = {**rng.choice(items), "mine": rng.random() < 0.4}
+            jobs.append((kind, s, i, rng.random() < args.asr, bind))
 
     def gen(job):
-        kind, s, i, asr = job
+        kind, s, i, asr, bind = job
+        barrier_q = barrier_question(tree, bind) if bind else ""
         try:
-            got = generate(gen_llm, kind, s, i, 3, asr)
+            got = generate(gen_llm, kind, s, i, 3, asr, barrier_q, bind["say"] if bind else "")
         except Exception as exc:          # a failed generation is simply not written
             return [], f"{type(exc).__name__}: {exc}"[:200]
         return [{"kind": kind, "script": s.id, "i": i, "asr": asr, "line": g, "generator": args.generator,
+                 "bind": bind, "barrier_q": barrier_q,
                  "gid": hashlib.sha1(f"{kind}|{s.id}|{i}|{g}".encode()).hexdigest()[:12]} for g in got], ""
 
     t0 = time.perf_counter()
@@ -279,12 +341,12 @@ def main() -> int:
 
     def one(r):
         s = by_id[r["script"]]
-        sc, seq, at = scenario(r["kind"], s, labels[s.id], r["i"], r["line"])
+        sc, seq, at = scenario(r["kind"], s, labels[s.id], r["i"], r["line"], r.get("barrier_q", ""))
         token = LOG_CONTEXT.set({"source": "generated", "source_id": f"{s.id}:{r['i']}:{r['kind']}", "gid": r["gid"],
                                  "behaviour": r["kind"], "asr": r["asr"], "generator": r["generator"],
                                  "corpus_split": "heldout", "tree_version": tree_version})
         try:
-            system.run_from(sc, seq, at)
+            system.run_from(sc, seq, at, bind=r.get("bind"))
             comp._log({"kind": "done", "task": "_done"})      # the resume point: only a finished line is skipped
         except Exception as exc:                              # one bad line never stops the run; it is retried next time
             print(f"  line {r['gid']} failed: {type(exc).__name__}: {exc}"[:200], flush=True)

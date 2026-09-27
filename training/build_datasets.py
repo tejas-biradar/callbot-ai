@@ -43,7 +43,7 @@ MODEL_OF = {
     "_is_identifier": "4_checker", "_is_presence_check": "4_checker", "_is_new_occurrence": "4_checker",
     "_makes_pointless": "4_checker", "_eligibility_established": "4_checker", "_speaks_of_a_patient": "4_checker",
     "_nothing_left": "4_checker", "_rules_out": "4_checker", "RulesOutReading": "4_checker", "_says_fact": "4_checker",
-    "_check": "4_checker",
+    "_check": "4_checker", "about_item": "4_checker",
     "events": "5_safety_events",
     "HeardReading": "6_small_llm", "PremiseReading": "6_small_llm", "placement": "6_small_llm", "reflect": "6_small_llm",
 }
@@ -61,6 +61,10 @@ INTENDED = {
     ("roster_rejects_place", "match_reply"): "SAME_DOCTOR_OTHER_PLACE", ("roster_other_doctor", "match_reply"): "OTHER_DOCTOR",
     ("roster_rejects_plain", "match_reply"): "REJECTS_NO_DETAIL", ("roster_confirms_loosely", "match_reply"): "CONFIRMS",
     ("side_effect_in_passing", "events"): "adverse_event", ("product_issue", "events"): "product_quality",
+    ("barrier_resolved", "outcome"): "resolved", ("barrier_partly", "outcome"): "partly_resolved",
+    ("barrier_still_open", "outcome"): "still_open", ("barrier_no_update", "outcome"): "no_update",
+    ("barrier_disputed", "outcome"): "disputed", ("barrier_question_back", "move"): "question",
+    ("barrier_hold", "waits"): "ASKS_TO_WAIT",
 }
 
 

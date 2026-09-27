@@ -43,6 +43,13 @@ out the next question, field vocabulary (BV, PA, buy and bill, TAR-200, ...), an
 
 About 30% of the lines are written as speech-recogniser output: lower case, no punctuation, one or two misheard words.
 
+**Documented account barriers** (`docs/ACCOUNT_BARRIERS.md`): ten more behaviours put the barrier question into the call
+right before the close, bound to one of the 12 barriers in `fixtures/jnj/accounts/inlexzo_os_accounts.json`, and have
+MiniMax write the rep's reply: resolved, partly, still open, no update, disputed, ambiguous, a question back, "hang on",
+"I spoke to the billing office, not the doctor", and the item mentioned earlier in the call before it is asked (which
+labels the memory reading and the `about_item` second look). The scripts contain no barrier questions, so this is the
+only source of barrier training data.
+
 Each line is put into the script at that point and the call is replayed through the engine, which stops one turn after
 the insertion because later scripted turns would no longer fit. The readings of the unchanged script before the line
 are tagged `prefix_until` and skipped by the builder, since the script log already holds them.
