@@ -409,6 +409,7 @@ def build_jnj_dataset(seed: int = 42) -> JnjDataset:
             can_promote=False, account_ids=imm_all, product_ids=tremfya)
 
     _add_gu_urology(ds)  # GU/Bladder: INLEXZO at a urology group, aligned to os_001
+    _add_us_urology(ds)  # synthetic US urology accounts with documented INLEXZO barriers (OS reps)
     return ds
 
 
@@ -471,6 +472,40 @@ def _add_gu_urology(ds: JnjDataset) -> None:
         os1.account_ids = list(os1.account_ids) + ["acct_uro"]
         os1.hcp_ids = list(os1.hcp_ids) + ["hcp_uro_fulton"]
         os1.product_ids = list(os1.product_ids) + ["brand_inlexzo"]
+
+
+US_UROLOGY = "fixtures/jnj/accounts/inlexzo_os_accounts.json"
+
+
+def _add_us_urology(ds: JnjDataset, path: str = US_UROLOGY) -> None:
+    """Synthetic US urology accounts and urologists for INLEXZO, aligned to OS reps (data in the fixture, not here). A
+    missing file adds nothing."""
+    p = Path(path)
+    if not p.exists():
+        return
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    product = raw.get("product_id", "brand_inlexzo")
+    reps = {r.id: r for r in ds.reps}
+    for a in raw.get("accounts") or []:
+        ds.accounts.append(Account(id=a["id"], name=a["name"], account_type=a.get("account_type", ""),
+                                   division_focus=["Oncology"], region_id=a.get("region_id", ""),
+                                   territory_id=f"terr_{a['id']}", city=a.get("city", ""), state=a.get("state", "")))
+    by_id = {a.id: a for a in ds.accounts}
+    for h in raw.get("hcps") or []:
+        ds.hcps.append(HCP(id=h["id"], name=h["name"], aliases=list(h.get("aliases") or []), specialty="Urologist",
+                           tier="A", segment="High Potential", territory_id=f"terr_{h['account']}",
+                           account_ids=[h["account"]], division="Oncology", disease_groups=["GU/Bladder"]))
+        for rid in h.get("reps") or []:
+            r = reps.get(rid)
+            if r is None:
+                continue
+            r.hcp_ids = list(r.hcp_ids) + [h["id"]]
+            if h["account"] not in r.account_ids:
+                r.account_ids = list(r.account_ids) + [h["account"]]
+            if product not in r.product_ids:
+                r.product_ids = list(r.product_ids) + [product]
+    # the DOCUMENTED barriers are not attached here: they belong to one process-wide repository
+    # (callbot/account_barriers.py), not to per-rep copies of the account
 
 
 # ---------------------------------------------------------------------------

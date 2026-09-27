@@ -1,5 +1,8 @@
 # Field Call-Logging Voice Assistant — Solution Design
 
+> This describes the first ("legacy") core. The product now runs the debrief core: see
+> **`docs/DEBRIEF_SOLUTION_DESIGN.md`**.
+
 ## 1. Problem definition
 
 **Technical solution requirement.** Build the engine behind a voice-first, conversational

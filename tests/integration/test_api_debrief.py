@@ -104,7 +104,7 @@ def test_debrief_core_answers_the_same_http_surface(client):
     assert state_gone.status_code == 200 and state_gone.json()["core"] == "debrief"
 
     end = client.post(f"/calls/{sid}/end").json()
-    assert end["written"] == {"interaction": True, "stage": True, "unmatched": False, "state": True}
+    assert end["written"] == {"interaction": True, "stage": True, "unmatched": False, "state": True, "barriers": False}
     # the STATE OF PLAY is left for the next call: counts, where each patient stands, the rep's words per question
     store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
     on_file = store.get_visit_state("hcp_uro_fulton", api.app.state.debrief.product_id)
@@ -237,7 +237,7 @@ def test_a_doctor_the_roster_does_not_have_never_lands_in_another_doctors_record
     store, _retriever, _ = api.app.state.sys.warmer.get("os_001")
     before = store.get_product_stage("hcp_uro_fulton", "brand_inlexzo")
     end = client.post(f"/calls/{sid}/end").json()
-    assert end["hcp_id"] == "" and end["written"] == {"interaction": True, "stage": False, "unmatched": True, "state": False}
+    assert end["hcp_id"] == "" and end["written"] == {"interaction": True, "stage": False, "unmatched": True, "state": False, "barriers": False}
     assert store.get_visit_state("hcp_uro_fulton", "brand_inlexzo") == {}, "another doctor's file was written"
     assert store.get_product_stage("hcp_uro_fulton", "brand_inlexzo") == before, "another doctor's stage was changed"
     assert any(n.startswith("NOT IN THE ROSTER") for n in end["interaction"]["notes"])

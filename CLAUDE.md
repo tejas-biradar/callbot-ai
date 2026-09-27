@@ -10,8 +10,8 @@ Built across the J&J portfolio (`data/jnj.py`): Darzalex/Tecvayli/Talvey/Carvykt
 (sub-second turns) and **interesting/useful** (remembers across visits, surfaces barriers in flow).
 
 > Setup + full **HTTP API reference** & examples: **`README.md`**.
-> Executive solution design (problem → architecture → perf → risks → roadmap):
-> **`docs/SOLUTION_DESIGN.md`**.
+> Solution design of the debrief core (as built; how the tree scales it): **`docs/DEBRIEF_SOLUTION_DESIGN.md`**.
+> The first (legacy) core's design: `docs/SOLUTION_DESIGN.md`.
 
 ## Working rules (IMPORTANT)
 - **Use the Bash tool, not PowerShell**, for shell commands here.

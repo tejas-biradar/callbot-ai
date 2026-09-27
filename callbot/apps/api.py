@@ -226,6 +226,22 @@ def health():
     }
 
 
+@app.get("/accounts/{account_id}/barriers")
+def account_barriers(account_id: str):
+    """The barriers documented at an account, with status and history - what a rep should follow up at the next visit
+    (history entries with next_visit = true). Empty when the debrief core's account barriers are off."""
+    rt = app.state.debrief
+    repo = getattr(rt, "barriers", None) if rt is not None else None
+    if repo is None:
+        return {"account_id": account_id, "enabled": False, "barriers": []}
+    # the same rule as speech: a record not cleared to be told to a rep (reimbursement team, clinical preference) is not
+    # returned by this rep-facing read either, and the CRM text itself never is
+    recs = [b for b in repo.for_account(account_id, getattr(rt, "product_id", "")) if b.speakable()]
+    return {"account_id": account_id, "enabled": True,
+            "barriers": [b.model_dump(exclude={"documented"}) for b in recs],
+            "next_visit": [b.say for b in recs if b.status == "open" and b.history and b.history[-1].get("next_visit")]}
+
+
 @app.get("/reps/{rep_id}/hcps")
 def list_hcps(rep_id: str):
     s = app.state.sys

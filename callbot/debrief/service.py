@@ -37,6 +37,14 @@ class DebriefRuntime:
         self.compliance = compliance      # safety backstops only: the output guard + the fail-open AE detector
         self.hear_ahead = int(getattr(settings, "debrief_hear_ahead", 0) or 0)     # memory readings started while the reply is read
         self.file_days = int(getattr(settings, "debrief_file_days", 0) or 0)       # how old a fact may be and still be said
+        # barriers DOCUMENTED at accounts: ONE repository per process (docs/ACCOUNT_BARRIERS.md), never per-rep copies
+        self.barriers = None
+        if bool(getattr(settings, "debrief_account_barriers", False)):
+            from callbot.account_barriers import BarrierRepository
+            self.barriers = BarrierRepository(state_path=getattr(settings, "debrief_barrier_state", "") or None)
+        self.barrier_days = int(getattr(settings, "debrief_barrier_days", 180) or 0)
+        self.barriers_per_call = max(0, min(2, int(getattr(settings, "debrief_barriers_per_call", 1) or 0)))
+        self.barrier_cooldown = int(getattr(settings, "debrief_barrier_cooldown_days", 14) or 0)
         self.tree = DebriefTree.load(tree_path)
         self.tree_label = f"{Path(tree_path).name} (the debrief tree - DIALOGUE_CORE=debrief)"
         self.inv = Inventory.load(tree_path)
@@ -148,6 +156,40 @@ class DebriefCall:
         return "", ""
 
     def _lookup(self, identity: Identity) -> Optional[dict]:
+        """The VISITED doctor's roster lookup: the match, and what is known about them from before this call."""
+        hit = self._match(identity)
+        if hit is not None:
+            self._load_file(hit["hcp_id"])        # the doctor is known now: bring what the last call left
+            self._bind_barriers(hit["hcp_id"])    # ... and what is documented at their account
+        return hit
+
+    def _bind_barriers(self, hcp_id: str) -> None:
+        """Bind the documented barriers this visit may raise to the call's slots. Whether they are RAISED is decided later,
+        by the walk, and only on an identity the rep confirmed (`policy._account_barrier`)."""
+        from callbot.account_barriers import label_for, spoken_when
+        repo, rec = self.rt.barriers, self.engine.record
+        rec.account_barriers = []
+        if repo is None or not self.rt.barriers_per_call:
+            return
+        try:
+            account_id = self.store.account_for_hcp(hcp_id) or ""
+        except Exception:
+            account_id = ""
+        if not account_id:
+            return
+        found = repo.for_visit(account_id, self.rt.product_id, hcp_id, self.rep_id, max_age_days=self.rt.barrier_days,
+                               cooldown_days=self.rt.barrier_cooldown)[: self.rt.barriers_per_call]
+        rec.account_barriers = [{"slot": i + 1, "id": b.id, "account_id": account_id, "say": b.say,
+                                 # 'you logged' only for this rep's OWN call note; any other source is the account's file
+                                 "mine": bool(b.logged_by) and b.logged_by == self.rep_id and b.source == "rep call note",
+                                 "about_doctor": b.hcp_id == hcp_id,
+                                 "when": spoken_when(b.as_of), "label": label_for(b.category),
+                                 "documented": b.documented, "as_of": b.as_of,
+                                 "source": b.source} for i, b in enumerate(found)]
+
+    def _match(self, identity: Identity) -> Optional[dict]:
+        """Who in the rep's roster this is. Pure: it loads nothing (another physician the rep names is looked up with it,
+        and must never replace the visited doctor's file or barriers)."""
         from rapidfuzz import fuzz
         said = identity.hcp_name.lower().replace("dr.", " ").replace("doctor", " ").strip()
         if not said:
@@ -161,7 +203,6 @@ class DebriefCall:
         if best is None or best_score < 80:
             return None
         account, location = self._account(best.id)
-        self._load_file(best.id)                 # the doctor is known now: bring what the last call left
         return {"hcp_id": best.id, "name": best.name, "account": account, "location": location}
 
     def _load_file(self, hcp_id: str) -> None:
@@ -180,7 +221,7 @@ class DebriefCall:
     def _lookup_name(self, name: str) -> bool:
         """Is another physician the rep named among the rep's own HCPs?"""
         from callbot.debrief.record import Identity
-        return self._lookup(Identity(hcp_name=name)) is not None
+        return self._match(Identity(hcp_name=name)) is not None
 
     # ---- the call ----
     def open(self) -> str:
@@ -356,7 +397,7 @@ class DebriefCall:
                 item.restated = _spoken(short)
         items = [i for i in items if not _names_a_patient(i.words)]
         said = dict(current.said)
-        for nid in rec.said:
+        for nid in [n for n in rec.said if not n.startswith("account_barrier_")]:   # the account keeps those (_write_barriers)
             words = rec.recap_words(nid)
             if tree.asks_for(nid) and words.strip() and not _names_a_patient(words):
                 said[nid] = FileEntry(**entry(words))
@@ -379,6 +420,40 @@ class DebriefCall:
             return True
         except Exception:
             return False                              # a store without cross-visit state: the call is unaffected
+
+    def _barrier_updates(self, hcp_id: str) -> list[dict]:
+        """What this call learned about each documented barrier it RAISED (asked, or taken from what the rep had already
+        said). Nothing for a visit not attached to a roster doctor, or a barrier the call never reached."""
+        rec, out = self.engine.record, []
+        if not hcp_id or self.rt.barriers is None:
+            return out
+        for b in rec.account_barriers:
+            nid = f"account_barrier_{b.get('slot')}"
+            if nid not in rec.asked and nid not in rec.taken:
+                continue
+            outcome = rec.outcomes.get(nid, "") or ("unread" if rec.said.get(nid) else "not_answered")
+            stated = nid not in rec.defaulted                   # False: no status was stated; the tree's default applied
+            words = rec.recap_words(nid)
+            if _names_a_patient(words):
+                words = ""                        # a patient identifier never reaches the account's history
+            doc = b.get("documented") or b.get("say")
+            note = (f"Account barrier on file ({doc}; {b.get('as_of', '')}, {b.get('source', '')}): {outcome.replace('_', ' ')}"
+                    + ("" if stated else " (no status stated)"))
+            out.append({"id": b["id"], "account_id": b.get("account_id", ""), "say": b.get("say", ""), "outcome": outcome,
+                        "words": words, "taken": nid in rec.taken, "stated": stated,
+                        "note": note + (f" - the rep said: {words}" if words else "")})
+        return out
+
+    def _write_barriers(self, updates: list[dict], call_id: str) -> bool:
+        """One history entry per raised barrier; the repository applies the status rules and persists."""
+        if not updates or self.rt.barriers is None:
+            return False
+        today = date.today().isoformat()
+        for u in updates:
+            self.rt.barriers.record(u["id"], {"date": today, "rep_id": self.rep_id, "call": call_id, "outcome": u["outcome"],
+                                              "words": u["words"], "next_visit": u["outcome"] == "no_update",
+                                              "stated": u.get("stated", True)})
+        return True
 
     def end(self) -> dict:
         """The visit record IS the call log; the persisted stage is derived from it."""
@@ -416,14 +491,18 @@ class DebriefCall:
         notes += [f"NOT ASKED (no wording of it could be said): {tree.node(n).topic}" for n in rec.not_asked if tree.node(n) is not None]
         notes += [f"NOT ASKED - taken from what the rep had already said: {tree.node(n).topic}" for n in rec.taken if tree.node(n) is not None]
         notes += [f"NOT ASKED - does not apply ({tree.node(n).topic}); the rep said: {why.get('words', '')}"
-                  for n, why in rec.not_applicable.items() if tree.node(n) is not None]
+                  for n, why in rec.not_applicable.items() if tree.node(n) is not None and not n.startswith("account_barrier_")]
+        barrier_updates = self._barrier_updates(hcp_id)
+        notes += [u["note"] for u in barrier_updates]
+        commitments = [f"Next visit: follow up on {u['say']}" for u in barrier_updates if u["outcome"] == "no_update"]
         inter = Interaction(id=f"int_{self.sid}", hcp_id=hcp_id or f"unmatched:{ident.who()}", rep_id=self.rep_id, date=date.today().isoformat(),
                             products_discussed=[self.rt.product_id] if self.rt.product_id else [],
                             key_points=rec.recap(tree.recap, self.engine.summaries()), objections=barriers, notes=notes,
+                            commitments=commitments,
                             adverse_event_flag="adverse_event" in rec.events_seen or getattr(self, "ae_flag", False),
                             raw_transcript="\n".join(f"{s}: {t}" for s, t in self.transcript))
         stage = rec.stage(tree.persist)
-        written = {"interaction": False, "stage": False, "unmatched": not hcp_id, "state": False}
+        written = {"interaction": False, "stage": False, "unmatched": not hcp_id, "state": False, "barriers": False}
         if rec.identity.confirmed or self.engine.roster_hit:
             try:
                 self.store.add_interaction(inter)
@@ -433,12 +512,15 @@ class DebriefCall:
                     written["stage"] = True
                 if hcp_id and self.rt.product_id:
                     written["state"] = self._save_file(hcp_id, stage, inter.id)     # what the NEXT call reads back
+                written["barriers"] = self._write_barriers(barrier_updates, inter.id)
             except Exception:
                 pass
         p50 = lambda xs: sorted(xs)[len(xs) // 2] if xs else None        # noqa: E731
         return {"session_id": self.sid, "core": "debrief", "hcp_id": hcp_id, "written": written,
                 "stage": stage, "stage_label": self.rt.stage_label.get(stage, stage),
+                "barriers": [{k: v for k, v in u.items() if k != "note"} for u in barrier_updates],
                 "interaction": {"products_discussed": inter.products_discussed, "key_points": inter.key_points,
+                                "commitments": inter.commitments,
                                 "objections": inter.objections, "notes": inter.notes,
                                 "adverse_event_flag": inter.adverse_event_flag},
                 "record": rec.model_dump(), "flow_nbq": self.flow_nbq(),

@@ -726,6 +726,20 @@ class Comprehender:
         user = f'The question: "{question}"\nWhat it asks for: {asks_for}\nThe rep said: "{words}"\n\nReturn the JSON.'
         return (self._call(NOTHING_LEFT_SYSTEM, user, NothingLeftReading, self._memory).verdict or "").strip().upper() == "NOTHING_NEW"
 
+    def about_item(self, item: str, words: str) -> bool:
+        """Do the rep's words say where THIS item on the account's file stands? The second look before a documented
+        barrier is passed over on what the rep said EARLIER in the call. Live: 'they're good, no support needed' (about
+        the procedure day) was taken as the nursing-training barrier RESOLVED and the question was never asked."""
+        from callbot.debrief.record import AboutItemReading
+        system = ("A pharmaceutical sales rep is debriefing a doctor visit to a note-taking assistant. An item is on the "
+                  "account's file. Decide whether the rep's words talk about THAT SAME item - the same problem, not merely "
+                  "the same general area (support for the procedure day is not staff training; 'no challenges' is not an "
+                  "update on any item). First say what the words are about, then the verdict: ABOUT_THIS_ITEM or "
+                  "ABOUT_SOMETHING_ELSE. Return ONLY the JSON.")
+        user = f'The item on the account\'s file: "{item}"\nThe rep said: "{words}"\n\nReturn the JSON.'
+        got = self._call(system, user, AboutItemReading, self._memory)
+        return (got.verdict or "").strip().upper() == "ABOUT_THIS_ITEM"
+
     def _rules_out(self, premise: str, words: str) -> bool:
         got = self._call(RULES_OUT_SYSTEM, f'The question presumes: {premise}\nThe rep said: "{words}"\n\nReturn the JSON.',
                          RulesOutReading, self._memory)
@@ -820,7 +834,14 @@ class Comprehender:
         if at_opener:
             out.placement = scoped
         elif isinstance(scoped, str):
-            out.outcome = scoped
+            # A question may say that a reply which does not ANSWER it states none of its outcomes (tree
+            # `questions[*].no_outcome_unless_answered`): 'Sorry, which barrier?' was read as 'does not know' = no_update,
+            # and a status the rep never gave would have been written to the account.
+            # 'Hang on, let me pull up my notes' was read as no_update the same way: a rep asking to WAIT states nothing.
+            spec = self.tree.questions.get(node_id) or {}
+            not_an_answer = mv.move in ("question", "off_topic", "stop", "will_do") or bool(f_waits.result())
+            if not (spec.get("no_outcome_unless_answered") and not_an_answer):
+                out.outcome = scoped
         elif scoped is not None:
             out.identity = scoped
         out.said = f_said.result() if f_said is not None else []

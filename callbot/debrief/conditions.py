@@ -13,6 +13,7 @@ wording (`builds_on`) takes for granted, as conditions over what the record KNOW
     phase:<X> / flag:<f>     a patient is placed on that funnel phase / that flag is set
     not:<condition>          the opposite
     a|b                      either
+    barrier:<n>[_mine|_doctor]  a documented account barrier is bound to slot n; this rep logged it; it is about the doctor
     known:<field>            the record holds that field (identified, started, hcp_name, account, location, match_rejected)
     single:<phase>           exactly ONE patient is placed on that phase ('that current patient' with five on treatment)
     on_file:<what>           the LAST call left it on file (counts, stage, answered:<node>, open_item, any) - the backend,
@@ -26,7 +27,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
-KINDS = ("said", "outcome", "answered", "event", "phase", "flag", "known", "single", "on_file")
+KINDS = ("said", "outcome", "answered", "event", "phase", "flag", "known", "single", "on_file", "barrier")
 ON_FILE = ("counts", "stage", "open_item", "any")            # plus `answered:<node>`
 # What makes a wording MORE SPECIFIC: what the rep said in this call, and what the last call left on file. Position
 # (phase / flag) licenses a wording, it never ranks it.
@@ -71,6 +72,15 @@ def holds(cond: str, record, present: set[str]) -> bool:
             return bool(entry and entry.words)
         return {"counts": f.identified is not None or f.started is not None,
                 "stage": bool(f.stage), "open_item": bool(f.open_items), "any": True}.get(arg, False)
+    if kind == "barrier":
+        # a documented account barrier bound to a slot of this call: 'barrier:1' (bound), 'barrier:1_mine' (this rep
+        # logged it - 'you logged' only then), 'barrier:1_doctor' (it is about the visited doctor, not the account)
+        slot, _, prop = arg.partition("_")
+        b = next((x for x in getattr(record, "account_barriers", []) if str(x.get("slot")) == slot), None)
+        if b is None:
+            return False
+        return {"": True, "mine": bool(b.get("mine")), "doctor": bool(b.get("about_doctor")),
+                "dated": bool(b.get("when"))}.get(prop, False)
     if kind == "single":
         cases = [c for c in record.cases if c.phase == arg]
         return bool(cases) and sum(c.count or 1 for c in cases) == 1
@@ -115,6 +125,8 @@ def problems(cond: str, tree) -> list[str]:
                 known = set(node.outcomes) | set(node.tells)
                 out += [f"'{cond}': '{v.strip()}' is not an outcome of {node.id}" for v in arg.partition("=")[2].split(",")
                         if v.strip() not in known]
+        elif kind == "barrier" and not __import__("re").fullmatch(r"[12](_mine|_doctor|_dated)?", arg):
+            out.append(f"'{cond}': a barrier condition is barrier:<1|2>[_mine|_doctor|_dated]")
         elif kind == "known" and arg not in KNOWN:
             out.append(f"'{cond}': the record has no field '{arg}'")
         elif kind in ("phase", "single") and arg not in tree.phases:
