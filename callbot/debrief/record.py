@@ -159,6 +159,13 @@ class NothingLeftReading(BaseModel):
     verdict: str = Field("", description="NOTHING_NEW or SOMETHING_NEW")
 
 
+class AboutItemReading(BaseModel):
+    """The second look before a documented account barrier is passed over on EARLIER words: are they about THIS item?
+    What the words are about comes BEFORE the label."""
+    words_are_about: str = Field("", description="what the rep's words talk about, in a few words")
+    verdict: str = Field("", description="ABOUT_THIS_ITEM or ABOUT_SOMETHING_ELSE")
+
+
 class RulesOutReading(BaseModel):
     """The second look before a question is dropped as not applicable. What the words say comes BEFORE the label."""
     says_about_it: str = Field("", description="what the rep's words say about the presumed thing, in a few words")

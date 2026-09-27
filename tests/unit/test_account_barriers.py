@@ -250,6 +250,10 @@ def test_the_tree_authoring_for_account_barriers_is_sound(tree):
 
 class _Hears(_Reads):
     """A memory that heard the rep already say where the barrier stands - and nothing about any other question."""
+    same_item = True
+
+    def about_item(self, item, words):
+        return self.same_item
 
     def hear(self, convo, node_id, question):
         if node_id.startswith("account_barrier_"):
@@ -413,3 +417,23 @@ def test_a_reply_that_is_not_an_answer_is_never_defaulted_to_no_update(tree, inv
     eng = _engine_at_barrier(tree, inv, TurnReading(move=move, outcome=""))
     eng.turn("which one?" if move == "question" else "gotta go" if move == "stop" else "traffic is bad")
     assert "account_barrier_1" not in eng.record.outcomes and not eng.record.defaulted
+
+
+
+class _HearsSomethingElse(_Hears):
+    same_item = False
+
+
+def test_words_about_something_else_never_pass_over_a_barrier(tree, inv):
+    """Live: 'they're good, no support needed' (the procedure day) was taken as the nursing-training barrier RESOLVED."""
+    eng = DebriefEngine(tree, inv, _HearsSomethingElse(TurnReading()), rep_name="Carlos Jones", seed=1)
+    eng.record = _identified(({"slot": 1, "id": "b1", "say": "the nursing team still needing insertion and removal training",
+                               "mine": False, "about_doctor": False, "label": "the staff training"},))
+    eng.record.memory = True
+    eng.record.convo = ["AI : Any support needed?", "REP: In the office, and they're good, no support needed."]
+    _walk_to_close(eng.record, tree)
+    eng.record.asked.remove("account_barrier_1")
+    eng.record.said.pop("account_barrier_1", None)
+    line = eng._next()
+    assert "account_barrier_1" not in eng.record.taken and "account_barrier_1" not in eng.record.outcomes
+    assert eng._last[0] == "account_barrier_1" and "nursing team still needing" in line, line

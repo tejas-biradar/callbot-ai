@@ -418,7 +418,8 @@
     "Any update on {barrier_1_label} from this visit?",
     "Any update on that from this visit?"
    ],
-   "unread_means": "no_update"
+   "unread_means": "no_update",
+   "taken_needs_same_item": true
   },
   "account_barrier_2": {
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
@@ -439,7 +440,8 @@
     "Any update on {barrier_2_label} from this visit?",
     "Any update on that from this visit?"
    ],
-   "unread_means": "no_update"
+   "unread_means": "no_update",
+   "taken_needs_same_item": true
   }
  },
  "frame": [

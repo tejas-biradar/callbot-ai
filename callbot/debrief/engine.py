@@ -363,6 +363,12 @@ def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str)
         # decides that, with the rep's words as proof ("wasn't ready to put anything on the calendar" = not scheduled). The
         # memory reading's own PART/ALL flipped between runs on exactly those words.
         got = comprehender.outcome(node, question, h["words"].replace(" ... ", ". "), options)
+        item = next((b.get("say", "") for b in record.account_barriers if f"account_barrier_{b.get('slot')}" == node_id), "")
+        if got and item and (tree.questions.get(node_id) or {}).get("taken_needs_same_item") \
+                and callable(getattr(comprehender, "about_item", None)) and not comprehender.about_item(item, h["words"]):
+            # words about something ELSE are not an answer to this item: it is asked (a wrong 'resolved' on the account's
+            # file and a question the rep never heard is the costliest mistake this question can make)
+            got, h = "", {**h, "words": "", "gives": "NOTHING", "restated": ""}
         # Some outcomes are only ever an answer to the question ITSELF (tree `questions[*].outcomes_only_when_asked`):
         # 'no update' said earlier in the call does not exist - 'the Blue Cross PA thing came up again' was read as no
         # update and the question was never asked. The words then build the question instead ('Where does that stand now?').
