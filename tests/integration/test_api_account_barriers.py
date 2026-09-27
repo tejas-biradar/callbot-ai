@@ -74,7 +74,9 @@ def test_the_reps_own_barrier_is_raised_before_the_close_and_the_update_is_writt
     at = asked.index("account_barrier_1")
     assert asked[at + 1] == "close"                                            # right before the close
     line = turns[at]["reply"]
-    assert "Before we wrap up - earlier you logged the Blue Cross prior authorization still pending for the first two patients" in line, line
+    assert "you logged the Blue Cross prior authorization still pending for the first two patients" in line, line
+    assert line.startswith(("Before we wrap up - in September you logged", "Okay. Before we wrap up - in September")) or \
+        "Before we wrap up - in September you logged" in line, line
     assert "Any update on that from this visit?" in line                       # account-level: not 'from the doctor'
     assert turns[at + 1]["reply"].startswith("Noted - still open."), turns[at + 1]["reply"]
     assert end["written"]["barriers"] is True

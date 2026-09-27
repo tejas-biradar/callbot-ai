@@ -50,7 +50,7 @@ DEFAULTS = {
     "education_topics": "Mostly how the insertion works and what the nurses need to do.",
     "addl_patient_bcg_status": "Post BCG failure.",
     "addl_patient_barrier": "No barrier on that one yet.",
-    "pipeline_next_status": "Nothing changed since last time.",
+    "pipeline_next_status": "Same as before, nothing changed.",
     "pipeline_barriers": "Nothing new.",
 }
 FALLBACK = "Nothing more on that."
@@ -78,7 +78,7 @@ SCENARIOS = [
     Scenario("update_given", "os_001", "Dr. Elena Marsh at Lakeshore Urology in Chicago",
              "Saw Dr. Marsh, she's got one patient on INLEXZO, second instillation went fine.",
              ["They resubmitted the pathology last week, Blue Cross still hasn't come back."],
-             expect_outcomes=("still_open",), expect_in_line=("Earlier you logged", "Blue Cross"), expect_status="open"),
+             expect_outcomes=("still_open",), expect_in_line=("you logged", "Blue Cross"), expect_status="open"),
     Scenario("already_said", "os_001", "Dr. Elena Marsh, Lakeshore Urology",
              "Good visit. One patient on INLEXZO doing fine, and the Blue Cross prior auth for the first two finally came "
              "through last Tuesday, both approved.",
@@ -122,7 +122,7 @@ SCENARIOS = [
              expect_status="open"),
     Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One on INLEXZO, fine.",
              ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.",
-             expect_outcomes=("still_open",), expect_in_line=("The account file notes",),
+             expect_outcomes=("still_open",), expect_in_line=("one item from the account's file",),
              expect_not_in_any=("last time", "you logged"), expect_status="open"),
     # other branches of the tree: the barrier must come at the end of THEIR walk, and be taken when it was the blocker
     Scenario("no_patients", "os_001", "Dr. Elena Marsh at Lakeshore Urology",

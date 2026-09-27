@@ -156,16 +156,19 @@ def test_a_barrier_already_taken_from_what_the_rep_said_is_not_asked(tree):
 # ---- how it is worded: who logged it, and what it is about ----
 
 @pytest.mark.parametrize("mine,doctor,starts,ends", [
-    (True, False, "Before we wrap up - earlier you logged", "from this visit?"),
-    (True, True, "Before we wrap up - earlier you logged", "from {dr}?"),
+    (True, False, "Before we wrap up - {barrier_1_when} you logged", "from this visit?"),
+    (True, True, "Before we wrap up - {barrier_1_when} you logged", "from {dr}?"),
     (False, False, "Before we wrap up, one item from the account's file:", "from this visit?"),
     (False, True, "Before we wrap up, one item from the account's file:", "from {dr}?"),
 ])
 def test_you_logged_only_for_this_reps_own_record_and_the_doctor_only_for_a_doctors_barrier(tree, mine, doctor, starts, ends):
-    r = _identified(({"slot": 1, "id": "b1", "say": "x", "mine": mine, "about_doctor": doctor},))
+    r = _identified(({"slot": 1, "id": "b1", "say": "x", "mine": mine, "about_doctor": doctor, "when": "in August"},))
     ws = tree.wordings("account_barrier_1", r.present(), r)
     assert len(ws) == 1 and ws[0].startswith(starts) and ws[0].endswith(ends)
-    assert "last time" not in ws[0].lower()                                   # never a time claim it cannot check
+    assert "last time" not in ws[0].lower() and "earlier you" not in ws[0].lower()   # 'earlier' was heard as 'earlier in this call'
+    if mine:                                                                  # no date on the record: never a made-up one
+        r.account_barriers[0]["when"] = ""
+        assert tree.wordings("account_barrier_1", r.present(), r)[0].startswith("Before we wrap up - on an earlier call you logged")
 
 
 def test_each_barrier_is_read_with_its_own_words(tree):
