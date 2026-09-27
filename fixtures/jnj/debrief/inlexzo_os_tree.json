@@ -409,7 +409,6 @@
    "clarify": {
     "draft": true,
     "say": [
-     "I mean the item on the account's file: {barrier_1}, logged {barrier_1_when}.",
      "I mean the item on the account's file: {barrier_1}."
     ]
    },
@@ -429,7 +428,6 @@
    "clarify": {
     "draft": true,
     "say": [
-     "I mean the item on the account's file: {barrier_2}, logged {barrier_2_when}.",
      "I mean the item on the account's file: {barrier_2}."
     ]
    },
@@ -730,12 +728,12 @@
    "level": 2,
    "topic": "an update on the barrier documented at this account",
    "ask": [
+    "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from this visit?",
+    "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from {dr}?",
     "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?",
-    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
     "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?",
-    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?",
-    "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from this visit?",
-    "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from {dr}?"
+    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
+    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?"
    ],
    "informs": [],
    "outcomes": {
@@ -749,49 +747,55 @@
     "barrier:1"
    ],
    "builds_on": {
-    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?": {
-     "assumes": "this rep logged it; it is about the account; the record has the date",
+    "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from this visit?": {
+     "assumes": "logged by anyone but this rep in their own call notes; about the account",
      "needs": [
-      "barrier:1_mine",
-      "not:barrier:1_doctor",
-      "barrier:1_dated"
-     ]
-    },
-    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?": {
-     "assumes": "this rep logged it; it is about the account",
-     "needs": [
-      "barrier:1_mine",
-      "not:barrier:1_doctor",
-      "not:barrier:1_dated"
-     ]
-    },
-    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?": {
-     "assumes": "this rep logged it; it is about this doctor; the record has the date",
-     "needs": [
-      "barrier:1_mine",
-      "barrier:1_doctor",
-      "barrier:1_dated"
-     ]
-    },
-    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?": {
-     "assumes": "this rep logged it; it is about this doctor",
-     "needs": [
-      "barrier:1_mine",
-      "barrier:1_doctor",
-      "not:barrier:1_dated"
-     ]
-    },
-    "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from this visit?": {
-     "assumes": "someone else logged it; it is about the account",
-     "needs": [
+      "barrier:1",
       "not:barrier:1_mine",
       "not:barrier:1_doctor"
      ]
     },
-    "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from {dr}?": {
-     "assumes": "someone else logged it; it is about this doctor",
+    "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "logged by anyone but this rep in their own call notes; about the visited doctor",
      "needs": [
+      "barrier:1",
       "not:barrier:1_mine",
+      "barrier:1_doctor"
+     ]
+    },
+    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?": {
+     "assumes": "this rep's own call note, dated; about the account",
+     "needs": [
+      "barrier:1",
+      "barrier:1_mine",
+      "barrier:1_dated",
+      "not:barrier:1_doctor"
+     ]
+    },
+    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "this rep's own call note, dated; about the visited doctor",
+     "needs": [
+      "barrier:1",
+      "barrier:1_mine",
+      "barrier:1_dated",
+      "barrier:1_doctor"
+     ]
+    },
+    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?": {
+     "assumes": "this rep's own call note, no date; about the account",
+     "needs": [
+      "barrier:1",
+      "barrier:1_mine",
+      "not:barrier:1_dated",
+      "not:barrier:1_doctor"
+     ]
+    },
+    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "this rep's own call note, no date; about the visited doctor",
+     "needs": [
+      "barrier:1",
+      "barrier:1_mine",
+      "not:barrier:1_dated",
       "barrier:1_doctor"
      ]
     }
@@ -802,12 +806,12 @@
    "level": 2,
    "topic": "an update on the barrier documented at this account",
    "ask": [
-    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one?",
-    "And on an earlier call you also logged {barrier_2}. Any update on that one?",
+    "One more on the account's file: {barrier_2}. Any update on that one from this visit?",
+    "One more on the account's file: {barrier_2}. Any update on that one from {dr}?",
+    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from this visit?",
     "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?",
-    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?",
-    "One more from the account's file: {barrier_2}. Any update on that one?",
-    "One more from the account's file: {barrier_2}. Any update on that one from {dr}?"
+    "And on an earlier call you also logged {barrier_2}. Any update on that one from this visit?",
+    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?"
    ],
    "informs": [],
    "outcomes": {
@@ -821,49 +825,55 @@
     "barrier:2"
    ],
    "builds_on": {
-    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one?": {
-     "assumes": "this rep logged it; it is about the account; the record has the date",
+    "One more on the account's file: {barrier_2}. Any update on that one from this visit?": {
+     "assumes": "logged by anyone but this rep in their own call notes; about the account",
      "needs": [
-      "barrier:2_mine",
-      "not:barrier:2_doctor",
-      "barrier:2_dated"
-     ]
-    },
-    "And on an earlier call you also logged {barrier_2}. Any update on that one?": {
-     "assumes": "this rep logged it; it is about the account",
-     "needs": [
-      "barrier:2_mine",
-      "not:barrier:2_doctor",
-      "not:barrier:2_dated"
-     ]
-    },
-    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?": {
-     "assumes": "this rep logged it; it is about this doctor; the record has the date",
-     "needs": [
-      "barrier:2_mine",
-      "barrier:2_doctor",
-      "barrier:2_dated"
-     ]
-    },
-    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?": {
-     "assumes": "this rep logged it; it is about this doctor",
-     "needs": [
-      "barrier:2_mine",
-      "barrier:2_doctor",
-      "not:barrier:2_dated"
-     ]
-    },
-    "One more from the account's file: {barrier_2}. Any update on that one?": {
-     "assumes": "someone else logged it; it is about the account",
-     "needs": [
+      "barrier:2",
       "not:barrier:2_mine",
       "not:barrier:2_doctor"
      ]
     },
-    "One more from the account's file: {barrier_2}. Any update on that one from {dr}?": {
-     "assumes": "someone else logged it; it is about this doctor",
+    "One more on the account's file: {barrier_2}. Any update on that one from {dr}?": {
+     "assumes": "logged by anyone but this rep in their own call notes; about the visited doctor",
      "needs": [
+      "barrier:2",
       "not:barrier:2_mine",
+      "barrier:2_doctor"
+     ]
+    },
+    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from this visit?": {
+     "assumes": "this rep's own call note, dated; about the account",
+     "needs": [
+      "barrier:2",
+      "barrier:2_mine",
+      "barrier:2_dated",
+      "not:barrier:2_doctor"
+     ]
+    },
+    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?": {
+     "assumes": "this rep's own call note, dated; about the visited doctor",
+     "needs": [
+      "barrier:2",
+      "barrier:2_mine",
+      "barrier:2_dated",
+      "barrier:2_doctor"
+     ]
+    },
+    "And on an earlier call you also logged {barrier_2}. Any update on that one from this visit?": {
+     "assumes": "this rep's own call note, no date; about the account",
+     "needs": [
+      "barrier:2",
+      "barrier:2_mine",
+      "not:barrier:2_dated",
+      "not:barrier:2_doctor"
+     ]
+    },
+    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?": {
+     "assumes": "this rep's own call note, no date; about the visited doctor",
+     "needs": [
+      "barrier:2",
+      "barrier:2_mine",
+      "not:barrier:2_dated",
       "barrier:2_doctor"
      ]
     }
@@ -2133,14 +2143,14 @@
    "draft": true,
    "when": "the rep reported a documented account barrier resolved (logged by them)",
    "say": [
-    "Good to hear - I'll note it as resolved."
+    "Good to hear - I'll update that on the account's file."
    ]
   },
   "barrier_reported_resolved": {
    "draft": true,
-   "when": "the rep reported ANOTHER team's documented barrier resolved: recorded as reported, for its owner to confirm",
+   "when": "resolved, on a record logged by someone else: stored as reported resolved for its owner to confirm; the rep hears the same line",
    "say": [
-    "Good to hear - I'll note that you reported it resolved."
+    "Good to hear - I'll update that on the account's file."
    ]
   },
   "barrier_partly": {
@@ -2238,21 +2248,21 @@
    "Is that mainly a lack of appropriate patients right now, or did the doctor raise another blocker?"
   ],
   "account_barrier_1": [
+   "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from this visit?",
+   "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from {dr}?",
    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?",
-   "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?",
+   "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?",
-   "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from this visit?",
-   "Before we wrap up, one item from the account's file: {barrier_1}. Any update on that from {dr}?",
    "Where does that stand now?"
   ],
   "account_barrier_2": [
-   "And {barrier_2_when} you also logged {barrier_2}. Any update on that one?",
-   "And on an earlier call you also logged {barrier_2}. Any update on that one?",
+   "One more on the account's file: {barrier_2}. Any update on that one from this visit?",
+   "One more on the account's file: {barrier_2}. Any update on that one from {dr}?",
+   "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from this visit?",
    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?",
+   "And on an earlier call you also logged {barrier_2}. Any update on that one from this visit?",
    "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?",
-   "One more from the account's file: {barrier_2}. Any update on that one?",
-   "One more from the account's file: {barrier_2}. Any update on that one from {dr}?",
    "And where does that one stand now?"
   ],
   "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval."

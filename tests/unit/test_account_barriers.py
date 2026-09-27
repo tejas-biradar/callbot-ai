@@ -155,20 +155,24 @@ def test_a_barrier_already_taken_from_what_the_rep_said_is_not_asked(tree):
 
 # ---- how it is worded: who logged it, and what it is about ----
 
-@pytest.mark.parametrize("mine,doctor,starts,ends", [
-    (True, False, "Before we wrap up - {barrier_1_when} you logged", "from this visit?"),
-    (True, True, "Before we wrap up - {barrier_1_when} you logged", "from {dr}?"),
-    (False, False, "Before we wrap up, one item from the account's file:", "from this visit?"),
-    (False, True, "Before we wrap up, one item from the account's file:", "from {dr}?"),
-])
-def test_you_logged_only_for_this_reps_own_record_and_the_doctor_only_for_a_doctors_barrier(tree, mine, doctor, starts, ends):
+@pytest.mark.parametrize("mine,doctor,ends", [(True, False, "from this visit?"), (True, True, "from {dr}?"),
+                                               (False, False, "from this visit?"), (False, True, "from {dr}?")])
+def test_you_logged_only_for_the_reps_own_call_note_else_the_accounts_file_and_the_doctor_only_for_a_doctors_barrier(
+        tree, mine, doctor, ends):
+    """A barrier may come from a CRM note, an account manager, the reimbursement team or another rep: it is an item on the
+    account's file. Only when it came from THIS rep's own call note is it 'you logged' - dated, because 'earlier' was
+    heard as 'earlier in this call' (user rulings)."""
     r = _identified(({"slot": 1, "id": "b1", "say": "x", "mine": mine, "about_doctor": doctor, "when": "in August"},))
     ws = tree.wordings("account_barrier_1", r.present(), r)
-    assert len(ws) == 1 and ws[0].startswith(starts) and ws[0].endswith(ends)
-    assert "last time" not in ws[0].lower() and "earlier you" not in ws[0].lower()   # 'earlier' was heard as 'earlier in this call'
-    if mine:                                                                  # no date on the record: never a made-up one
-        r.account_barriers[0]["when"] = ""
+    assert len(ws) == 1 and ws[0].endswith(ends)
+    low = ws[0].lower()
+    assert "earlier" not in low and "last time" not in low
+    if mine:
+        assert ws[0].startswith("Before we wrap up - {barrier_1_when} you logged")
+        r.account_barriers[0]["when"] = ""                                   # no date on record: never a made-up one
         assert tree.wordings("account_barrier_1", r.present(), r)[0].startswith("Before we wrap up - on an earlier call you logged")
+    else:
+        assert ws[0].startswith("Before we wrap up, one item on the account's file:") and "you logged" not in low
 
 
 def test_each_barrier_is_read_with_its_own_words(tree):
@@ -203,8 +207,8 @@ def _engine_at_barrier(tree, inv, reading, mine=True) -> DebriefEngine:
 
 @pytest.mark.parametrize("outcome,mine,said", [
     ("no_update", True, "Okay - I'll keep it as a topic for your next visit."),
-    ("resolved", True, "Good to hear - I'll note it as resolved."),
-    ("resolved", False, "Good to hear - I'll note that you reported it resolved."),
+    ("resolved", True, "Good to hear - I'll update that on the account's file."),
+    ("resolved", False, "Good to hear - I'll update that on the account's file."),
     ("still_open", True, "Noted - still open."),
     ("disputed", True, "Understood - I'll flag that for review."),
 ])
@@ -267,7 +271,7 @@ def test_a_barrier_the_rep_already_settled_is_not_asked_and_the_status_written_i
     eng.record.said.pop("account_barrier_1", None)
     line = eng._next()
     assert "account_barrier_1" in eng.record.taken and eng.record.outcomes["account_barrier_1"] == "resolved"
-    assert line.startswith("Understood - I'll note the prior authorization item on the account's file as reported resolved."), line
+    assert line.startswith("Understood - I'll note the prior authorization item on the account's file as resolved."), line
     assert "You said" not in line and eng._last[0] == "close"
 
 

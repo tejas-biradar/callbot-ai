@@ -562,7 +562,7 @@ class DebriefEngine:
             return ""
         b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node), {})
         outcome = self.record.outcomes.get(node, "")
-        status = {"resolved": "resolved" if b.get("mine") else "reported resolved", "partly_resolved": "partly resolved",
+        status = {"resolved": "resolved", "partly_resolved": "partly resolved",
                   "still_open": "still open", "disputed": "disputed, for review",
                   "no_update": "no update this visit"}.get(outcome, "")
         if not status:

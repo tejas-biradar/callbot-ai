@@ -368,7 +368,7 @@ them by `hcps[].reps`; a barrier is linked to the ACCOUNT by `barriers[].account
 | `say` | the ONLY words the bot speaks about it: short, states the open problem, no pronoun that assumes a gender. No `say` = never raised |
 | `as_of` | when it was logged. Older than `DEBRIEF_BARRIER_DAYS` (and not confirmed open since) = not raised |
 | `review_by` | optional: after this date the record may be out of date (a P&T review in November) and is not raised |
-| `logged_by` | the rep id who logged it, or `""`. Decides the wording: "Earlier you logged ..." only for that rep, "The account file notes ..." for everyone else. Only that rep's "resolved" closes it; anyone else's makes it `reported_resolved` |
+| `logged_by` | the rep id who logged it, or `""`. With `source: rep call note` and the calling rep, the bot says it as that rep's own note, dated: "Before we wrap up - in September you logged ...". From any other source it is "Before we wrap up, one item on the account's file: ...". Only that rep's "resolved" closes it; anyone else's makes it `reported_resolved` (the rep hears the same line either way) |
 | `source` | `rep call note`, `account manager`, `field reimbursement manager` |
 | `status` | `open` (raised), `reported_resolved` / `resolved` (not raised) |
 

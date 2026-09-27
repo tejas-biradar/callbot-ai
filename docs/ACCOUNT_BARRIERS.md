@@ -77,12 +77,16 @@ rep wants to stop (that goes straight to close already).
 
 | condition | wording |
 |---|---|
-| this rep logged it, account-level | "Earlier you logged {barrier_1}. Any update on that from this visit?" |
-| this rep, about the doctor | "Earlier you logged {barrier_1}. Any update on that from {dr}?" |
-| someone else, account-level | "The account file notes {barrier_1}. Any update on that from this visit?" |
-| someone else, about the doctor | "The account file notes {barrier_1}. Any update on that from {dr}?" |
+| any source other than this rep's own call note | "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from this visit?" |
+| this rep's own call note, dated | "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?" ("in September") |
+| this rep's own call note, no date | "Before we wrap up - on an earlier call you logged {barrier_1}. ..." |
+| any of the above about the visited doctor | "... Any update on that from {dr}?" |
 
-Conditions `barrier:1_mine`, `barrier:1_doctor` (new condition kind, checked by the authoring test). `after_heard`
+A barrier may come from a CRM note, an account manager, the reimbursement team or another rep, so it is an item on the
+account's file; only this rep's own call note is "you logged" (user rulings, 2026-09-26), and it is dated because
+"earlier you logged" was heard as "earlier in this call" (found by the naturalness reading). "Before we wrap up" signals
+the shift: without it the question jumped from the doctor's clinical approach to a payer item (user review).
+Conditions `barrier:1_mine` (this rep AND `source: rep call note`), `barrier:1_dated`, `barrier:1_doctor`. `after_heard`
 (the rep already spoke to it, part of it): "Where does that stand now?". `clarify` ("what barrier?"): "I mean the item on
 the account's file: {barrier_1}, logged {barrier_1_when}."
 
@@ -94,7 +98,7 @@ resolution). `answered_by_outcome`: a stated outcome heard earlier is the answer
 know), `disputed` (the rep says it was never an issue).
 
 **Said back on the next line** (bridges, draft), so a wrong reading is heard:
-resolved "Good to hear - I'll note it as resolved." · partly "Noted - partly sorted, I'll keep it open." ·
+resolved "Good to hear - I'll update that on the account's file." (the same line whoever owns the record) · partly "Noted - partly sorted, I'll keep it open." ·
 still open "Noted - still open." · no update "Okay - I'll keep it as a topic for your next visit." ·
 disputed "Understood - I'll flag that for review." The rep's words are then marked as said back, so the close does not
 repeat them.

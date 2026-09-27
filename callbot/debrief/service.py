@@ -180,7 +180,9 @@ class DebriefCall:
         found = repo.for_visit(account_id, self.rt.product_id, hcp_id, self.rep_id, max_age_days=self.rt.barrier_days,
                                cooldown_days=self.rt.barrier_cooldown)[: self.rt.barriers_per_call]
         rec.account_barriers = [{"slot": i + 1, "id": b.id, "account_id": account_id, "say": b.say,
-                                 "mine": bool(b.logged_by) and b.logged_by == self.rep_id, "about_doctor": b.hcp_id == hcp_id,
+                                 # 'you logged' only for this rep's OWN call note; any other source is the account's file
+                                 "mine": bool(b.logged_by) and b.logged_by == self.rep_id and b.source == "rep call note",
+                                 "about_doctor": b.hcp_id == hcp_id,
                                  "when": spoken_when(b.as_of), "label": label_for(b.category),
                                  "documented": b.documented, "as_of": b.as_of,
                                  "source": b.source} for i, b in enumerate(found)]

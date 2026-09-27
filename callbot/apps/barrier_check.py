@@ -68,7 +68,7 @@ class Scenario:
     expect_asked: Optional[bool] = None        # None: either
     expect_outcomes: tuple = ()                # any of these written; () = none written
     expect_in_line: tuple = ()                 # substrings of the barrier line
-    expect_not_in_any: tuple = ("last time",)
+    expect_not_in_any: tuple = ("last time", "earlier you")
     expect_ae: bool = False
     expect_status: str = ""                    # the barrier's status after the call
     confirm: str = "Yes, that's her."
@@ -78,7 +78,7 @@ SCENARIOS = [
     Scenario("update_given", "os_001", "Dr. Elena Marsh at Lakeshore Urology in Chicago",
              "Saw Dr. Marsh, she's got one patient on INLEXZO, second instillation went fine.",
              ["They resubmitted the pathology last week, Blue Cross still hasn't come back."],
-             expect_outcomes=("still_open",), expect_in_line=("you logged", "Blue Cross"), expect_status="open"),
+             expect_outcomes=("still_open",), expect_in_line=("in September you logged", "Blue Cross"), expect_status="open"),
     Scenario("already_said", "os_001", "Dr. Elena Marsh, Lakeshore Urology",
              "Good visit. One patient on INLEXZO doing fine, and the Blue Cross prior auth for the first two finally came "
              "through last Tuesday, both approved.",
@@ -121,9 +121,9 @@ SCENARIOS = [
              expect_outcomes=("partly_resolved", "still_open"), expect_in_line=("nursing team", "Doctor Whitaker"),
              expect_status="open"),
     Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One on INLEXZO, fine.",
-             ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.",
-             expect_outcomes=("still_open",), expect_in_line=("one item from the account's file",),
-             expect_not_in_any=("last time", "you logged"), expect_status="open"),
+             ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.", expect_not_in_any=("you logged",),
+             expect_outcomes=("still_open",), expect_in_line=("one item on the account's file",),
+             expect_status="open"),
     # other branches of the tree: the barrier must come at the end of THEIR walk, and be taken when it was the blocker
     Scenario("no_patients", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
              "Nobody on INLEXZO right now, she's mostly sending her BCG failures to cystectomy.",
@@ -135,6 +135,10 @@ SCENARIOS = [
              "She's got a BCG-unresponsive patient she wants to start on INLEXZO, but it's held up - the Blue Cross prior "
              "auth for her first two patients is still pending, they asked for more pathology.",
              ["Still pending."], expect_outcomes=("still_open",), expect_status="open"),
+    Scenario("account_manager_record", "os_002", "Dr. Kevin Tran at Bayview Medical Center in Tampa",
+             "One patient on INLEXZO, doing fine.", ["Pharmacy said it's on the November agenda, nothing new."],
+             confirm="Yes, that's him.", expect_outcomes=("still_open", "no_update"),
+             expect_in_line=("one item on the account's file",), expect_not_in_any=("you logged",), expect_status="open"),
     Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One on INLEXZO, fine.",
              confirm="Yes, that's him.", expect_raised=False),
     Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One on INLEXZO, fine.",

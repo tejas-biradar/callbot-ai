@@ -67,16 +67,15 @@ def _call(c, rep: str, first: str) -> tuple[list[dict], dict]:
     return turns, c.post(f"/calls/{sid}/end").json()
 
 
-def test_the_reps_own_barrier_is_raised_before_the_close_and_the_update_is_written(make_client):
+def test_the_reps_own_call_note_is_raised_before_the_close_and_the_update_is_written(make_client):
     c = make_client("Dr. Elena Marsh", "still_open")
     turns, end = _call(c, "os_001", "I saw Dr. Elena Marsh at Lakeshore Urology")
     asked = [t["debrief"]["node"] for t in turns]
     at = asked.index("account_barrier_1")
     assert asked[at + 1] == "close"                                            # right before the close
     line = turns[at]["reply"]
-    assert "you logged the Blue Cross prior authorization still pending for the first two patients" in line, line
-    assert line.startswith(("Before we wrap up - in September you logged", "Okay. Before we wrap up - in September")) or \
-        "Before we wrap up - in September you logged" in line, line
+    # bar_01a is os_001's OWN call note (2026-09-08): 'you logged', dated
+    assert "Before we wrap up - in September you logged the Blue Cross prior authorization still pending" in line, line
     assert "Any update on that from this visit?" in line                       # account-level: not 'from the doctor'
     assert turns[at + 1]["reply"].startswith("Noted - still open."), turns[at + 1]["reply"]
     assert end["written"]["barriers"] is True
@@ -87,13 +86,13 @@ def test_the_reps_own_barrier_is_raised_before_the_close_and_the_update_is_writt
     assert b["status"] == "open" and b["history"][-1]["outcome"] == "still_open" and "documented" not in b
 
 
-def test_another_reps_barrier_is_the_account_files_and_their_resolved_is_only_reported(make_client):
+def test_another_teams_barrier_reads_the_same_and_a_resolved_from_this_rep_is_only_reported(make_client):
     c = make_client("Dr. Rachel Feldman", "resolved")               # Feldman is aligned to os_001 AND os_002
     turns, end = _call(c, "os_002", "Met with Dr. Rachel Feldman at Lakeshore")
     line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
-    assert "one item from the account's file: the Blue Cross" in line and "you logged" not in line.lower(), line
+    assert "one item on the account's file: the Blue Cross" in line and "you logged" not in line.lower(), line
     after = turns[[t["debrief"]["node"] for t in turns].index("account_barrier_1") + 1]["reply"]
-    assert after.startswith("Good to hear - I'll note that you reported it resolved."), after
+    assert after.startswith("Good to hear - I'll update that on the account's file."), after
     rec = c.get("/accounts/acct_us_uro_01/barriers").json()
     assert next(x for x in rec["barriers"] if x["id"] == "bar_01a")["status"] == "reported_resolved"
 
@@ -134,3 +133,10 @@ def test_looking_up_another_physician_does_not_replace_the_visited_doctors_file_
     # another physician the rep names is only MATCHED: the visited doctor's barriers and file stay (Whitaker has her own)
     assert call._lookup_name("Dr. Grace Whitaker") is True
     assert [b["id"] for b in call.engine.record.account_barriers] == ["bar_01a"]
+
+
+def test_a_barrier_this_rep_did_not_log_in_their_own_call_notes_is_the_accounts_file(make_client):
+    c = make_client("Dr. Kevin Tran", "still_open")                    # acct_us_uro_04: an account manager's record
+    turns, _ = _call(c, "os_002", "Dr. Kevin Tran at Bayview Medical Center")
+    line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
+    assert "one item on the account's file: INLEXZO not on the hospital formulary" in line and "you logged" not in line, line
