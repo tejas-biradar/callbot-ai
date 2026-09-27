@@ -115,6 +115,34 @@ def cluster_of(row: dict, f: dict) -> str:
     return hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
+MODEL_DOCS = ROOT / "training" / "models"
+
+
+def write_readme(d: Path, model: str, stats: dict, rows: list[dict]) -> None:
+    """The model's requirements (training/models/<model>.md, versioned) plus what THIS build put in the folder."""
+    doc = MODEL_DOCS / f"{model}.md"
+    head = doc.read_text(encoding="utf-8") if doc.exists() else f"# {model}\n"
+    gen = sum(r["source"] == "generated" for r in rows)
+    lines = ["", "---", "", "## Data in this folder (written by `training/build_datasets.py`)", "",
+             f"| split | items |", "|---|---|"]
+    lines += [f"| {k} | {v} |" for k, v in sorted(stats["splits"].items())]
+    lines += ["", f"- distinct reply clusters: {stats['clusters']}; from the domain scripts: {len(rows) - gen}; "
+              f"generated off-script: {gen}",
+              f"- need a person before training (`needs_human`): {stats['needs_human']}",
+              f"- teachers: {', '.join(sorted({r['teacher_model'] for r in rows if r.get('teacher_model')}))}", "",
+              "| task | items |", "|---|---|"]
+    lines += [f"| `{k}` | {v} |" for k, v in sorted(stats["tasks"].items(), key=lambda kv: -kv[1])]
+    if stats["labels"]:
+        lines += ["", "Label distribution (all splits):", ""]
+        for task, counts in stats["labels"].items():
+            top = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])[:10])
+            lines.append(f"- `{task}`: {top}")
+    lines += ["", "Files: `train.jsonl`, `val.jsonl`, `report_only.jsonl` (one JSON item per line: `input.system` / "
+              "`input.user` = the exact prompt, `input.reply` / `input.question`, `output` = the teacher's reading, plus "
+              "provenance), `stats.json`. Blind labelling sheet for the gold set: `../_labelling/" + model + ".csv`."]
+    (d / "README.md").write_text(head.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     logs = sorted(LOGS.glob("*.jsonl"))
     if not logs:
@@ -192,6 +220,7 @@ def main() -> int:
             if lab is not None:
                 stats["labels"].setdefault(r["task"], Counter())[str(lab) or "(empty)"] += 1
         (d / "stats.json").write_text(json.dumps(stats, indent=1, default=dict), encoding="utf-8")
+        write_readme(d, model, stats, rows)
         summary[model] = {"items": len(rows), **dict(stats["splits"]), "clusters": stats["clusters"],
                           "needs_human": stats["needs_human"],
                           "generated": sum(r["source"] == "generated" for r in rows),

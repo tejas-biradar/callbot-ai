@@ -79,6 +79,13 @@ built, the lines should also be generated from a second family.
   "hang on") read as a patient name, and an ASR-garbled "dysuria" read as no event.
 - Do not train on `needs_human` items until a person has checked them.
 
+## Model requirements
+
+`training/models/<model>.md`, one per model (the five classifiers and the small LLM): what the model is for, which live
+reading it replaces, its input, output, latency and accuracy bar, its costly errors, the tasks and labels in its data,
+how the data is used, and the known gaps. The builder copies each into its data folder as `README.md` and adds what
+that build put there (splits, tasks, label distribution, items needing a person).
+
 ## Output
 
 One folder per model under `training_data/`:
