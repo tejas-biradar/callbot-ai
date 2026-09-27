@@ -137,7 +137,7 @@ back is answered from the tree's clarification, a correction lands on the questi
   answer on file is still asked, as a confirmation; only open items and counts are read back, never an old answer.
 - **Across the account:** documented barriers (a pending prior authorization, no buy-and-bill, credentialing), from
   any source attached to the account. The bot raises at most one per call, right before the close; the rep's update
-  is written back to the account's record, and "no update" becomes a next-visit topic. Design and rules:
+  is written back to the account's record, and "no update" becomes a next-visit topic (merged 2026-09-27, MR !9). Design and rules:
   `docs/ACCOUNT_BARRIERS.md`.
 
 Every fact carries its provenance (words, date, rep, call). Another rep's words are never "you logged"; old facts are
