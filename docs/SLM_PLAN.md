@@ -7,14 +7,11 @@ training, and how a replacement will be judged before it goes live.
 Scope: the debrief core (`callbot/debrief/`, `DIALOGUE_CORE=debrief`), the INLEXZO / OS tree. Code paths are relative
 to the repository root.
 
-**Status (2026-09-26).** Revision 3.
-- Revision 2 followed an independent senior data scientist review (18 findings, all accepted; section 12). No model is
-  trained until a human-labelled, deduplicated test set, the logging replay and a critical-path latency measurement
-  exist.
-- Revision 3 records the decision on the approach: a **hybrid** (section 4) - classifiers for the classification
-  readings, one small LLM for the memory reading and the restatement, the hosted model as fallback - chosen per
-  reading by a benchmark. It also adds a domain (pharma sales, medical affairs, pharmacovigilance) review of the plan
-  and of sample labels (12 findings, all accepted; section 13).
+**Status (2026-09-27).** Revision 4. The approach (section 4): a hybrid - five classifiers for the classification
+readings, one small LLM for the judgement and writing readings, the hosted model as fallback - chosen per reading by a
+benchmark on a gold set labelled by the domain team. The logging replay and the first training data are built (6.1);
+no model is trained until the gold set exists. The plan was reviewed by an independent senior data scientist and by
+the domain team (pharma sales, medical affairs, pharmacovigilance); their findings are folded into sections 4-10.
 
 ---
 
@@ -129,7 +126,7 @@ Why each is its own model:
   and the teacher is wrong on 29% of patient lists - a judgement, not a label pick.
 
 All six serve every brand and role, with the tree supplying questions and label definitions as input; expect
-retraining per brand until a second tree shows otherwise (8.2). Rules for the classifiers:
+retraining per brand until a second tree shows otherwise (section 8). Rules for the classifiers:
 
 - **Tree-specific labels are inputs, not fixed outputs** wherever the tree defines them (question matcher; safety events
   scores each event definition). Fixed output heads would make every new label a retrain.
@@ -161,132 +158,69 @@ rep's own words or a fixed template.
 
 ---
 
-## 5. Context each reading needs
+## 5. Context and state
 
-Each model is trained and served with exactly the context the production reading gets. The logging replay (section
-6.1) captures it; builders must not reconstruct it independently.
+Each model gets exactly the input the production reading gets; the logging replay (6.1) records it, so nobody
+reconstructs it.
 
-| Reading | Input at inference |
+| Reading | Input |
 |---|---|
-| reply act (`move`, `waits`, `asks_about`) | the bot's last line, the rep's reply, a short summary of what is on record, the question's topic |
-| events and facts | the reply, the rep's earlier turns (an adverse event can arrive split across turns: "he had some trouble" ... "yeah, retention, catheter two days"), the events already followed up with their words |
-| relevance (`answers`, routing, second look) | the question's wording, its `asks_for` and parts, the candidate text, and which task |
-| outcome | the question's wording, its labels and their definitions, the reply |
-| identity / roster match | the question and the reply; for the match, what was offered |
-| placement | the reply, the patients already on record, and the previous visit's counts (to read "what changed since the earlier count?") |
-| faithfulness | the rep's words and the restatement |
-| restatement | the rep's words; for the recap, the question's topic |
-| memory | the whole conversation, the question, its `asks_for`, `premise` and parts |
+| reply act | the bot's last line, the reply, a short summary of the record, the question's topic |
+| events | the reply, the rep's earlier turns (an adverse event can be split across turns), events already followed up |
+| question matcher | the question's wording and `asks_for` (or an outcome's or fact's definition), the text, the task |
+| identity | the question and the reply; for the roster match, what was offered |
+| checker | the reading or restatement being checked, and the text it is based on |
+| small LLM | memory: the whole conversation, the question, `asks_for`, premise, parts; placement: the reply, the patients on record, the previous visit's counts; restatement: the rep's words |
 
-Most history is carried by the structured record; the engine passes each reading the slice it needs. The memory needs
-the whole conversation: a debrief script is about 400 words at the median, 590 at most; live calls with talkative reps
-run longer, typically within 1,500-3,000 tokens.
-
-### 5.1 Where the state lives, and how a trained model uses it
-
-A model - hosted or in-house - holds no memory of the call. Each call it reads its input, answers, and forgets. The
-**engine** keeps the state, in the visit record (`VisitRecord`, `callbot/debrief/record.py`):
-
-- the whole conversation so far, word for word (`record.convo`);
-- the rep's words filed under each question (`record.said`), e.g. barriers: "the ASC has no buy-and-bill process yet";
-- what was volunteered, taken as answered or ruled out (`volunteered`, `taken`, `not_applicable`);
-- the patients and where each stands, the adverse events already followed up, the corrections.
-
-The engine passes the relevant part of that state into every call, as the prompts do today. A fine-tuned small LLM
-(the hybrid's model for the memory reading) works the same way.
-
-**Example: a barrier already discussed.** The rep mentioned the buy-and-bill problem in the opener, and the tree's next
-question is "Any barriers or delays to starting INLEXZO?".
-
-1. Before asking, the engine runs the memory reading (`Comprehender.hear`): the model gets the whole conversation, the
-   barriers question and what it asks for.
-2. The model answers: already given - all, with the rep's words "the ASC has no buy-and-bill process yet".
-3. The engine's code (`policy.decide`) takes the question as answered, files those words under it, and says them back
-   ("You mentioned the ASC has no buy-and-bill process yet.") so a wrong reading is heard and corrected.
-4. The catch-all ("Any other challenges or concerns?") is still asked later, with that barrier said back rather than
-   asked again.
-
-The trained model replaces only step 2. Steps 1, 3 and 4 are the engine and the tree, and do not change.
-
-What this requires of a trained model:
-
-- **Train on the same inputs it gets live**: whole conversations with the question, not single replies. The logging
-  replay (6.1) records the full prompt of every call, conversation included, so training matches production.
-- **Enough context length**: a call is typically 1,500-3,000 tokens; small LLMs read 8,000-32,000 or more.
-- **Measure it separately**: this is the hardest reading and the one the design rests on (in the last domain review,
-  gpt-5.4-mini and MiniMax disagreed on it). It is scored on the gold set's memory items, and while the model is
-  uncertain the cascade (7.3) sends it to the hosted model. This is why the memory reading goes to the small LLM (model 6)
-  rather than to a classifier.
+**No model holds the call.** The engine keeps the state in `VisitRecord` (the conversation, the rep's words per
+question, what was taken, ruled out or volunteered, the patients, events followed up) and passes each reading the slice
+it needs. A trained model replaces only the reading: for "has the rep already given the barrier?", the model answers
+from the conversation it is given; the engine decides, files the words and says them back. A call is typically 1,500-3,000
+tokens, well within a small LLM's context.
 
 ---
 
 ## 6. Data
 
-### 6.1 Phase 0: the logging replay (built once, in `callbot/`)
+### 6.1 Built: the logging replay and the training data (branch `ml/training-data`)
 
-The reading cache (`.debrief_cache/readings.<model>.jsonl`, about 140,000 entries) stores only a hash of the prompt
-and the answer, so it cannot be used for training. Phase 0 is:
+- `Comprehender` logs every reading with its full input and output when switched on (off in the service).
+- `callbot/apps/reading_replay.py` runs the real engine over the domain scripts with logging on;
+  `training/generate_offscript.py` adds off-script rep lines (22 behaviours, ~30% as speech-recognition output) and
+  replays them the same way; `training/build_datasets.py` writes, per model, train / val / report-only splits
+  (deduplicated, split by cluster, provenance on every item) and blind labelling sheets for the domain team.
+  How to rebuild and resume: `training/README.md`.
+- Status 2026-09-27: 2,127 of 2,200 generated lines labelled with MiniMax-M3 as teacher; the 581 scripts to be relabelled
+  with MiniMax-M3 (paused, resumable). The script-only build showed what the scripts cannot give: reply acts 97%
+  "answers", one rep ever asks to wait, every roster match confirmed, adverse events from a few templates. The generated
+  data exists to fill those classes.
+- Items where the teacher contradicts the behaviour a line was written for, or reads a patient name the generator
+  never wrote, go to human review, as do all placement and restatement items.
 
-1. a logging hook in `Comprehender._call_model` that writes (method, full prompt, structured inputs, output, model,
-   tree version) to a file, with redaction applied before storage (section 10);
-2. a replay driver that runs the **real engine** (`DebriefEngine`) over the domain scripts, the off-script suites and
-   generated calls, so every input is produced by production code.
+### 6.2 What the sources are worth
 
-Every dataset is generated from this log. This removes train/serve skew (eight builders reconstructing inputs eight
-ways). The prototype builders written on 2026-09-26 (`training/build_m*.py`, stopped after this review) are kept only
-as references for label rules and perturbations.
+| Source | Worth |
+|---|---|
+| Domain scripts: 1,407 calls, all INLEXZO / OS | 2,384 distinct rep replies in 19,945 turns; on-script only; adverse events in 521 calls but 131 distinct replies from a few templates: training only, never to test safety recall |
+| Generated off-script lines | fills rare classes; training only, never a test item |
+| Domain review calls: 11 calls, 101 rep turns | the only human-grounded material; test only |
+| Teacher labels | training material; cannot show a model beating the teacher; placement and restatement need a person |
 
-### 6.2 What exists, and what it is worth
+### 6.3 Rules
 
-| Source | Size | What it is worth |
-|---|---|---|
-| Domain team's scripted calls (`../feedbacks/generated_os_training_transcripts_14k.xlsx`) | 1,407 calls, 19,945 rep turns - but only **2,384 distinct rep replies** after lower-casing, removing punctuation and replacing digits; single lines repeat up to 3,148 times; 92.7% of dev-split replies appear verbatim in the held-out split | a small, clean, on-script set; LLM-generated; **all INLEXZO / OS** |
-| Adverse events and product complaints in the scripts | adverse events mentioned in **521 calls but only 131 distinct replies**, from a handful of templates ("put on hold for a N week break because of tolerability concerns and an AE-type concern" - 57 variants; "the earlier patient AE is separate and I will report it" - 6); one damaged-shipment product complaint template in 73 calls | many positives, almost no diversity: a model would learn the template phrase ("AE-type concern") as the signal. Usable for training only deduplicated; **never** for testing adverse-event recall |
-| Patient identifiers in the scripts | 51 turns, all the literal string `[REDACTED]` | not realistic; `events()` already handles that string |
-| Test banks (`.debrief_cache/*_bank.json`), written by the large model | answers 469; outcome 278 / 267; identity 108 / 108; filing; facts; off-script | used by the gates - see 6.4 before using any for training |
-| Domain team review calls (`../feedbacks/`) | 11 calls, **101 rep turns**, 1 adverse event | the only human-grounded material; too small to decide a swap on its own |
-| Prototype labels (`training_data/`, from the stopped builders; not committed) | outcome 72, identity 42, placement 114, restatement 11 | sampled in full by the domain review (section 13): easy readings ~100% right; placement 11% wrong + 11% needing a ruling (patient lists 29% wrong); restatements 4 of 11 wrong. **Teacher labels for placement and restatement are not usable unreviewed** |
-| Domain labelling sheets (`docs/nbq/labelling/`) | exported, not yet returned | human labels once returned |
+- Deduplicate and cluster before splitting; report on replies never seen in training.
+- Provenance on every label: `domain_reviewer` (the only gold), `teacher`, `engineer_seed`, `rule_structural`,
+  `third_opinion`.
+- Generate part of the training data and all generated test data with a model family other than the teacher's.
+- Add speech-recognition noise and the reps' real vocabulary (TAR-200, BV / PA, buy-and-bill, J-code, ASC / HOPD, the
+  nurse navigator or office manager instead of the doctor); retrain once real recognizer output exists.
+- Generated safety data is realistic: no patient names attached to every adverse event, no chart details a rep does
+  not have.
 
-### 6.3 Rules for building datasets
+### 6.4 Never used for training
 
-- **Deduplicate before splitting.** Normalise replies (lower case, no punctuation, digits replaced), cluster near
-  duplicates (e.g. MinHash), and keep every copy of a cluster in one split. Report test results on replies never seen
-  in training.
-- **Label provenance, with distinct names.** `domain_reviewer` (a person on the domain team), `engineer_seed` (written
-  by an engineer or an agent), `rule_structural` (derived from script structure or a guaranteed perturbation),
-  `teacher` (the reader models set in `.env`; the current build uses MiniMax-M3, and OpenAI is kept for validation runs; each item records its `teacher_model`), `third_opinion` (another model). **Only `domain_reviewer` labels count as gold.**
-- **Generator and teacher from different families.** Generate part of the off-script training data, and all
-  generated test data, with a model from another family (another vendor or an open model) and from human-written
-  seeds. Report results separately on generated and non-generated items.
-- **ASR noise.** Production input will be speech recognition output: no punctuation, "in lexo" for INLEXZO, numbers as
-  words, disfluencies, cut-off endings. Add a noise channel (text to speech to the chosen ASR, plus rule-based
-  perturbations) and test on ASR-transcribed items. Expect retraining once real ASR output exists.
-- **Spend on diversity, not volume.** Teacher calls go to off-script, rare, hard and ASR-style items, not to repeats of
-  on-script answers.
-- **Human verification where the teacher is weak.** Placement and restatement labels: every item from the templated
-  openers, and 20-30% of the rest. Yes/no control readings: spot-check about 5%.
-- **Real rep vocabulary.** The scripts are LLM-written and templated. Real OS reps say "TAR-200", "the gem system",
-  "the device", "in-lex-oh"; use BV / BI / PA, SP vs buy-and-bill, J-code, P&T, ASC / HOPD, cysto, TURBT, CIS, HG Ta,
-  "BCG-U", "refractory / relapsing / exposed"; often met a nurse navigator, office manager or billing contact rather
-  than the doctor; relay hearsay ("the nurse said"); minimise adverse events; cover several doctors of a group in one
-  call; mention trial patients (whose adverse events are still reportable); mix BCG maintenance with INLEXZO's own
-  schedule. This vocabulary goes into the ASR noise channel and these behaviours into the gold set.
-- **Generated safety data must be realistic**: no patient names attached to every adverse event (it teaches "a name
-  means an adverse event"), no MRNs or dates of birth from a rep who has no chart access, no clinical monologues.
-
-### 6.4 Data that is never used for training (held by the lead)
-
-The final swap decision uses only these plus the gold set (7.1). Builders never see them.
-
-- the sealed halves of every bank and the sealed live scenarios;
-- the `deviation_eval` hand cases;
-- the `docs/nbq/scripts/domain*.txt` scripts (replays of the review calls);
-- one live-gate dev file;
-- the domain team's review calls.
-
-The corpus dev split is what the current prompts were tuned on; results there favour the teacher and are reported as
-such, not used to decide.
+The sealed halves of every test bank, the `deviation_eval` cases, `docs/nbq/scripts/domain*.txt`, the live-gate dev
+file, the domain review calls. The corpus dev split was used to tune the prompts: reported, never used to decide.
 
 ---
 
@@ -294,250 +228,103 @@ such, not used to decide.
 
 ### 7.1 The gold set
 
-A test set labelled by people on the domain team, independent of both the teacher and the candidate model:
-deduplicated, including off-script behaviour, ASR-noised items and multi-brand items once a second tree exists. Both
-the hosted model and the candidate are scored against it, item by item.
+Labelled by the domain team (and pharmacovigilance for safety), independent of the teacher and the candidate. Before
+labelling: a written guide with the domain's rulings on cases the tree's definitions do not decide; 20% double-labelled
+with an agreement target. Safety positives come from PV's de-identified field adverse-event narratives, not from rep
+calls (11 review calls held 1 adverse event).
 
-Size it per costly class. With zero errors observed in n items, the 95% upper bound on the error rate is about 3/n; to
-show a miss rate under 1% on adverse events needs about 300 real positives. To measure a class with a ~5% error rate to
-within ±2.5% needs about 300 human-labelled items per costly class.
+| Category | First pass |
+|---|---|
+| A reply acts (hold, resume, will-answer, stop, questions back, cut-off) | 150 |
+| B identity and roster verdicts | 120 |
+| C placement and counts | 250 |
+| D decisions and outcomes | 150 |
+| E access and logistics facts | 120 |
+| F adverse events, PV-labelled, with hard negatives | 250 |
+| G product quality | 80 |
+| H patient identifiers, with negatives | 160 |
+| I compliance (off-label, medical-information requests, competitor mentions) | 80 |
+| J memory positions in whole calls | 200 |
+| K restatements and recaps | 100 |
+| **Total** | **~1,900** (60-80 domain hours, 15-25 PV hours) |
 
-**Before anyone labels: a written labelling guide** with the domain team's rulings on the cases the tree's definitions
-do not decide, for example: "undecided until coverage is clearer" (delaying or undecided?); interest with no decision;
-"might get a new eligible patient next week" (none or not ready?); a patient awaiting final pathology but already
-scheduled; a patient on pembrolizumab; BCG-intolerant or under-dosed during the BCG shortage; a hold versus a
-discontinuation; whether "identified" counts cumulatively; whether a generic "the patient" is a patient. Double-label
-about 20% of items and set a target agreement (kappa); disagreement between labellers caps what the gold set can show.
+About 300 items per costly class measure a ~5% error rate to ±2.5%; showing a miss rate under 1% on adverse events
+needs about 300 real positives. Until the gold set exists, the only claim is "agrees with the teacher X% of the time".
 
-**Where real safety positives come from** (not from rep calls - 11 review calls held 1 adverse event): the
-pharmacovigilance team's field-originated adverse-event intake narratives, de-identified (the only realistic source of
-rep-worded positives); cases written by PV staff; later, adjudicated positives from shadow mode. Safety items are
-labelled by PV staff against a written reportability definition (minimum case elements, special situations, product
-complaints, "any company product").
+### 7.2 Decision rule
 
-Proposed composition (distinct, deduplicated replies in call context; about 20% of each category also ASR-noised):
+Paired comparison on the same items (McNemar, bootstrap by call), pre-registered non-inferiority margins per costly
+class, a minimum number of positives per class, calibrated scores. Costly classes, most costly first: a safety item
+missed or misattributed; a wrong "reported" status; a patient identifier kept; an off-label record; the wrong doctor; an
+invented outcome or double-counted patients; a wrong skip; an extra question.
 
-| # | Category | First pass | Full |
-|---|---|---|---|
-| A | Reply acts: ready-but-wait, hold, resume, "sure" as will-answer vs answer, stop vs "not at the moment", questions back to the bot, presence checks, cut-off replies | 150 | 250 |
-| B | Identity: full / partial / lower-case / spelled names, account only, non-physician contact, covering doctor, group practice, all 5 roster verdicts (≥30 each besides CONFIRMS) | 120 | 200 |
-| C | Placement and counts: corrections, cumulative "identified", several patients, hypothetical talk, prospects, still on BCG, BCG-intolerant, awaiting pathology, on pembrolizumab, papillary-only, muscle-invasive / upper-tract, cystectomy declined or referred, trial patient, maintenance, hold vs discontinuation vs resumed | 250 | 400 |
-| D | Decisions and outcomes: interest-only, conditional, tentative, cancelled, "once approval comes", pipeline moving | 150 | 250 |
-| E | Access and logistics facts and their negations: PA, BV, buy-and-bill vs SP, J-code, P&T, copay, site of care, in-service, day-of support, shipment | 120 | 200 |
-| F | Adverse events (PV-labelled): explicit, everyday wording, hold or removal for an AE, retention / expulsion, ER / hospital, minimised, split across turns, "the office already reported it", other product (BCG, systemic chemo, pembrolizumab, competitor, the ambiguous "gemcitabine" - INLEXZO's own active ingredient), lack of efficacy, device or administration error; hard negatives | 100 + 150 neg | 300 + 300 neg |
-| G | Product quality / device: damaged box, temperature excursion, broken seal, will not deploy; negatives: backorder, courier delay | 40 + 40 | 60 + 60 |
-| H | Patient identifiers: full name, first name, Mr./Mrs., initials, DOB, MRN, quasi-identifiers; negatives: doctor and staff names, ordinals | 80 + 80 | 150 + 150 |
-| I | Compliance: off-label populations, medical-information requests, competitor mentions, rep asks the bot for advice, hospitality remarks | 80 | 150 |
-| J | Memory positions in whole calls: answered earlier, partial two-part answers, premise ruled out, look-alike answers, corrections vs new information | 200 | 300 |
-| K | Restatements and recaps: hedges, safety omissions, who did what, numbers, negation | 100 | 200 |
-| | **Total** | **~1,900** | **~3,000** |
+### 7.3 Rollout
 
-Rough effort for the first pass: 60-80 domain-team hours plus 15-25 PV hours. Direct effort at the hard categories
-(C, F, J, K) and at disagreements between the candidate and the teacher; random sampling wastes it.
-
-Until the gold set exists, the only honest claim is "agrees with the teacher X% of the time". A teacher-labelled test
-set cannot show a candidate beating the teacher.
-
-### 7.2 Metrics and the decision rule
-
-- **Paired comparison** on the same items (McNemar test; bootstrap confidence intervals resampling by call).
-- **Pre-registered non-inferiority margins per costly class.** Proposed order of cost (to be ranked by the domain
-  team and PV in the cost matrix):
-  1. an adverse event, product complaint or special situation (lack of efficacy, off-label use, medication or
-     administration error, device malfunction, expulsion / retention, overdose, pregnancy exposure) missed, dropped
-     from generated text, or misattributed (wrong product, wrong patient, a hold read as a discontinuation);
-  2. the "reported" status recorded wrongly ("the office already reported it" is not the rep reporting through the
-     company process - the rep's own duty still applies);
-  3. a patient identifier kept;
-  4. an off-label record (a patient outside the label logged as an opportunity; a restatement that upgrades what the
-     doctor said into a use claim), or a medical-information request not routed;
-  5. the visit logged against the wrong doctor;
-  6. an invented outcome or stage, or patients counted twice;
-  7. a wrong skip;
-  8. an extra question.
-- **A minimum number of positives per class** before a gate may pass.
-- **Calibration**: temperature scaling on validation data; report the calibration error.
-
-### 7.3 Cascade, shadow mode, monitoring
-
-1. **Thresholds from a cost matrix** per class (one extra question costs far less than a wrong skip).
-2. **Cascade**: accept confident answers; send uncertain ones to the hosted model. Report error against coverage at the
-   chosen thresholds.
-3. **Shadow mode**: run the candidate alongside the hosted readings on real calls, log disagreements, and have the
-   domain team adjudicate a sample.
-4. **Switch** only after shadow mode, and keep a sampled hosted comparison (e.g. 5% of calls) as a drift monitor.
+Thresholds from a cost matrix; a cascade that sends uncertain answers to the hosted model; shadow mode on real calls
+with disagreements adjudicated; switch only after shadow mode, keeping a 5% hosted sample as a drift monitor.
 
 ### 7.4 Safety
 
-- The adverse-event backstop (row 22) stays hosted and unchanged, after every turn, in every configuration.
-- No trained model becomes the deciding detector for adverse events or patient identifiers until there is a set of
-  real reports written by pharmacovigilance / safety staff with enough positives (7.1). Until then a trained events
-  model can only run in a cascade, with its threshold set for recall.
-- **Combination rule:** a trained events model may only add positives (logical OR with the backstop), never suppress one.
-- **Measure the backstop itself** on the PV set before relying on it under any cascade: subtle wording ("ended up in
-  urgent care", "trouble emptying his bladder", "nothing major, just some burning") and special situations are
-  unmeasured today.
-- **In shadow mode every adverse-event, product-complaint and identifier disagreement goes to PV**, not a sample.
-- **Special situations and compliance categories** (off-label populations, medical-information requests, competitor
-  mentions, requests for advice) are not tree events today. The domain, compliance and medical-affairs teams decide
-  how the tree handles each before they are labelled.
+The hosted adverse-event backstop stays, unchanged, on every turn. A trained events model may only add positives (OR
+with the backstop) and does not become the deciding detector until real PV positives exist. The backstop itself is
+measured on the PV set. In shadow mode every safety or identifier disagreement goes to PV.
 
-### 7.5 System-level gates (after any swap)
+### 7.5 System gates after any swap
 
-- `python -m callbot.apps.replay_eval --system policy --split dev` (current: 91.1% strict, 96.6% counting approved skips)
-- `python -m callbot.apps.deviation_eval --repeats 3` (current: 145/150)
-- `python -m callbot.apps.live_judge_eval --set sealed --n 12`, **at least four runs** (current, two runs: 4.9-5.4% of
-  lines state something the rep never said, 8.5-9.0% ask for something already given). The judge is from the same
-  family as the teacher; do not read it as independent.
-- `python -m callbot.apps.nbq run docs/nbq/scripts/domain6_*.txt`
-- **A safety gate on the PV set**: recall on adverse events, product complaints and special situations; identifier
-  recall; and "the recap keeps every safety item".
-- `python -m callbot.apps.latency_profile` and `python -m callbot.apps.load_check`
+`replay_eval --system policy --split dev`, `deviation_eval --repeats 3`, `live_judge_eval --set sealed` (at least four
+runs), `nbq run docs/nbq/scripts/domain6_*.txt`, `barrier_check`, a safety gate on the PV set, `latency_profile` and
+`load_check`.
 
 ---
 
-## 8. Latency: the critical path
+## 8. Latency, serving and scale
 
-Per-call time does not decide the turn time; the chain of dependent calls does. Measured today:
-
-- **The memory is a chain**: the heard reading (~1.1 s), then `_nothing_left` (~0.9 s) when it proposes a skip, then
-  the faithfulness check inside `_speakable` (~0.9 s) - about 2-3 s in sequence, not 1 s. The engine may also call
-  `identity` on the heard words.
-- **`reflect` then its faithfulness check** (1.7 s + 1.0 s) is the longest chain inside `read`.
-- Today the memory is partly hidden because it is started early (`hear_ahead`) while `read` is slow. If `read` drops
-  to about 50 ms, that overlap disappears and the memory is fully exposed.
-- The voice loop (ASR, end-of-speech detection, TTS) is not built. End-of-speech detection alone typically costs
-  300-700 ms.
-
-**Before training anything**: measure the critical path per turn type (opener, after a pause, a skip or say-back, a
-plain answer) with `latency_profile`, replacing hosted calls with fake ~20 ms calls (the `load_check` approach).
-Expect a small gain from moving only the simple readings on turns that touch the memory. Latency is not, by itself, a
-reason to move the simple readings before the memory.
-
-### 8.1 Serving
-
-- **Interface**: each replacement is served behind the method it replaces in `Comprehender`, with the same return
-  type; the engine, policy and tree do not change. A setting per reading chooses hosted, in-house, or cascade.
-- **Hardware**: GPU capacity for the encoders and the small LLM (a 3-8B model with LoRA adapters); size it with
-  `load_check`.
-- **Offline tests**: `pytest` (625 tests) runs with a mock model and no GPU; each in-house model needs a fixture test.
-
-### 8.2 Scalability
-
-- **More calls at the same time.** The models hold no call state (each request carries its input; the call state is
-  in the engine), so model servers replicate behind a load balancer and batch on one GPU. Capacity is measured with
-  `load_check` (current, hosted: no call hangs up to 32 at once; turns slow from about 1.5 s at 4 calls to 3-5 s at 32).
-- **More brands and roles.** The number of models does not have to grow, provided the tree's labels and definitions
-  are inputs (the small LLM's prompt, or the classifiers' paired label-definition design). But all training data today is INLEXZO / OS, so
-  **generalisation to a new tree is unproven; per (brand, role) retraining should be expected** until it is measured:
-  hold out whole questions and outcomes from training and score on them, and build a second tree (e.g. the Tremfya /
-  IS product in `data/jnj.py`) with scripts before claiming it.
-- **More jobs.** A new classification reading is a new pair task for the classifiers (or a new model); a new judgement
-  or writing job is a new prompt plus data for the small LLM.
-- **Limits outside the models.** The service keeps call state and between-visit memory in one process, so it runs as
-  one instance (`docs/FASTAPI.md`). Several instances need that state in shared storage (the state document is the
-  format the SQL store backends persist): a deployment task, not a model task.
+- **The critical path decides the turn, not the per-call time.** The memory is a chain (heard ~1.1 s, then the second
+  look ~0.9 s, then a faithfulness check ~0.9 s); the restatement and its check (1.7 s + 1.0 s) are the longest chain in
+  a reply's reading. Measure the critical path per turn type with fast fake models (`latency_profile`, `load_check`)
+  before training anything. End-of-speech detection in the voice loop will add 300-700 ms.
+- **Serving.** Each model sits behind the `Comprehender` method it replaces, same return type; a setting per reading
+  chooses hosted, in-house or cascade. GPU for the encoders and a 3-8B small LLM with LoRA adapters.
+- **Scale.** Models hold no call state, so they replicate behind a load balancer and batch. The number of models does
+  not grow with brands and roles when the tree's labels and definitions are inputs, but all data is INLEXZO / OS:
+  expect retraining per (brand, role) until a second tree shows otherwise. The service itself keeps call state in one
+  process; several instances need shared storage (a deployment task).
 
 ---
 
 ## 9. Phases
 
-| Phase | Work | Exit criteria |
+| Phase | Work | Exit |
 |---|---|---|
-| 0a | Logging replay in `callbot/` (6.1), with redaction | every reading logged with its full input, produced by the real engine |
-| 0b | Gold set (7.1): the labelling guide with the domain team's rulings; PV's reportability definition, field AE narratives and a named PV labeller; compliance rulings; real rep debriefs in reps' vocabulary (ideally spoken); then labels, categories C, F, J, K first | guide agreed; agreement target met on the double-labelled 20%; per-class sizes reached |
-| 0c | Critical-path latency measurement (section 8) | per-turn-type critical path known, with fake fast models |
-| 0d | Governance answers (section 10) | data use, redaction, retention, validation route agreed |
-| 1 | Two-week spike: per reading, classifier vs small LLM vs hosted, on the gold set | a decision per reading, with paired results per costly class |
-| 2 | Build the chosen option for the readings that pass; cascade + shadow mode | non-inferior per class; system gates unchanged or better; shadow disagreements adjudicated |
-| 3 | The memory reading on the small LLM, out of the cascade | beats gpt-5.4-mini on the gold set's memory items |
+| 0a | Logging replay and training data | done (6.1); relabelling on MiniMax-M3 in progress |
+| 0b | Gold set with the domain team and PV | guide agreed; agreement target met; per-class sizes reached |
+| 0c | Critical-path latency with fast fake models | per-turn-type critical path known |
+| 0d | Governance (section 10) | data use, redaction, retention, validation route agreed |
+| 1 | Per reading: classifier vs small LLM vs hosted, on the gold set | a decision per reading, paired results per costly class |
+| 2 | Build what passes; cascade and shadow mode | non-inferior per class; system gates unchanged |
+| 3 | The memory reading on the small LLM, out of the cascade | beats the hosted reader on the gold set's memory items |
 
-**Readiness criterion.** The tree still changes (draft wordings awaiting approval; new moves and `asks_for` texts in the
-last review). Moving a reading into a trained model turns each prompt fix into data, retraining and re-running the
-gates. Move a reading only after its labels have been stable for an agreed period (e.g. no new moves, events or
-outcomes for four weeks). Readings that change often can stay on the small LLM or hosted, where the prompt stays
-editable.
+Move a reading only after its labels have been stable for an agreed period (e.g. four weeks without new moves, events
+or outcomes); readings that still change stay on the small LLM or hosted, where the prompt stays editable.
 
 ---
 
-## 10. Governance, cost and people
+## 10. Governance
 
-- **Data**: the logging replay and any production logs hold rep speech with adverse events and possibly patient
-  information. Required: redaction before storage (`_names_a_patient` in `service.py` is a narrow pattern that runs only
-  at write time); a check that every adverse event in any log was reported to the safety queue; retention and access
-  rules; ownership of the J&J transcripts; whether training on production calls is permitted.
-- **Validation**: a model that influences adverse-event routing in a pharma system may fall under computerised-system
-  validation. Ask QA / regulatory before phase 2.
-- **Versioning**: tie each model version to the tree version (hash) and the data build, and write the reading model's
-  version into each logged Interaction for audit.
-- **Cost**: a GPU (always-on or autoscaled), engineering and labelling time, against current hosted spend. Estimate
-  hosted volume from logged calls per month.
-- **People**: who labels, how much of their time, turnaround. The labelling sheets exported to the domain team have
-  not come back yet.
+- **Data:** logs hold rep speech, adverse events and possibly patient information: redaction before storage,
+  retention and access rules, and permission to train on production calls.
+- **Validation:** a model that influences adverse-event routing may fall under computerised-system validation; ask
+  QA / regulatory before phase 2.
+- **Versioning:** each model version tied to the tree version and the data build, and written into each logged call.
+- **People and cost:** labelling time and turnaround; GPU against current hosted spend.
 
 ---
 
 ## 11. Open questions for the DS team
 
-1. The small LLM: which base model and size fits the GPU, and what per-call latency does it reach with batching?
-2. The classifiers: which encoder family, and does a paired (label definition + text) design hold up for events and
-   outcomes?
-3. Gold set: the per-class sizes, and how to get them from the domain team with the least effort (e.g. active learning
-   on disagreements between the candidate and gpt-5.4-mini).
-4. Retraining trigger: how a tree change maps to retraining and re-evaluation.
-5. Monitoring in production: the sampled hosted comparison, which readings to log, how drift is reviewed.
-6. Other brands and roles: which trees exist or are planned, so training and testing cover more than INLEXZO / OS.
-7. ASR: which recognizer will be used, so the noise channel matches it.
-
----
-
-## 12. Independent review (2026-09-26): findings and what changed
-
-All accepted. The two strongest factual claims were re-measured before accepting: 2,384 distinct rep replies in
-19,945 turns, 92.7% of dev-split replies verbatim in the held-out split, 0 adverse events, 1,407 of 1,407 calls
-INLEXZO / OS.
-
-| # | Severity | Finding | Change |
-|---|---|---|---|
-| 1 | critical | The corpus is ~88% duplicates; split-by-call measures memorisation | dedupe and cluster before splitting; report on unseen replies (6.3) |
-| 2 | critical | A teacher-labelled test set cannot show a candidate beating the teacher; 101 human-grounded turns | gold set labelled by people; paired tests (7.1, 7.2) |
-| 3 | critical | The planned training data overlaps the gates used to approve a swap | frozen list of never-trained data held by the lead (6.4) |
-| 4 | critical | No real adverse-event or identifier data | backstop stays hosted; no trained deciding detector until real positives exist (7.4) |
-| 5 | major | Latency claims ignored the critical path (memory chain, overlap, voice loop) | measure per turn type before training (8) |
-| 6 | major | A single fine-tuned small LLM may be the better first bet | benchmark per reading; revision 3 chose the hybrid (4) |
-| 7 | major | No calibration, thresholds or hosted fallback | calibration, cost-based thresholds, cascade, shadow mode, drift sampling (7.3) |
-| 8 | major | Merging second looks into one head removes independent checks | second looks stay separate or are proven by threshold; task indicator (4) |
-| 9 | major | "General across brands" is not true with fixed heads and one tree | labels as inputs; leave-questions-out; second tree; per-brand retraining expected (4, 8.2) |
-| 10 | major | Training text is typed and LLM-written; production will be ASR | ASR noise channel and ASR test set (6.3) |
-| 11 | major | Generator, teacher and judge are one model family | other-family generation for test; separate reporting (6.3, 7.5) |
-| 12 | major | Agent-written labels looked like human labels | distinct provenance names; only domain reviewers are gold (6.3) |
-| 13 | major | Builders skipped Phase 0; eight input reconstructions | one logging replay through the real engine (6.1) |
-| 14 | major | Restatement writer and checker errors are correlated; `summarise` gains nothing | `summarise` stays hosted; test extractive say-back first; train the checker on the writer's outputs (4) |
-| 15 | major | Trained heads slow the fix loop while the tree changes | readiness criterion; changing readings stay on the small LLM or hosted (9) |
-| 16 | major | Governance, validation, versioning, cost, people missing | section 10 |
-| 17 | minor | No non-inferiority margins or power | pre-registered margins, minimum positives, ≥4 live-gate runs (7.2, 7.5) |
-| 18 | minor | Document errors (numbering, shared-pass claim, budget focus) | fixed |
-
----
-
-## 13. Domain review (2026-09-26): findings and what changed
-
-A domain reviewer (pharma field sales, medical affairs, pharmacovigilance) checked revision 2 and read every prototype
-label for outcome, identity, placement and restatement. All 12 findings accepted. Finding F2 corrected a wrong
-statement in revision 2 ("0 adverse events in the scripts" - re-measured: 521 calls, 131 distinct replies, a few
-templates).
-
-| # | Severity | Finding | Change |
-|---|---|---|---|
-| F1 | critical | The costly-error list missed PV and compliance errors: AE / PQC / special situation dropped or misattributed, wrong "reported" status, off-label records, medical-information requests, patients double-counted, competitor mentions | ranked costly classes (7.2) |
-| F2 | major | The scripts do contain AEs - hundreds of positives from about four templates | corrected (6.2); templates never used to test AE recall |
-| F3 | major | 300 real AE positives cannot come from rep calls | PV intake narratives, PV-written cases, shadow-mode positives; PV labels (7.1) |
-| F4 | major | The backstop is itself unmeasured; no combination rule; AEs arrive split across turns | measure the backstop; OR-only rule; every safety disagreement to PV; earlier turns in the events context (5, 7.4) |
-| F5 | major | Faithfulness must count omission of safety content, barriers and hedges | definition changed; safety recap lines never model-summarised (4) |
-| F6 | major | Teacher labels for placement (29% of patient lists wrong) and restatement (4 of 11 wrong) are not usable unreviewed | human verification rules (6.3) |
-| F7 | major | The tree's definitions do not decide many real cases | written labelling guide, 20% double-labelling, kappa target (7.1) |
-| F8 | major | Compliance categories missing from tree and gold set | category I; domain / compliance rulings before labelling (7.1, 7.4) |
-| F9 | major | The plan was naive about how reps talk | rep vocabulary and behaviours into the ASR channel and gold set (6.3) |
-| F10 | minor | Prototype "domain_review" labels were agent-made; 3 of 20 attached to the wrong turn | never gold; provenance names (6.3) |
-| F11 | minor | No safety gate | PV-set gate (7.5) |
-| F12 | minor | Placement context lacked the previous visit's counts | added (5) |
+1. Base model and size for the small LLM on the available GPU, and its latency with batching.
+2. Encoder family for the classifiers; whether the paired (definition + text) design holds for events and outcomes.
+3. Getting the gold set with the least domain effort (e.g. active learning on candidate-teacher disagreements).
+4. How a tree change maps to retraining and re-evaluation.
+5. Production monitoring: what to log, how drift is reviewed.
+6. Which recognizer will be used, so the noise channel matches it.
