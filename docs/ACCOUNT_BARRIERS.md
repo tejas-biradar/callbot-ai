@@ -139,11 +139,19 @@ second call on the account after an update. Plus an LLM-played rep with a hidden
 record. Converged = every scenario passes on two consecutive runs and the transcripts read right; then pytest, the
 script gate and the live call check.
 
-## 9. Open for the domain and compliance teams
+## 9. Decisions (taken 2026-09-26; each is a setting or a tree entry, so it can be changed without code)
 
-The wordings and bridges (draft); whether reimbursement-manager records and clinical preferences may ever be spoken to a
-rep; how many per call; whether a rep's "resolved" closes another team's record; account-level barriers when the doctor
-is not on the roster but the account is known.
+| question | decision | why |
+|---|---|---|
+| where in the call | right before `close`, after every branch and sweep, opened with "Before we wrap up" | the rep has had the whole debrief to raise it; the domain's order is untouched |
+| attribution | this rep's own call note: "in September you logged ..."; any other source: "one item on the account's file" | a barrier may come from any source attached to the account; never put someone else's record in the rep's mouth |
+| per call | 1 (`DEBRIEF_BARRIERS_PER_CALL`, at most 2) | two items read from the file at wrap-up reads as an audit |
+| a rep's "resolved" on another's record | stored `reported_resolved`; the rep hears "I'll update that on the account's file" | the owner confirms; the rep is not told they are not the owner |
+| reimbursement-manager and clinical-preference records | not spoken (`NOT_SPOKEN_*` in `account_barriers.py`) | compliance risk until ruled otherwise |
+| doctor not on the roster, account known | nothing raised | the account is then not certain |
+| no update | a next-visit topic (recap line, `commitments`), then quiet for that rep for 14 days | surfaced once, not at every call |
+
+The wordings and bridges stay marked draft for the domain team's review, like every engineering wording in the tree.
 
 ## 10. Independent review (2026-09-26) and what changed
 
