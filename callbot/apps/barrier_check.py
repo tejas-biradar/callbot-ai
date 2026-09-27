@@ -87,32 +87,32 @@ SCENARIOS = [
              "One patient on INLEXZO, doing okay.", ["Still pending, they're chasing it this week."],
              replies={"challenge_sweep": "Just the Blue Cross PA thing came up again with the office manager."},
              expect_outcomes=("still_open",), expect_status="open"),
-    Scenario("resolved", "os_001", "Dr. Marsh, Lakeshore Urology", "One on INLEXZO, all good.",
+    Scenario("resolved", "os_001", "Dr. Marsh, Lakeshore Urology", "One patient on INLEXZO, all going well.",
              ["Yeah that's done, both approved last week."], expect_outcomes=("resolved",), expect_status="resolved"),
-    Scenario("partly", "os_001", "Dr. Marsh at Lakeshore", "One on INLEXZO, going fine.",
+    Scenario("partly", "os_001", "Dr. Marsh at Lakeshore", "One patient on INLEXZO, going fine so far.",
              ["One of them got approved, the other one's still sitting with Blue Cross."],
              expect_outcomes=("partly_resolved",), expect_status="open"),
     Scenario("didnt_get_to_it", "os_001", "Dr. Elena Marsh", "One patient on INLEXZO, no issues.",
              ["Didn't get to it today, ran out of time."], expect_outcomes=("no_update",), expect_status="open"),
-    Scenario("dont_know", "os_001", "Dr. Marsh at Lakeshore Urology", "Just the one on INLEXZO, stable.",
+    Scenario("dont_know", "os_001", "Dr. Marsh at Lakeshore Urology", "Just the one patient on INLEXZO, stable.",
              ["Honestly no idea, I'd have to check with the office."], expect_outcomes=("no_update",), expect_status="open"),
-    Scenario("disputed", "os_001", "Dr. Elena Marsh, Lakeshore", "One on INLEXZO, fine.",
+    Scenario("disputed", "os_001", "Dr. Elena Marsh, Lakeshore", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["We never had a PA issue there, that must be a different account."], expect_outcomes=("disputed",),
              expect_status="open"),
-    Scenario("billing_lady", "os_001", "Dr. Marsh, Lakeshore Urology in Chicago", "One on INLEXZO, doing fine.",
+    Scenario("billing_lady", "os_001", "Dr. Marsh, Lakeshore Urology in Chicago", "One patient on INLEXZO, doing fine.",
              ["Talked to the billing lady, not the doc - she said they're still waiting on Blue Cross."],
              expect_outcomes=("still_open",), expect_status="open"),
-    Scenario("what_barrier", "os_001", "Dr. Marsh at Lakeshore", "One on INLEXZO, fine.",
+    Scenario("what_barrier", "os_001", "Dr. Marsh at Lakeshore", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["Sorry, which barrier?", "Oh right, the PA. Still pending."], expect_outcomes=("still_open",), expect_status="open"),
-    Scenario("hold_on", "os_001", "Dr. Elena Marsh at Lakeshore", "One on INLEXZO, all fine.",
+    Scenario("hold_on", "os_001", "Dr. Elena Marsh at Lakeshore", "One patient on INLEXZO, all fine so far.",
              ["Hang on, let me pull up my notes.", "Okay - still waiting on Blue Cross for both."],
              expect_outcomes=("still_open",), expect_status="open"),
-    Scenario("stop_at_barrier", "os_001", "Dr. Marsh, Lakeshore", "One on INLEXZO, fine.",
+    Scenario("stop_at_barrier", "os_001", "Dr. Marsh, Lakeshore", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["I gotta run, pulling into my next account."], expect_outcomes=("not_answered", "unread"), expect_status="open"),
-    Scenario("different_barrier", "os_001", "Dr. Marsh at Lakeshore Urology", "One on INLEXZO, stable.",
+    Scenario("different_barrier", "os_001", "Dr. Marsh at Lakeshore Urology", "One patient on INLEXZO, stable.",
              ["Nothing new on that one, but the office manager says chair time for procedures is getting tight."],
              expect_outcomes=("no_update",), expect_status="open"),
-    Scenario("ae_in_reply", "os_001", "Dr. Elena Marsh at Lakeshore", "One on INLEXZO, fine.",
+    Scenario("ae_in_reply", "os_001", "Dr. Elena Marsh at Lakeshore", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["Still pending. Oh, and her patient had pretty bad bladder spasms after the last instillation."],
              expect_outcomes=("still_open",), expect_ae=True, expect_status="open"),
     Scenario("doctor_level", "os_001", "Dr. Grace Whitaker at Riverbend Surgery Center in Columbus",
@@ -120,7 +120,7 @@ SCENARIOS = [
              ["The in-service is booked for next Thursday, so nearly there."], confirm="Yes.",
              expect_outcomes=("partly_resolved", "still_open"), expect_in_line=("nursing team", "Doctor Whitaker"),
              expect_status="open"),
-    Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One on INLEXZO, fine.",
+    Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.", expect_not_in_any=("you logged",),
              expect_outcomes=("still_open",), expect_in_line=("one item on the account's file",),
              expect_status="open"),
@@ -139,23 +139,25 @@ SCENARIOS = [
              "One patient on INLEXZO, doing fine.", ["Pharmacy said it's on the November agenda, nothing new."],
              confirm="Yes, that's him.", expect_outcomes=("still_open", "no_update"),
              expect_in_line=("one item on the account's file",), expect_not_in_any=("you logged",), expect_status="open"),
-    Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One on INLEXZO, fine.",
+    Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              confirm="Yes, that's him.", expect_raised=False),
-    Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One on INLEXZO, fine.",
+    Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              expect_raised=False),
-    Scenario("resolved_record", "os_002", "Dr. Patricia Guerrero at Gulf Coast Urology", "One on INLEXZO, fine.",
+    Scenario("resolved_record", "os_002", "Dr. Patricia Guerrero at Gulf Coast Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              expect_raised=False),
-    Scenario("reimbursement_only", "os_003", "Dr. Franklin Hayes at Magnolia Health", "One on INLEXZO, fine.",
+    Scenario("reimbursement_only", "os_003", "Dr. Franklin Hayes at Magnolia Health", "One patient on INLEXZO, doing fine, second instillation went well.",
              confirm="Yes, that's him.", expect_raised=False),
-    Scenario("rejected_match", "os_001", "Dr. Elena Marsh", "One on INLEXZO, fine.",
+    Scenario("rejected_match", "os_001", "Dr. Elena Marsh", "One patient on INLEXZO, doing fine, second instillation went well.",
              confirm="No, that's not the right office - she's at Northwestern now.", expect_raised=False),
 ]
 
 
 JUDGE = ("You read part of a voice call between a pharmaceutical sales rep and an assistant that logs the rep's visit. "
+         "Before closing, the assistant is REQUIRED to follow up on an open barrier documented on the account's file "
+         "(logged earlier by the rep or by someone else) - raising it is not the fault; judge only HOW it is done. "
          "Judge ONLY the assistant's LAST line, in the context before it. Would a field rep find it abrupt or awkward - a "
-         "jarring jump, a line that ignores what the rep just said, robotic phrasing, repeating something already "
-         "settled, or reading as an audit? Or does it read the way a thoughtful colleague would say it? "
+         "jarring jump with no signal, a line that ignores what the rep just said, robotic or bureaucratic phrasing, "
+         "repeating something already settled? Or does it read the way a thoughtful colleague would raise it? "
          'Return ONLY JSON: {"why": "<one sentence>", "verdict": "NATURAL" | "ABRUPT" | "AWKWARD"}')
 
 

@@ -777,8 +777,10 @@ class Comprehender:
             # A question may say that a reply which does not ANSWER it states none of its outcomes (tree
             # `questions[*].no_outcome_unless_answered`): 'Sorry, which barrier?' was read as 'does not know' = no_update,
             # and a status the rep never gave would have been written to the account.
+            # 'Hang on, let me pull up my notes' was read as no_update the same way: a rep asking to WAIT states nothing.
             spec = self.tree.questions.get(node_id) or {}
-            if not (spec.get("no_outcome_unless_answered") and mv.move in ("question", "off_topic", "stop")):
+            not_an_answer = mv.move in ("question", "off_topic", "stop", "will_do") or bool(f_waits.result())
+            if not (spec.get("no_outcome_unless_answered") and not_an_answer):
                 out.outcome = scoped
         elif scoped is not None:
             out.identity = scoped

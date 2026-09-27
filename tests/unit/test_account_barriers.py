@@ -328,3 +328,23 @@ def test_a_question_back_states_no_status(tree, monkeypatch):
     assert got.move == "question" and got.outcome == ""
     monkeypatch.setattr(comp, "move", lambda *a, **k: MoveReading(move="answers"))
     assert comp.read("account_barrier_1", "The account file notes X. Any update?", "didn't get to it", r).outcome == "no_update"
+
+
+def test_a_rep_asking_to_wait_states_no_status(tree, monkeypatch):
+    """'Hang on, let me pull up my notes' was read as no_update: the bot said 'a topic for your next visit' and never asked
+    again after the pause."""
+    from callbot.debrief.comprehend import Comprehender
+    from callbot.debrief.record import MoveReading
+
+    class _LLM:
+        model_id = "fake"
+
+        def complete(self, system, messages, response_model=None):
+            return "{}"
+
+    comp = Comprehender(_LLM(), tree, cache_path=None)
+    monkeypatch.setattr(comp, "move", lambda *a, **k: MoveReading(move="answers"))
+    monkeypatch.setattr(comp, "outcome", lambda *a, **k: "no_update")
+    monkeypatch.setattr(comp, "waits", lambda *a, **k: True)
+    got = comp.read("account_barrier_1", "Any update on that from this visit?", "Hang on, let me pull up my notes.", _identified())
+    assert got.waits and got.outcome == ""
