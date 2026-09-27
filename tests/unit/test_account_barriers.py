@@ -395,3 +395,21 @@ def test_a_partial_hearing_never_becomes_a_claim_that_the_rep_mentioned_the_barr
     line = eng._next()
     assert "You mentioned" not in line and "You said" not in line, line
     assert "one item on the account's file: the Blue Cross prior authorization still pending" in line, line
+
+
+
+@pytest.mark.parametrize("reply", ["oh I missed on that", "not sure, I'll have to check", "hmm, same as before I guess"])
+def test_an_answer_with_no_readable_status_becomes_a_next_visit_topic_and_is_said(tree, inv, reply):
+    """Domain review 7: 'oh I missed on that' was logged 'unread' and the bot moved on in silence."""
+    eng = _engine_at_barrier(tree, inv, TurnReading(move="answers", outcome=""))
+    line = eng.turn(reply)
+    assert eng.record.outcomes["account_barrier_1"] == "no_update" and "account_barrier_1" in eng.record.defaulted
+    assert line.startswith("Okay - I'll keep it as a topic for your next visit."), line
+    assert "For your next visit: the Blue Cross prior authorization still pending" in line
+
+
+@pytest.mark.parametrize("move", ["question", "stop", "off_topic"])
+def test_a_reply_that_is_not_an_answer_is_never_defaulted_to_no_update(tree, inv, move):
+    eng = _engine_at_barrier(tree, inv, TurnReading(move=move, outcome=""))
+    eng.turn("which one?" if move == "question" else "gotta go" if move == "stop" else "traffic is bad")
+    assert "account_barrier_1" not in eng.record.outcomes and not eng.record.defaulted

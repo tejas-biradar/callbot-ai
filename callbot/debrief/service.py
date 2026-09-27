@@ -432,13 +432,15 @@ class DebriefCall:
             if nid not in rec.asked and nid not in rec.taken:
                 continue
             outcome = rec.outcomes.get(nid, "") or ("unread" if rec.said.get(nid) else "not_answered")
+            stated = nid not in rec.defaulted                   # False: no status was stated; the tree's default applied
             words = rec.recap_words(nid)
             if _names_a_patient(words):
                 words = ""                        # a patient identifier never reaches the account's history
             doc = b.get("documented") or b.get("say")
-            note = f"Account barrier on file ({doc}; {b.get('as_of', '')}, {b.get('source', '')}): {outcome.replace('_', ' ')}"
+            note = (f"Account barrier on file ({doc}; {b.get('as_of', '')}, {b.get('source', '')}): {outcome.replace('_', ' ')}"
+                    + ("" if stated else " (no status stated)"))
             out.append({"id": b["id"], "account_id": b.get("account_id", ""), "say": b.get("say", ""), "outcome": outcome,
-                        "words": words, "taken": nid in rec.taken,
+                        "words": words, "taken": nid in rec.taken, "stated": stated,
                         "note": note + (f" - the rep said: {words}" if words else "")})
         return out
 
@@ -449,7 +451,8 @@ class DebriefCall:
         today = date.today().isoformat()
         for u in updates:
             self.rt.barriers.record(u["id"], {"date": today, "rep_id": self.rep_id, "call": call_id, "outcome": u["outcome"],
-                                              "words": u["words"], "next_visit": u["outcome"] == "no_update"})
+                                              "words": u["words"], "next_visit": u["outcome"] == "no_update",
+                                              "stated": u.get("stated", True)})
         return True
 
     def end(self) -> dict:

@@ -254,6 +254,14 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     record.said.setdefault(node_id, []).append(reply)
     if reading.outcome or reading.tells:
         record.outcomes[node_id] = reading.outcome or reading.tells
+    elif (tree.questions.get(node_id) or {}).get("unread_means") and move == "answers":
+        # An ANSWER that states none of the outcomes means what the tree says it means (`questions[*].unread_means`).
+        # Domain review 7: 'oh I missed on that' to the barrier question was logged 'unread' and the bot moved on in
+        # silence - nothing reached the next visit. It is no update: the barrier stays open, becomes a next-visit topic,
+        # and the rep HEARS that on the next line, so a wrong reading can still be corrected. Marked as a default.
+        record.outcomes[node_id] = reading.outcome = tree.questions[node_id]["unread_means"]
+        if node_id not in record.defaulted:
+            record.defaulted.append(node_id)
     return True
 
 

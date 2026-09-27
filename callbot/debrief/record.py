@@ -315,6 +315,7 @@ class VisitRecord(BaseModel):
     # documented account barriers bound to this call's slots: {slot, id, say, mine, about_doctor, when}
     # (docs/ACCOUNT_BARRIERS.md). Bound at the VISITED doctor's roster lookup; raised only on a confirmed identity.
     account_barriers: list[dict] = Field(default_factory=list)
+    defaulted: list[str] = Field(default_factory=list)         # questions whose outcome is the tree's `unread_means` default
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
