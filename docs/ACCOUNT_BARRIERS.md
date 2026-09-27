@@ -180,3 +180,18 @@ The wordings and bridges stay marked draft for the domain team's review, like ev
 
 Not taken: raising it before the final sweep. Before `close` puts it after the sweep on every branch (the review showed
 one branch has a sweep mid-walk), and a barrier the rep raises in the sweep is then heard, not asked.
+
+## 11. Validation (2026-09-27)
+
+- `pytest`: all pass, including 35 barrier unit tests and 7 HTTP integration tests.
+- The scripted flow is unchanged: the 281 dev scripts replayed through `main` and this branch with a recording stand-in
+  model give identical next-question decisions (3,998), labels and prompts.
+- `apps/barrier_check` (27 live scenarios in reps' wording, MiniMax-M3 readings, the barrier line judged in context):
+  converged over two consecutive runs with no behaviour failure. Remaining failures were rate-limit errors (the
+  behaviour was right) and one borderline reading ("still with Blue Cross as far as I know" read as no update; both
+  readings keep the barrier open).
+- `apps/barrier_wording_eval`: the chosen wording judged natural in 54 of 54 readings (18 real contexts x 3).
+- Fixed on the way, each with a test: "Hang on" read as no update; "which barrier?" read as no update; the whole line
+  said twice after an interruption; a partial hearing turned into "You mentioned ..." (a false claim); "no support
+  needed" taken as a different barrier resolved; and domain review 7 - "oh I missed on that" logged as unread and
+  passed over in silence.
