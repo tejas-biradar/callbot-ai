@@ -86,9 +86,15 @@ A barrier may come from a CRM note, an account manager, the reimbursement team o
 account's file; only this rep's own call note is "you logged" (user rulings, 2026-09-26), and it is dated because
 "earlier you logged" was heard as "earlier in this call" (found by the naturalness reading). "Before we wrap up" signals
 the shift: without it the question jumped from the doctor's clinical approach to a payer item (user review).
-Conditions `barrier:1_mine` (this rep AND `source: rep call note`), `barrier:1_dated`, `barrier:1_doctor`. `after_heard`
-(the rep already spoke to it, part of it): "Where does that stand now?". `clarify` ("what barrier?"): "I mean the item on
-the account's file: {barrier_1}, logged {barrier_1_when}."
+Conditions `barrier:1_mine` (this rep AND `source: rep call note`), `barrier:1_dated`, `barrier:1_doctor`. `clarify`
+("which barrier?"): "I mean the item on the account's file: {barrier_1}." followed by the SHORT form ("Any update on the
+prior authorization from this visit?"), which is also what the bot says when it comes back after a pause - never the
+whole long line twice.
+
+**Never built on a partial hearing.** A barrier is asked in full, or passed over only when the rep STATED where it
+stands (the outcome reading proves it from their words; "no update" never counts from earlier words). Live, a "you
+mentioned" say-back built on a partial reading told a rep "You mentioned the formulary review earlier" when they never
+had - a false claim, the costliest error there is. The redundancy of asking a rep who touched on it is the price.
 
 **The memory decides first** (`policy.decide`, unchanged). `asks_for`: any update on the barrier named in the question
 from this visit. No premise (a premise "it is still open" would drop the question on "that got sorted" and lose the

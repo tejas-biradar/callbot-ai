@@ -651,20 +651,15 @@ class DebriefEngine:
         # WHICH wording, before deciding whether to say anything back: a say-back earns its place only when the wording
         # that follows asks for something the heard words do not give (the missing half; a catch-all with OTHER).
         bare = self._missing_part(node_id, slots)
-        heard_here = self._worth_saying(node_id, self.record.heard.get(node_id) or {})
+        # A documented account barrier never builds on a PARTIAL hearing: live, 'partly heard' turned into 'You mentioned
+        # the formulary review earlier' to a rep who never had. It is asked in full, or passed over only when the rep
+        # stated where it stands (taken, with the status said back).
+        heard_here = (self._worth_saying(node_id, self.record.heard.get(node_id) or {})
+                      and not node_id.startswith("account_barrier_"))
         if bare is None and heard_here and self.tree.after_heard(node_id):
             bare = next((w for w in self.tree.after_heard(node_id) if "{" not in w), None)
-        barrier_heard = ""
-        if node_id.startswith("account_barrier_") and bare is not None and heard_here:
-            # the rep MENTIONED this barrier without saying where it stands: tie their words to the item on the file,
-            # instead of quoting them back ('You said: "Just the Blue Cross PA thing came up again ..."')
-            b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node_id), {})
-            barrier_heard = self._bridge("barrier_heard", label=b.get("label") or "")
-            h = self.record.heard.get(node_id) or {}
-            self.record.said_back += [s for s in _sentences(h.get("words") or "") if s not in self.record.said_back]
         heard = " ".join(x for x in (self._file_prefix(node_id),
-                                     self._heard_prefix(node_id, about_this_question=bare is not None and not barrier_heard),
-                                     barrier_heard) if x)
+                                     self._heard_prefix(node_id, about_this_question=bare is not None)) if x)
         # What the rep VOLUNTEERED this turn is news and is said back first; the heard say-back only replaces a prefix that
         # says nothing of its own ('Noted - I've captured that.'), and otherwise follows it.
         says_nothing = not prefix or prefix == self._bridge("noted", reflection="")

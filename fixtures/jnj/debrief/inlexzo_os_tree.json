@@ -403,9 +403,6 @@
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
    "premise": "",
    "answered_by_outcome": true,
-   "after_heard": [
-    "Did they say where it stands now?"
-   ],
    "clarify": {
     "draft": true,
     "say": [
@@ -426,9 +423,6 @@
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
    "premise": "",
    "answered_by_outcome": true,
-   "after_heard": [
-    "And did they say where that one stands?"
-   ],
    "clarify": {
     "draft": true,
     "say": [
@@ -2195,13 +2189,6 @@
    "say": [
     "Understood - I'll note {label} on the account's file as {status}."
    ]
-  },
-  "barrier_heard": {
-   "draft": true,
-   "when": "the rep mentioned a documented account barrier earlier without saying where it stands: their mention is tied to the item on the file before asking",
-   "say": [
-    "You mentioned {label} earlier."
-   ]
   }
  },
  "moves": {
@@ -2268,8 +2255,7 @@
    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from this visit?",
    "Before we wrap up - {barrier_1_when} you logged {barrier_1}. Any update on that from {dr}?",
    "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from this visit?",
-   "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?",
-   "Did they say where it stands now?"
+   "Before we wrap up - on an earlier call you logged {barrier_1}. Any update on that from {dr}?"
   ],
   "account_barrier_2": [
    "One more on the account's file: {barrier_2}. Any update on that one from this visit?",
@@ -2277,8 +2263,7 @@
    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from this visit?",
    "And {barrier_2_when} you also logged {barrier_2}. Any update on that one from {dr}?",
    "And on an earlier call you also logged {barrier_2}. Any update on that one from this visit?",
-   "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?",
-   "And did they say where that one stands?"
+   "And on an earlier call you also logged {barrier_2}. Any update on that one from {dr}?"
   ],
   "why_account_barrier": "The account-barrier wordings are engineering drafts (docs/ACCOUNT_BARRIERS.md) awaiting domain approval.",
   "account_barrier_1_short": [

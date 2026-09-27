@@ -380,7 +380,9 @@ class _HearsAMentionOnly(_Reads):
         return ""
 
 
-def test_a_mention_without_a_status_is_tied_to_the_item_on_the_file_not_quoted_back(tree, inv):
+def test_a_partial_hearing_never_becomes_a_claim_that_the_rep_mentioned_the_barrier(tree, inv):
+    """Live: the memory read 'Nope, nothing else' as partly about the barrier and the bot said 'You mentioned the formulary
+    review earlier' to a rep who never had. A barrier is asked in full unless the rep STATED where it stands."""
     eng = DebriefEngine(tree, inv, _HearsAMentionOnly(TurnReading()), rep_name="Carlos Jones", seed=1)
     eng.record = _identified(({"slot": 1, "id": "b1", "say": "the Blue Cross prior authorization still pending",
                                "mine": False, "about_doctor": False, "label": "the prior authorization"},))
@@ -391,4 +393,5 @@ def test_a_mention_without_a_status_is_tied_to_the_item_on_the_file_not_quoted_b
     eng.record.asked.remove("account_barrier_1")
     eng.record.said.pop("account_barrier_1", None)
     line = eng._next()
-    assert line == "You mentioned the prior authorization earlier. Did they say where it stands now?", line
+    assert "You mentioned" not in line and "You said" not in line, line
+    assert "one item on the account's file: the Blue Cross prior authorization still pending" in line, line
