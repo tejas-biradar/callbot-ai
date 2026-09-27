@@ -78,6 +78,9 @@ built, the lines should also be generated from a second family.
   In the pilot these checks caught "i need to pull over" read as the rep ending the call, "hong" (a mishearing of
   "hang on") read as a patient name, and an ASR-garbled "dysuria" read as no event.
 - Do not train on `needs_human` items until a person has checked them.
+- A teacher label outside the reading's label set is never trained on as given. A `move` outside the tree's moves is
+  stored as `answers` - what production uses (`Comprehender.move`) - and marked `label_repaired` (MiniMax often gives the
+  flag name `also_says_more` as the move); any other out-of-set label is dropped and counted.
 
 ## Model requirements
 

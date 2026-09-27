@@ -118,6 +118,37 @@ def cluster_of(row: dict, f: dict) -> str:
 MODEL_DOCS = ROOT / "training" / "models"
 
 
+def _label_sets() -> dict:
+    """The label set of each closed reading, from the tree and the schemas - what a teacher answer must be one of."""
+    sys.path.insert(0, str(ROOT))
+    from callbot.debrief.record import MATCH_VERDICTS
+    from callbot.debrief.tree import DebriefTree
+    tree = DebriefTree.load()
+    return {"move": ("move", set(tree.moves)), "waits": ("outcome", {"ASKS_TO_WAIT", "GOES_ON"}),
+            "asks_about": ("outcome", {"ABOUT_THE_QUESTION", "REPEAT", "WHAT_IS_RECORDED", "OTHER"}),
+            "answers": ("outcome", {"ANSWERED", "OTHER_SUBJECT"}), "match_reply": ("verdict", set(MATCH_VERDICTS)),
+            "HeardReading": ("gives", {"NOTHING", "PART", "ALL", ""}), "PremiseReading": ("premise", {"STANDS", "RULED_OUT", ""}),
+            "events": ("events", set(tree.events) | {"adverse_event", "patient_identifier"})}
+
+
+_SETS: dict = {}
+
+
+def invalid_label(row: dict) -> str:
+    """The label a teacher gave that is not in the reading's label set ('' when it is valid or the reading is open)."""
+    if not _SETS:
+        _SETS.update(_label_sets())
+    spec = _SETS.get(row.get("task", ""))
+    o = row.get("output") if isinstance(row.get("output"), dict) else {}
+    if spec is None or not o:
+        return ""
+    field, allowed = spec
+    value = o.get(field)
+    if isinstance(value, list):
+        return next((str(v) for v in value if v not in allowed), "")
+    return "" if (value or "") in allowed else str(value)
+
+
 def write_readme(d: Path, model: str, stats: dict, rows: list[dict]) -> None:
     """The model's requirements (training/models/<model>.md, versioned) plus what THIS build put in the folder."""
     doc = MODEL_DOCS / f"{model}.md"
@@ -169,6 +200,17 @@ def main() -> int:
         if row.get("failed"):
             dropped["failed model call"] += 1         # an empty reading is never a label
             continue
+        bad = invalid_label(row)
+        repaired = False
+        if bad and task == "move":
+            # production maps a move outside the tree's set to 'answers' (Comprehender.move); the log keeps the raw
+            # output. The label is what production USED, marked as repaired (MiniMax gives the flag name
+            # 'also_says_more' as the move ~1,000 times).
+            row = {**row, "output": {**row["output"], "move": "answers"}}
+            repaired = True
+        elif bad:
+            dropped[f"label outside the label set ({task}: {bad})"] += 1     # 'GOOS_ON': never trained on
+            continue
         key = hashlib.sha1(f"{model}|{task}|{row.get('system', '')}|{row.get('user', '')}".encode("utf-8")).hexdigest()
         if key in items:
             items[key]["count"] += 1
@@ -181,6 +223,7 @@ def main() -> int:
             "input": {"system": row.get("system", ""), "user": row.get("user", ""), **f},
             "output": row.get("output"), "label_source": "teacher", "teacher_model": row.get("model", ""),
             "needs_human": task in NEEDS_HUMAN or disagrees(row), "teacher_disagrees_with_behaviour": disagrees(row),
+            "label_repaired": repaired,
             "source": row.get("source", ""), "behaviour": row.get("behaviour", ""), "asr": bool(row.get("asr")),
             "generator": row.get("generator", ""), "source_id": row.get("source_id", ""), "turn": row.get("turn"),
             "asked": row.get("asked", ""), "tree_version": row.get("tree_version", ""), "cluster": cl,
