@@ -1,0 +1,1083 @@
+id,task,question,rep_reply,full_prompt,your_label,notes
+dd221044c264511c,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,the main issue right now is formulary approval review,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""the main issue right now is formulary approval review""",,
+3318cde4b3fd3f1e,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",Doctor Mercer has one possible INLEXZO patient,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""Doctor Mercer has one possible INLEXZO patient""",,
+bf1b585d55343c7a,_check,,"So the step that's actually stuck is the deductible and the payment plan, that's the affordability piece. Dr. Weiser told the patient to hold off on scheduling until that's all squared away. He's not the one dragging his feet, it's just the financial clearance side that needs to clear first.","The rep said: ""So the step that's actually stuck is the deductible and the payment plan, that's the affordability piece. Dr. Weiser told the patient to hold off on scheduling until that's all squared away. He's not the one dragging his feet, it's just the financial clearance side that needs to clear first.""
+The summary: ""Noted - the doctor's delay is due to pending financial clearance, not hesitation.""",,
+c7c4cfc455b845da,_check,,BCG-unresponsive NMIBC patients with CIS,"The rep said: ""BCG-unresponsive NMIBC patients with CIS""
+The summary: ""Noted - some bladder cancer patients with CIS did not respond to BCG.""",,
+8dbfdf8da0ff79d1,_check,,they're stuck on coverage and figuring out the paperwork side before they'll even schedule the patient. wants to move forward later this month if access clears,"The rep said: ""they're stuck on coverage and figuring out the paperwork side before they'll even schedule the patient. wants to move forward later this month if access clears""
+The summary: ""Noted - the practice is waiting on coverage and paperwork before scheduling the patient.""",,
+2bb6fdf244ec64ed,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",just the correct indication after BCG that's it,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""just the correct indication after BCG that's it""",,
+2e068aa8f964342c,_check,,"Yeah, honestly, I don't have a clear read on that one right now. I mean, I think it's still kind of moving along the timeline they laid out, but, um, I didn't really get into the weeds of the P&T piece in this visit, so I wouldn't want to say anything definitive on it.","The rep said: ""Yeah, honestly, I don't have a clear read on that one right now. I mean, I think it's still kind of moving along the timeline they laid out, but, um, I didn't really get into the weeds of the P&T piece in this visit, so I wouldn't want to say anything definitive on it.""
+The summary: ""Noted - P&T status remains unclear and no definitive update was provided.""",,
+2b2fdbada3bb9943,about_item,,"Which item are you referring to exactly - did the doctor say something about Aetna today? I'm not sure I'm tracking that one, so I don't want to just make something up for the log.","The item on the account's file: ""the Aetna prior authorization delays""
+The rep said: ""Which item are you referring to exactly - did the doctor say something about Aetna today? I'm not sure I'm tracking that one, so I don't want to just make something up for the log.""
+
+Return the JSON.",,
+d2933faa07c63da7,_nothing_left,Any barriers or delays to starting INLEXZO for the next patients?,"Yeah um, so Kim actually told me he's gonna pump the brakes on both of those. Wants to wait and see how the first two patients do at the 3-month mark before he starts anybody else. So there's really nobody new on deck to schedule right now.","The question: ""Any barriers or delays to starting INLEXZO for the next patients?""
+What it asks for: whether anything is delaying or blocking the start of INLEXZO for the upcoming patients, and what (or that nothing is). A patient 'still confirming timing' is a status, not a barrier
+The rep said: ""Yeah um, so Kim actually told me he's gonna pump the brakes on both of those. Wants to wait and see how the first two patients do at the 3-month mark before he starts anybody else. So there's really nobody new on deck to schedule right now.""
+
+Return the JSON.",,
+1d698fb55b9b1ad9,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,confirming fit against the label before moving forward,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""confirming fit against the label before moving forward""",,
+2df5c31f0d9fea10,_nothing_left,Before we wrap up - in September you logged the surgery center's credentialing for the insertion procedure still in progress. Any update on that from this visit?,"the surgery center's credentialing for the insertion procedure itself is still in progress, hasn't been finalized","The question: ""Before we wrap up - in September you logged the surgery center's credentialing for the insertion procedure still in progress. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""the surgery center's credentialing for the insertion procedure itself is still in progress, hasn't been finalized""
+
+Return the JSON.",,
+4fc77e582eb9e564,_check,,two b c g failures done,"The rep said: ""two b c g failures done""
+The summary: ""Noted - two BCG treatment failures have occurred.""",,
+c85f044668a607a9,_nothing_left,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",the office is working through coverage change. They were not ready to lock procedure timing until that is resolved.,"The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+What it asks for: the doctor's decision for the identified patient, as one of: proceeding with INLEXZO, delaying, not starting, still undecided
+The rep said: ""the office is working through coverage change. They were not ready to lock procedure timing until that is resolved.""
+
+Return the JSON.",,
+8293c8e29032173c,_check,,Doctor Shen said they are starting in a couple of weeks if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.,"The rep said: ""Doctor Shen said they are starting in a couple of weeks if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.""
+The summary: ""they are planning to start in a couple of weeks once the scheduling is locked""",,
+df0ebaac35e2ffbd,_makes_pointless,Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?,making sure the later patient clears the access step,"The question is about: barriers or delays for the upcoming patients
+The question: ""Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?""
+The rep already said: ""making sure the later patient clears the access step""",,
+4126607033a9863d,_nothing_left,Before we wrap up - in June you logged the Aetna prior authorization delays. Any update on that from this visit?,"It's just the Aetna PA that's still, you know, still pending - hasn't come back yet.","The question: ""Before we wrap up - in June you logged the Aetna prior authorization delays. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""It's just the Aetna PA that's still, you know, still pending - hasn't come back yet.""
+
+Return the JSON.",,
+4d663276d64eff60,_check,,"The patient moved out of state, so, you know, there's nobody on our end to schedule anything.","The rep said: ""The patient moved out of state, so, you know, there's nobody on our end to schedule anything.""
+The summary: ""the patient moved out of state so nothing is being scheduled""",,
+aca6926f09a8f540,_check,,"The next items were scheduling the next case and making sure the later patient clears the access step. making sure the later patient clears the access step He talked through it like an active start discussion, not just a product reminder.","The rep said: ""The next items were scheduling the next case and making sure the later patient clears the access step. making sure the later patient clears the access step He talked through it like an active start discussion, not just a product reminder.""
+The summary: ""Noted - the rep framed the next steps as an active start discussion, not a product reminder.""",,
+14193d25002ab562,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they'd revisit scheduling,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""they'd revisit scheduling""",,
+9f32ed4eb0feefb0,_check,,the office is working through prior authorization. They were not ready to lock procedure timing until that is resolved.,"The rep said: ""the office is working through prior authorization. They were not ready to lock procedure timing until that is resolved.""
+The summary: ""the office is not ready to lock procedure timing until prior authorization is resolved""",,
+d440c20de989384d,_nothing_left,Before we wrap up - in August you logged no buy-and-bill process for INLEXZO at the surgery center yet. Any update on that from this visit?,that by and bill process at the surgery center is still not in place yet they haven't sorted that,"The question: ""Before we wrap up - in August you logged no buy-and-bill process for INLEXZO at the surgery center yet. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""that by and bill process at the surgery center is still not in place yet they haven't sorted that""
+
+Return the JSON.",,
+dc3ded1408002beb,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,The main issue is prior authorization,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""The main issue is prior authorization""",,
+b10f4d942488f986,_check,,"Yeah, he pretty much sticks to the FDA indication and the NCCN guidance for BCG-unresponsive CIS — that's his bar. Look, I gotta run, I'm pulling into the next account. I'll circle back.","The rep said: ""Yeah, he pretty much sticks to the FDA indication and the NCCN guidance for BCG-unresponsive CIS — that's his bar. Look, I gotta run, I'm pulling into the next account. I'll circle back.""
+The summary: ""Noted - the doctor sticks to FDA indications and NCCN guidance as his bar.""",,
+843923b6ce3bbb39,_check,,Doctor Block said they are scheduled to start next week if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.,"The rep said: ""Doctor Block said they are scheduled to start next week if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.""
+The summary: ""scheduled for next week if the team moves forward, but not yet locked""",,
+6d29ac18f9652e46,about_item,,They have already covered the workflow and do not need support that day. The staff did not ask for additional prep during this visit.,"The item on the account's file: ""the nursing team still needing insertion and removal training""
+The rep said: ""They have already covered the workflow and do not need support that day. The staff did not ask for additional prep during this visit.""
+
+Return the JSON.",,
+0f805bcd00fed4d3,_check,,He should start scheduling the 4th patient in about two weeks. The 5th patient was just identified last week.,"The rep said: ""He should start scheduling the 4th patient in about two weeks. The 5th patient was just identified last week.""
+The summary: ""Noted - the fourth patient will be scheduled in about two weeks, and a fifth patient was recently identified.""",,
+0c3977f0a05a99aa,_check,,They are set for the dose itself. The only prep ask was general AE management education for the navigator.,"The rep said: ""They are set for the dose itself. The only prep ask was general AE management education for the navigator.""
+The summary: ""the office is set for the dose, with only navigator AE management education as a prep ask""",,
+2451741a1e141ae1,_check,,He should start scheduling the 3rd patient for next week. The 4th patient was just identified last week.,"The rep said: ""He should start scheduling the 3rd patient for next week. The 4th patient was just identified last week.""
+The summary: ""Noted - scheduling will begin for the third patient next week, with a fourth patient recently identified.""",,
+6d296ba387eb9a3e,_check,,he basically sticks to the f d a indication and n c c n guidance for bcg unresponsive sis patients with high risk features,"The rep said: ""he basically sticks to the f d a indication and n c c n guidance for bcg unresponsive sis patients with high risk features""
+The summary: ""Noted - he follows FDA indication and NCCN guidance for BCG-unresponsive CIS patients with high-risk features.""",,
+67f258b9e248bde0,_check,,Doctor Miranda said they are scheduled to start next week if the team moves forward with INLEXZO. ... Yes. The current patient is getting it about every three weeks.,"The rep said: ""Doctor Miranda said they are scheduled to start next week if the team moves forward with INLEXZO. ... Yes. The current patient is getting it about every three weeks.""
+The summary: ""one starts next week and the current patient gets it every three weeks""",,
+1426485f62df89d0,_check,,scheduled to start soon if the team moves forward with INLEXZO ... The office sounded like they are moving ahead once the scheduling is locked,"The rep said: ""scheduled to start soon if the team moves forward with INLEXZO ... The office sounded like they are moving ahead once the scheduling is locked""
+The summary: ""they are scheduled to start soon once the scheduling is locked""",,
+123e9cd12e7e99a4,_check,,Doctor Weiser said they are scheduled to start soon if the team moves forward with INLEXZO.,"The rep said: ""Doctor Weiser said they are scheduled to start soon if the team moves forward with INLEXZO.""
+The summary: ""the additional patient is scheduled to start soon if the team moves forward""",,
+8b242f99c4d11aeb,_check,,"For appropriate post-BCG failure patients, he is comfortable considering INLEXZO. Prior to the permanent J-code, he was cautious because of buy-and-bill spend.","The rep said: ""For appropriate post-BCG failure patients, he is comfortable considering INLEXZO. Prior to the permanent J-code, he was cautious because of buy-and-bill spend.""
+The summary: ""Noted - The doctor is comfortable considering INLEXZO for appropriate post-BCG failure patients once the permanent J-code is available.""",,
+516b55d8315c9d1d,_check,,"Yeah, that Aetna prior auth situation - that's done now, got pushed through finally.","The rep said: ""Yeah, that Aetna prior auth situation - that's done now, got pushed through finally.""
+The summary: ""Noted - the Aetna prior authorization has been approved.""",,
+1524648ad1dcd040,_check,,"Honestly, the bigger headache right now is just getting their MA trained on the new prior auth portal, that took up most of our time this visit.","The rep said: ""Honestly, the bigger headache right now is just getting their MA trained on the new prior auth portal, that took up most of our time this visit.""
+The summary: ""Noted - the main issue was getting the medical assistant trained on the new prior authorization portal.""",,
+a7fb40e9b959de1c,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",the patient ended up going for a radical cystectomy instead,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""the patient ended up going for a radical cystectomy instead""",,
+dce27189bd98a524,_check,,"Didn't bring it up with him — honestly I forgot. But I ran into the office manager at the front and she told me they're working on getting the nurses booked for the in-service, just nothing locked in yet.","The rep said: ""Didn't bring it up with him — honestly I forgot. But I ran into the office manager at the front and she told me they're working on getting the nurses booked for the in-service, just nothing locked in yet.""
+The summary: ""Noted - the in-service for nurses is in progress but not yet scheduled.""",,
+8210a70710ff8ca9,_nothing_left,What is the specific access or approval blocker right now?,the main issue right now is formulary approval review ... He is not ready to schedule until the committee decision is back. He wants to move forward after the approval comes through.,"The question: ""What is the specific access or approval blocker right now?""
+What it asks for: the SPECIFIC thing holding the case back: which access or approval step exactly, or the doctor's stated reason for not starting. 'An access issue' or 'waiting for approval' without saying which step is only part of it
+The rep said: ""the main issue right now is formulary approval review ... He is not ready to schedule until the committee decision is back. He wants to move forward after the approval comes through.""
+
+Return the JSON.",,
+9128902a91d63ab6,_check,,its mostly just a excess stuff on their end honestly um im at the next office gotta run,"The rep said: ""its mostly just a excess stuff on their end honestly um im at the next office gotta run""
+The summary: ""Noted - The issue stems from excess work on their end.""",,
+a0c74deaa42e18d1,_check,,Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted a short workflow review so the team knows what to expect.,"The rep said: ""Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted a short workflow review so the team knows what to expect.""
+The summary: ""Noted - the doctor just wanted a workflow review before the first patient visit.""",,
+743dd8de3a89f1ec,_check,,"I did not meet with Dr. Robert Rao on this date, but I did meet with Dr. Eduardo Weiser. From what I understand, both insertion patients are proceeding as planned, and no separate access delay was raised for either one.","The rep said: ""I did not meet with Dr. Robert Rao on this date, but I did meet with Dr. Eduardo Weiser. From what I understand, both insertion patients are proceeding as planned, and no separate access delay was raised for either one.""
+The summary: ""Noted - ""no meeting occurred with one doctor today, while another visit proceeded as planned with no access delays raised.""",,
+f06674b62e9c9b82,_check,,Doctor Miranda is interested in INLEXZO but until that gets approved on formulary there's not much movement.,"The rep said: ""Doctor Miranda is interested in INLEXZO but until that gets approved on formulary there's not much movement.""
+The summary: ""the formulary review is the blocker, not patient suitability""",,
+10675630ae61d6c4,_nothing_left,"Before we wrap up, one item on the account's file: patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?","Hold on, which item are you referring to exactly? I don't have anything on my notes about that.","The question: ""Before we wrap up, one item on the account's file: patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Hold on, which item are you referring to exactly? I don't have anything on my notes about that.""
+
+Return the JSON.",,
+a7bdedeb140ac6b7,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"until that's squared away, the office won't put anything on the schedule","The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""until that's squared away, the office won't put anything on the schedule""",,
+1107f1fe372fd058,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",they are considering INLEXZO once cost concern is resolved,"The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""they are considering INLEXZO once cost concern is resolved""",,
+31b8c9619199ac41,_check,,"Hang on. Before I jump into that next part, what have you logged so far? Just wanna review it real quick.","The rep said: ""Hang on. Before I jump into that next part, what have you logged so far? Just wanna review it real quick.""
+The summary: ""Noted - you'd like to review what's been logged so far before continuing.""",,
+006cfdf0913c8ecc,_check,,"So procedurally, nothing's really open, honestly. Everything's lined up on their end. It's just the Aetna PA that's still, you know, still pending - hasn't come back yet. Once that breaks loose, the insertion goes on the schedule.","The rep said: ""So procedurally, nothing's really open, honestly. Everything's lined up on their end. It's just the Aetna PA that's still, you know, still pending - hasn't come back yet. Once that breaks loose, the insertion goes on the schedule.""
+The summary: ""Noted - the insertion is ready to schedule once the Aetna prior authorization is approved.""",,
+19bf7c48ce172818,_check,,Not yet. The office is waiting on deductible payment plan before they put it on the calendar. They were not ready to lock procedure timing until that is resolved.,"The rep said: ""Not yet. The office is waiting on deductible payment plan before they put it on the calendar. They were not ready to lock procedure timing until that is resolved.""
+The summary: ""Noted - the doctor's office is waiting to resolve the deductible payment plan before scheduling.""",,
+2d30c19128e9053e,_check,,They were mainly making sure the staff understood the insertion workflow before the first visit. The request was practical procedure preparation for the office team.,"The rep said: ""They were mainly making sure the staff understood the insertion workflow before the first visit. The request was practical procedure preparation for the office team.""
+The summary: ""Noted - the office team was being trained on the insertion workflow before the first visit.""",,
+e8943d240b44b0d7,_check,,they'll start in a couple weeks if everything goes through,"The rep said: ""they'll start in a couple weeks if everything goes through""
+The summary: ""Noted - the doctor will begin in a couple of weeks if everything goes through.""",,
+a87166410c1b788e,_check,,"Nope, nothing on the books yet. Office manager's basically said — look, we're not slotting it in until the deductible situation gets sorted with the patient. So until that buy and bill piece or whatever coverage comes back from the navigator clears, the insertion's just on hold. He wants to do it, he's just not going to schedule a cysto and TAR-200 placement until the patient knows what she's paying.","The rep said: ""Nope, nothing on the books yet. Office manager's basically said — look, we're not slotting it in until the deductible situation gets sorted with the patient. So until that buy and bill piece or whatever coverage comes back from the navigator clears, the insertion's just on hold. He wants to do it, he's just not going to schedule a cysto and TAR-200 placement until the patient knows what she's paying.""
+The summary: ""Noted - the TAR-200 insertion is on hold until the patient's deductible and coverage are clarified.""",,
+473e456bd2be3e8a,_check,,He should start scheduling the 2nd patient for next week.,"The rep said: ""He should start scheduling the 2nd patient for next week.""
+The summary: ""the 2nd patient is being scheduled for next week""",,
+8772ffc87c00e4d3,_makes_pointless,"Is that current patient continuing INLEXZO as planned, or is anything still on hold?",the current patient isn't continuing either,"The question is about: whether the current patient is continuing as planned or on hold
+The question: ""Is that current patient continuing INLEXZO as planned, or is anything still on hold?""
+The rep already said: ""the current patient isn't continuing either""",,
+55c73b1ed61091ff,_check,,Doctor Patel said they are scheduled to start soon if the team moves forward with INLEXZO.,"The rep said: ""Doctor Patel said they are scheduled to start soon if the team moves forward with INLEXZO.""
+The summary: ""the office is scheduling that patient to start soon if they move forward""",,
+fa5da59a0a58c719,_check,,Doctor Block said they are scheduled to start soon if the team moves forward with INLEXZO. The office sounded like they are moving ahead once the scheduling is locked.,"The rep said: ""Doctor Block said they are scheduled to start soon if the team moves forward with INLEXZO. The office sounded like they are moving ahead once the scheduling is locked.""
+The summary: ""scheduling is not yet locked but the office is moving ahead""",,
+7063686909a5de45,_check,,He should start scheduling the 3rd patient for in about two weeks. the newer one is still earlier in the office process.,"The rep said: ""He should start scheduling the 3rd patient for in about two weeks. the newer one is still earlier in the office process.""
+The summary: ""Noted - the doctor will start scheduling the third patient in about two weeks.""",,
+07fd77b8eb568cc9,_check,,hold off until next week when they're ready to start wanted the team to be squared away on the insertion procedure before the first visit,"The rep said: ""hold off until next week when they're ready to start wanted the team to be squared away on the insertion procedure before the first visit""
+The summary: ""Noted - waiting until next week for the team to be trained on the insertion procedure before the first visit.""",,
+227618a28cd7535a,_makes_pointless,"Is that current patient continuing INLEXZO as planned, or is anything still on hold?","Just the current patient on INLEXZO, that's it.","The question is about: whether the current patient is continuing as planned or on hold
+The question: ""Is that current patient continuing INLEXZO as planned, or is anything still on hold?""
+The rep already said: ""Just the current patient on INLEXZO, that's it.""",,
+41b34df384481303,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they are not ready yet ... He was not saying they are ready to start today,"The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""they are not ready yet ... He was not saying they are ready to start today""
+
+Return the JSON.",,
+4fb1576c5ec8976b,_check,,yeah the wether has bin crazy here latley right it's sposed to pour all weekend,"The rep said: ""yeah the wether has bin crazy here latley right it's sposed to pour all weekend""
+The summary: ""Noted - heavy rain is expected all weekend in the rep's area.""",,
+973abf3ebf4bdf37,_check,,summit is in the middle of some formulary changes right now they just added a new checkpoint inhibitor protocol and i think the hospital is renegotiating with some of the pair contracts so there's been a lot of chatter about reimbursement across the whole system,"The rep said: ""summit is in the middle of some formulary changes right now they just added a new checkpoint inhibitor protocol and i think the hospital is renegotiating with some of the pair contracts so there's been a lot of chatter about reimbursement across the whole system""
+The summary: ""the office is dealing with formulary changes and reimbursement chatter across the system""",,
+6498c74d11abf832,_check,,they are scheduled to start next week if the team moves forward with INLEXZO.,"The rep said: ""they are scheduled to start next week if the team moves forward with INLEXZO.""
+The summary: ""that patient is scheduled to start next week if the team moves forward""",,
+17d19025ba4e2cc3,about_item,,"The only thing I'd flag is the cystoscopy schedule - he's booked out about six weeks, which might be a squeeze if we need to work someone in quickly.","The item on the account's file: ""cystoscopy slots booked about six weeks out""
+The rep said: ""The only thing I'd flag is the cystoscopy schedule - he's booked out about six weeks, which might be a squeeze if we need to work someone in quickly.""
+
+Return the JSON.",,
+4c7b2d2c9ddfb746,_makes_pointless,"For those other two physicians, what are their full names?",dr eduardo veith did two insertions and dr william block did one,"The question is about: the other physicians' full names
+The question: ""For those other two physicians, what are their full names?""
+The rep already said: ""dr eduardo veith did two insertions and dr william block did one""",,
+6caaff841ef87b37,_check,,this was really more education focused um tar 200 inlexzo ... he wanted the staff like the navigator and the office manager to be ready in case someone walks in that fits the indication later,"The rep said: ""this was really more education focused um tar 200 inlexzo ... he wanted the staff like the navigator and the office manager to be ready in case someone walks in that fits the indication later""
+The summary: ""the office wanted education on TAR 200 INLEXZO and staff readiness for potential patients""",,
+a099b450b53689d6,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"He wants to move forward later this month if access clears. That was the gating item before the office would schedule. Once that clears, they expected to revisit scheduling.","The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""He wants to move forward later this month if access clears. That was the gating item before the office would schedule. Once that clears, they expected to revisit scheduling.""
+
+Return the JSON.",,
+fbe12ab954e1ddea,_check,,It is mainly lack of appropriate candidates. He did not raise a separate access or workflow blocker today.,"The rep said: ""It is mainly lack of appropriate candidates. He did not raise a separate access or workflow blocker today.""
+The summary: ""the doctor did not raise an access or workflow blocker today""",,
+30ff6e03b0ddc46a,about_item,,"INLEXZO still isn't on formulary yet, we're waiting on the November P&T","The item on the account's file: ""INLEXZO not on the hospital formulary until the November P&T review""
+The rep said: ""INLEXZO still isn't on formulary yet, we're waiting on the November P&T""
+
+Return the JSON.",,
+cb1398d15b795421,_check,,"Nope, that's not right. I never heard anything about a second BCG course from this office. The only payer thing we've been dealing with is the prior auth - that's what's holding things up. Maybe you're thinking of a different account?","The rep said: ""Nope, that's not right. I never heard anything about a second BCG course from this office. The only payer thing we've been dealing with is the prior auth - that's what's holding things up. Maybe you're thinking of a different account?""
+The summary: ""Noted - the rep says no second BCG course was discussed, and the prior auth is the only payer issue.""",,
+e35cd7b912d1b19f,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,no INLEXZO insertion is on the books for this case,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""no INLEXZO insertion is on the books for this case""",,
+58da6773281fd4b4,_check,,he kinda sees it for bcg unresponsive n m i b c with sis in the bladder,"The rep said: ""he kinda sees it for bcg unresponsive n m i b c with sis in the bladder""
+The summary: ""the doctor sees inlexzo for bcg unresponsive nmiBC with CIS in the bladder""",,
+58e425a80b83e6ef,_check,,"His post-BCG approach is, uh... he stays in his lane until the unresponsive piece is solid, that's kind of the gate for him. And one thing that's still open - one scheduled case is through the VA, so the office is waiting on VA approval before moving forward.","The rep said: ""His post-BCG approach is, uh... he stays in his lane until the unresponsive piece is solid, that's kind of the gate for him. And one thing that's still open - one scheduled case is through the VA, so the office is waiting on VA approval before moving forward.""
+The summary: ""Noted - The doctor waits for stable response before progressing, and a VA case awaits approval.""",,
+4f8bb63b255a35f5,_check,,"By the way, did you hear that Keytruda is making a big push in this territory? Their reps are all over Richmond, I keep running into them at the ASC.","The rep said: ""By the way, did you hear that Keytruda is making a big push in this territory? Their reps are all over Richmond, I keep running into them at the ASC.""
+The summary: ""Noted - a competing product's reps are frequently encountered in the local area.""",,
+3081951046af7006,_nothing_left,Before we wrap up - in July you logged patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?,"the coinsurance concern with the Medicare Advantage patients is still bubbling - the office hasn't really put that one to bed yet, it keeps coming up in the patient follow-up calls","The question: ""Before we wrap up - in July you logged patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""the coinsurance concern with the Medicare Advantage patients is still bubbling - the office hasn't really put that one to bed yet, it keeps coming up in the patient follow-up calls""
+
+Return the JSON.",,
+10f62d2bd4df20dd,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,there's nothing pending to schedule — the whole pipeline is just on hold for the moment.,"The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""there's nothing pending to schedule — the whole pipeline is just on hold for the moment.""
+
+Return the JSON.",,
+325694aae2094d7c,_check,,hold on a sec... ok so he's gonna skedule the 6th pashent for nex week and the 7th was just idenfied last week so the next ones ready to move but the newer one is still early in the offiss prosses,"The rep said: ""hold on a sec... ok so he's gonna skedule the 6th pashent for nex week and the 7th was just idenfied last week so the next ones ready to move but the newer one is still early in the offiss prosses""
+The summary: ""Noted - two patients are ready to move forward, but one is still early in the process.""",,
+10ac7c32047d76a6,about_item,,"the buy-and-bill process at the surgery center still isn't in place for INLEXZO, nothing set up there yet","The item on the account's file: ""no buy-and-bill process for INLEXZO at the surgery center yet""
+The rep said: ""the buy-and-bill process at the surgery center still isn't in place for INLEXZO, nothing set up there yet""
+
+Return the JSON.",,
+85d877ebd17e72c7,_makes_pointless,What is the specific access or approval blocker right now?,the device in the kit had a bent sterlet so we gotta swap it out before they do the hands on part,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the device in the kit had a bent sterlet so we gotta swap it out before they do the hands on part""",,
+d6d9bc45b6640b0c,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",he's got one possible INLEXZO candidate uh that's post BCG,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""he's got one possible INLEXZO candidate uh that's post BCG""",,
+f5b2a3d8dbe5d1d2,_check,,"Bottleneck right now is formulary approval review. won't commit to the calendar until that step is settled One possible INLEXZO patient for Dr. Patel, post BCG failure.","The rep said: ""Bottleneck right now is formulary approval review. won't commit to the calendar until that step is settled One possible INLEXZO patient for Dr. Patel, post BCG failure.""
+The summary: ""Noted - formulary approval review is the current bottleneck before committing to a timeline, with one possible patient identified.""",,
+297b0b6c13d58c44,_makes_pointless,"Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?",no new starts in the pipeline,"The question is about: why there is no candidate: no appropriate patients, or another blocker
+The question: ""Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?""
+The rep already said: ""no new starts in the pipeline""",,
+48f806a9110b3878,_check,,"Uh, wait - I don't think that happened here. We, um, we didn't have a Blue Cross prior authorization pending at this account. I mean, those first two patients were - they were approved, no auth issues at all. So I'm not sure where that came from.","The rep said: ""Uh, wait - I don't think that happened here. We, um, we didn't have a Blue Cross prior authorization pending at this account. I mean, those first two patients were - they were approved, no auth issues at all. So I'm not sure where that came from.""
+The summary: ""Noted - no Blue Cross prior authorization was pending at this account.""",,
+bbc5caf631349701,_makes_pointless,What changed since the earlier count?,the later patient clears the access step,"The question is about: which patient moves next and what is pending
+The question: ""What changed since the earlier count?""
+The rep already said: ""the later patient clears the access step""",,
+c90a64366648dbca,_check,,the other two are michael mercer and lawrence wiser he had a patient in the room he told to weight a few minutes so he could finish talking to me,"The rep said: ""the other two are michael mercer and lawrence wiser he had a patient in the room he told to weight a few minutes so he could finish talking to me""
+The summary: ""Noted - the doctor was with a patient and asked them to wait briefly.""",,
+c409bb38637d1140,_check,,He sticks with CIS - with or without the papillary component - after BCG. That's pretty much it for him.,"The rep said: ""He sticks with CIS - with or without the papillary component - after BCG. That's pretty much it for him.""
+The summary: ""Noted - the doctor continues using CIS treatment after BCG regardless of papillary component.""",,
+cbc73abe25c5acd4,_makes_pointless,"For that additional patient, are they post BCG failure or still on BCG?",The payer is holding firm on wanting that second BCG course documented before they'll approve.,"The question is about: the additional patient's BCG status
+The question: ""For that additional patient, are they post BCG failure or still on BCG?""
+The rep already said: ""The payer is holding firm on wanting that second BCG course documented before they'll approve.""",,
+b0022583675b230f,_check,,"Yeah, that's still the standing preference on file. He hasn't moved off it at all, just waiting on the surgical consult to come back before anything else gets discussed.","The rep said: ""Yeah, that's still the standing preference on file. He hasn't moved off it at all, just waiting on the surgical consult to come back before anything else gets discussed.""
+The summary: ""Noted - the patient still prefers the current treatment plan.""",,
+d87c598a2345d954,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,That was the gating item before the office would schedule.,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""That was the gating item before the office would schedule.""",,
+7269fe329bbbaa77,_nothing_left,Do you know the planned site location and what support the account may want once it is scheduled?,"That patient ended up opting for a radical cystectomy instead, so no INLEXZO insertion is on the books for this case.","The question: ""Do you know the planned site location and what support the account may want once it is scheduled?""
+What it asks for: TWO things: the planned site of the insertion, AND what day-of or preparation support the account wants (or that none is needed). 'Not known yet' for either counts as given
+The rep said: ""That patient ended up opting for a radical cystectomy instead, so no INLEXZO insertion is on the books for this case.""
+
+Return the JSON.",,
+06fe48fc230abd48,_check,,He's started 2 patients on INLEXZO so far getting the next case scheduled making sure the later patient clears the access step,"The rep said: ""He's started 2 patients on INLEXZO so far getting the next case scheduled making sure the later patient clears the access step""
+The summary: ""Noted - two patients started on INLEXZO, with the next case pending access clearance.""",,
+74409f65833bae86,_nothing_left,"Before we wrap up, one item on the account's file: cystoscopy slots booked about six weeks out. Any update on that from this visit?","Nothing new on the barrier side, honestly. Already went through access and training. But uh, the scheduling is still tight - cystoscopy slots are running around six weeks out at the office.","The question: ""Before we wrap up, one item on the account's file: cystoscopy slots booked about six weeks out. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Nothing new on the barrier side, honestly. Already went through access and training. But uh, the scheduling is still tight - cystoscopy slots are running around six weeks out at the office.""
+
+Return the JSON.",,
+5fca190add0703cf,_check,,He is delayed until the access step is resolved. He wants to move forward later this month if access clears.,"The rep said: ""He is delayed until the access step is resolved. He wants to move forward later this month if access clears.""
+The summary: ""the doctor is delayed and wants to move forward later this month if access clears""",,
+c98a5758bddedb7e,_check,,he has 5 identified and 3 already started on INLEXZO,"The rep said: ""he has 5 identified and 3 already started on INLEXZO""
+The summary: ""Noted - five identified patients, three already started on the treatment.""",,
+ebfd9630c39ace69,_check,,they expected to revisit scheduling the office is working through prior authorization the patient is post BCG failure,"The rep said: ""they expected to revisit scheduling the office is working through prior authorization the patient is post BCG failure""
+The summary: ""Noted - the office is handling prior authorization before rescheduling for a patient post-BCG failure.""",,
+62a3ecb288a002c8,_check,,"Okay so — honestly, he, uh, he leans on the FDA indication and the NCCN guidelines for BCG-unresponsive CIS. That's really his threshold. Look, I'm driving and I've got somewhere to be, can I call you back in a bit?","The rep said: ""Okay so — honestly, he, uh, he leans on the FDA indication and the NCCN guidelines for BCG-unresponsive CIS. That's really his threshold. Look, I'm driving and I've got somewhere to be, can I call you back in a bit?""
+The summary: ""Noted - the doctor relies on FDA and NCCN guidelines for BCG-unresponsive CIS.""",,
+b60fd8fb2103b8b8,_makes_pointless,What is the specific access or approval blocker right now?,"the doc had told a patient to hold off scheduling anything until they hear back from insurance, so that's separate, not something I'm asking you to wait on.","The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the doc had told a patient to hold off scheduling anything until they hear back from insurance, so that's separate, not something I'm asking you to wait on.""",,
+aa80bc296e3b34ad,_nothing_left,"Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?","No day-of support needed. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit. ... The 2nd patient came back okay, so that one is ready to go.","The question: ""Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""No day-of support needed. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit. ... The 2nd patient came back okay, so that one is ready to go.""
+
+Return the JSON.",,
+442e05c885544fc1,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,there's an insertion on the books,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""there's an insertion on the books""",,
+06ec97cda279b967,_check,,He said that step happens only after they are clear the patient is BCG-unresponsive,"The rep said: ""He said that step happens only after they are clear the patient is BCG-unresponsive""
+The summary: ""Noted - that step only follows once the patient is confirmed BCG-unresponsive.""",,
+2cc32008df10b460,about_item,,"Hold on, which item are you referring to exactly? I don't have anything on my notes about that.","The item on the account's file: ""patients worried about coinsurance on Medicare Advantage plans""
+The rep said: ""Hold on, which item are you referring to exactly? I don't have anything on my notes about that.""
+
+Return the JSON.",,
+303dc5746c3e1fea,_check,,Dr. Robert Rao and Dr. Eduardo Weiser.,"The rep said: ""Dr. Robert Rao and Dr. Eduardo Weiser.""
+The summary: ""Noted - the rep named two doctors.""",,
+62a6dd64d18d8afc,_check,,"Uh, no, wrong account actually.","The rep said: ""Uh, no, wrong account actually.""
+The summary: ""Noted - you meant a different account.""",,
+156628bd68aac6a3,_check,,"Hang on one sec, I had something scribbled down about that somewhere... let me flip back in my notebook real quick.","The rep said: ""Hang on one sec, I had something scribbled down about that somewhere... let me flip back in my notebook real quick.""
+The summary: ""Noted - You're flipping back in your notebook to find a previous note.""",,
+97e8f42fb548ce9b,_check,,"P&T approval is the main challenge. The committee review is still pending. Once that clears, they expected to revisit scheduling.","The rep said: ""P&T approval is the main challenge. The committee review is still pending. Once that clears, they expected to revisit scheduling.""
+The summary: ""Noted - P&T committee approval is the main delay before scheduling can be revisited.""",,
+b61244899837ea77,_check,,Dr. Michael Patel and Dr. Robert Weiser.,"The rep said: ""Dr. Michael Patel and Dr. Robert Weiser.""
+The summary: ""Noted - two doctors were mentioned.""",,
+74fbeef0eed04e2c,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?","Post-BCG unresponsive patients, that's really it","The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""Post-BCG unresponsive patients, that's really it""",,
+ef988ff06449ae29,_check,,it'll be in office examp room i don't have the exact date,"The rep said: ""it'll be in office examp room i don't have the exact date""
+The summary: ""Noted - the in-office exam will happen, but the exact date isn't known yet.""",,
+82f31a18dfd0eed7,_check,,"The insertion takes place at their ASC in Phoenix, and I believe the patient has one coming next week.","The rep said: ""The insertion takes place at their ASC in Phoenix, and I believe the patient has one coming next week.""
+The summary: ""Noted - the procedure is scheduled at the ASC.""",,
+36f7cd7b126c94b6,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,before there is a real procedure to schedule,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""before there is a real procedure to schedule""",,
+72e5b0efa5223581,_check,,"Hold up - what do you mean by site location exactly, the hospital itself or the OR suite?","The rep said: ""Hold up - what do you mean by site location exactly, the hospital itself or the OR suite?""
+The summary: ""Noted - the rep is asking to clarify whether the site is the hospital or the OR suite.""",,
+e272c152af8e705c,_nothing_left,Any barriers or delays to starting INLEXZO for the next patients?,"the 3rd patient ended up needing a TURBT instead, so she's off the table for now. And the 4th one, uh, Kim hasn't even approached them about INLEXZO yet, the conversation hasn't happened. So honestly there's nothing pending to track.","The question: ""Any barriers or delays to starting INLEXZO for the next patients?""
+What it asks for: whether anything is delaying or blocking the start of INLEXZO for the upcoming patients, and what (or that nothing is). A patient 'still confirming timing' is a status, not a barrier
+The rep said: ""the 3rd patient ended up needing a TURBT instead, so she's off the table for now. And the 4th one, uh, Kim hasn't even approached them about INLEXZO yet, the conversation hasn't happened. So honestly there's nothing pending to track.""
+
+Return the JSON.",,
+572f6190d872e01e,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they are scheduled to start soon if the team moves forward with INLEXZO.,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""they are scheduled to start soon if the team moves forward with INLEXZO.""",,
+e58c3e553d6f8cc8,_check,,the office was not ready to put anything on the calendar until that step is clearer,"The rep said: ""the office was not ready to put anything on the calendar until that step is clearer""
+The summary: ""the office was not ready to put anything on the calendar yet""",,
+e59606837f8734e1,_check,,"Doctor Weiser's existing patient had taken a short break after AEs, but has resumed INLEXZO without new issues. ... The current patient has resumed and is continuing therapy. The next dose is expected next week. ... No day-of support was requested, but the navigator asked for general AE management education. ... No separate access barrier was raised.","The rep said: ""Doctor Weiser's existing patient had taken a short break after AEs, but has resumed INLEXZO without new issues. ... The current patient has resumed and is continuing therapy. The next dose is expected next week. ... No day-of support was requested, but the navigator asked for general AE management education. ... No separate access barrier was raised.""
+The summary: ""no new symptoms, no access barrier, and no day-of support were raised for the upcoming dose""",,
+86251e09ecd1dd88,_check,,"Okay Aetna update - one of them actually came through, which is good. But the second one, still no word, just sitting there waiting. So half done I guess.","The rep said: ""Okay Aetna update - one of them actually came through, which is good. But the second one, still no word, just sitting there waiting. So half done I guess.""
+The summary: ""Noted - one Aetna claim was approved, the other is still pending.""",,
+a7f17b0323cc9ef4,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,Doctor Block said they are scheduled to start next week if the team moves forward with INLEXZO.,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""Doctor Block said they are scheduled to start next week if the team moves forward with INLEXZO.""",,
+c905903ef2cc5a65,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",for him it's usually radical cystectomy at that point,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""for him it's usually radical cystectomy at that point""",,
+f448ad2f6095a17b,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",no new candidates,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""no new candidates""",,
+22dda87ba9d90fd1,_check,,"They asked for a prep session using the anatomical model, mostly for the nursing team. The request was practical procedure preparation for the office team.","The rep said: ""They asked for a prep session using the anatomical model, mostly for the nursing team. The request was practical procedure preparation for the office team.""
+The summary: ""Noted - the practice requested a hands-on prep session using the anatomical model for the nursing and office teams.""",,
+7442aae7c9358aaa,_check,,six weeks is still kind of the working number on their end,"The rep said: ""six weeks is still kind of the working number on their end""
+The summary: ""Noted - the six-week timeframe remains the working estimate on their end.""",,
+962314efa89c7e46,_check,,"He should start scheduling the 2nd patient for next week. The next patient sounded ready to move, and the newer one is still earlier in the office process. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit.","The rep said: ""He should start scheduling the 2nd patient for next week. The next patient sounded ready to move, and the newer one is still earlier in the office process. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit.""
+The summary: ""the team is set for the insertion and the staff did not ask for additional prep""",,
+930cb80b79f76b68,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?","He sees INLEXZO fitting the labeled profile: BCG-unresponsive NMIBC with CIS, with or without papillary tumors.","The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""He sees INLEXZO fitting the labeled profile: BCG-unresponsive NMIBC with CIS, with or without papillary tumors.""",,
+24f2c78e5adcac3d,_check,,so the pair - sorry the payer they backed off on the BCG second course requirement so that's been resolved we got confirmation before the visit,"The rep said: ""so the pair - sorry the payer they backed off on the BCG second course requirement so that's been resolved we got confirmation before the visit""
+The summary: ""Noted - the payer no longer requires the second BCG course.""",,
+01ae3053d6a65ea2,_nothing_left,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?","He hasn't gone into the full patient criteria with me yet, you know, we're still early.","The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+What it asks for: how the doctor GENERALLY decides which patients are appropriate for INLEXZO, across the practice. Facts about today's individual patients do not give this
+The rep said: ""He hasn't gone into the full patient criteria with me yet, you know, we're still early.""
+
+Return the JSON.",,
+414086f517822a9c,_check,,"now I'm actually walking into my next account so I gotta run but let's pick this up next week, send me a note if anything pops up on coverage.","The rep said: ""now I'm actually walking into my next account so I gotta run but let's pick this up next week, send me a note if anything pops up on coverage.""
+The summary: ""Noted - you'll follow up next week after your account visit.""",,
+3be8ea3141a134d4,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,not ready to commit to anything on the calendar until that part's more clear,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""not ready to commit to anything on the calendar until that part's more clear""",,
+d3aed4a8f268ce3d,_check,,one moment... alright he's still and decided till coverage and cost are clearer wants to move forward later this month assuming access clears so that was the gating item before scheduling,"The rep said: ""one moment... alright he's still and decided till coverage and cost are clearer wants to move forward later this month assuming access clears so that was the gating item before scheduling""
+The summary: ""Noted - the doctor wants to revisit coverage and cost before moving forward.""",,
+bc8ee85a98166e2a,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,the doc told the patient to hold on starting until the staff finished a quick run-through of the insertion protocol,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""the doc told the patient to hold on starting until the staff finished a quick run-through of the insertion protocol""",,
+6500c7dee00e4750,_check,,"I did not meet with Dr. Adam Miranda on this date, but I did meet with Dr. William Shah. From what I understand, both insertion patients are proceeding as planned, and no separate access delay was raised for either one.","The rep said: ""I did not meet with Dr. Adam Miranda on this date, but I did meet with Dr. William Shah. From what I understand, both insertion patients are proceeding as planned, and no separate access delay was raised for either one.""
+The summary: ""Noted - a meeting was held with the doctor and both insertion patients are proceeding as planned.""",,
+d58f85699c0a0027,_check,,"The 7th patient still has not had prior authorization completed, so we do not know yet. The 6th patient came back okay, so that one is ready to go.","The rep said: ""The 7th patient still has not had prior authorization completed, so we do not know yet. The 6th patient came back okay, so that one is ready to go.""
+The summary: ""Noted - the 6th patient is cleared; the 7th patient's prior authorization is still pending.""",,
+3a0ef68e2620352e,_check,,"Now,","The rep said: ""Now,""
+The summary: ""Noted - moving on to the next point.""",,
+b9401fc0869d92fd,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",that new candidate is third BCG failure,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""that new candidate is third BCG failure""",,
+a876fb9cb32e86b9,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer.","The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer.""
+
+Return the JSON.",,
+d9ec15892c911ff7,_makes_pointless,What changed since the earlier count?,the next thing is scheduling the next case and making sure the later patient clears the access step so that's where we are,"The question is about: which patient moves next and what is pending
+The question: ""What changed since the earlier count?""
+The rep already said: ""the next thing is scheduling the next case and making sure the later patient clears the access step so that's where we are""",,
+f7b866d3f34fab74,_makes_pointless,What is the specific access or approval blocker right now?,"the thing is formulary review is the holdup right now, they're not gonna book anything until that's squared away","The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the thing is formulary review is the holdup right now, they're not gonna book anything until that's squared away""",,
+d9293667b28914fd,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,He wants to move forward after the approval comes through.,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""He wants to move forward after the approval comes through.""",,
+7053931c092a6ab6,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,Doc mentioned starting in maybe a couple weeks if they decide to go ahead,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""Doc mentioned starting in maybe a couple weeks if they decide to go ahead""",,
+9b1cd48c3cde8bc2,_check,,No day-of support needed. They said the team is set for the upcoming insertion. They said the workflow had already been covered with the team.,"The rep said: ""No day-of support needed. They said the team is set for the upcoming insertion. They said the workflow had already been covered with the team.""
+The summary: ""Noted - no day-of support needed; the team is prepared for the upcoming insertion.""",,
+8d1d429cfcba43ba,_check,,oh shoot no i actually totally forgot to circle back on that one ran out of time before i could ask about the blue cross authorization for those first two pay-shunts,"The rep said: ""oh shoot no i actually totally forgot to circle back on that one ran out of time before i could ask about the blue cross authorization for those first two pay-shunts""
+The summary: ""Noted - you didn't get a chance to ask about the Blue Cross authorization for those two patients.""",,
+15017c46511a9394,_check,,I didn't bring it up with the doctor. I asked the office manager on my way out and she said they're aware it needs to happen but haven't started the paperwork yet since they haven't had a case over there.,"The rep said: ""I didn't bring it up with the doctor. I asked the office manager on my way out and she said they're aware it needs to happen but haven't started the paperwork yet since they haven't had a case over there.""
+The summary: ""Noted - the office manager acknowledged the need but hasn't started the paperwork due to no prior case.""",,
+9e64abc5f4723aa9,_nothing_left,Before we wrap up - in August you logged Medicaid coverage for INLEXZO coming back unclear. Any update on that from this visit?,Medicaid coverage for INLEXZO is still coming back unclear on the account. Not sure yet if that's gonna slow anything down.,"The question: ""Before we wrap up - in August you logged Medicaid coverage for INLEXZO coming back unclear. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Medicaid coverage for INLEXZO is still coming back unclear on the account. Not sure yet if that's gonna slow anything down.""
+
+Return the JSON.",,
+64d9ce5b3bb3eb1c,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they were not ready to put anything on the calendar until that step is clearer,"The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""they were not ready to put anything on the calendar until that step is clearer""
+
+Return the JSON.",,
+a725f3b5d050b2b8,about_item,,"They asked for a prep session using the anatomical model, mostly for the nursing team. They wanted the staff comfortable with the insertion and removal steps before the procedure.","The item on the account's file: ""the nursing team still needing insertion and removal training""
+The rep said: ""They asked for a prep session using the anatomical model, mostly for the nursing team. They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+
+Return the JSON.",,
+3718644d6c6f8ee7,_check,,"They asked about anatomical model, instructions for use, access, affordability, and general AE management. They wanted a short workflow review so the team knows what to expect.","The rep said: ""They asked about anatomical model, instructions for use, access, affordability, and general AE management. They wanted a short workflow review so the team knows what to expect.""
+The summary: ""Noted - they need a short workflow review covering model use, access, costs, and management.""",,
+991e61b82a506969,_check,,"No, that one I have to push back on. Aetna prior auths have never come up at this account. I don't know where that note came from but it's not what we discussed today.","The rep said: ""No, that one I have to push back on. Aetna prior auths have never come up at this account. I don't know where that note came from but it's not what we discussed today.""
+The summary: ""Noted - prior auths weren't part of today's discussion.""",,
+b6147dd5ac24016f,_check,,the patient actually transferred to another yourologist so there's no upcoming insertion on the books,"The rep said: ""the patient actually transferred to another yourologist so there's no upcoming insertion on the books""
+The summary: ""there is no upcoming insertion since the patient transferred to another urologist""",,
+2851613e68008d31,_check,,Doctor Kim said they are starting in a couple of weeks if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.,"The rep said: ""Doctor Kim said they are starting in a couple of weeks if the team moves forward with INLEXZO. ... The office sounded like they are moving ahead once the scheduling is locked.""
+The summary: ""the office is moving ahead once the scheduling is locked""",,
+be132d8ad1d1fcbc,_check,,"The patient is working through deductible and payment timing, so affordability is the practical barrier. ... They would like day-of support once the insertion date is locked. They wanted the staff comfortable with the insertion and removal steps before the procedure.","The rep said: ""The patient is working through deductible and payment timing, so affordability is the practical barrier. ... They would like day-of support once the insertion date is locked. They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+The summary: ""affordability is the practical barrier and the office wants staff comfortable with the insertion""",,
+6ddbc590c1f2008d,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",the office wasn't ready to put anything on the calendar until that step clears,"The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""the office wasn't ready to put anything on the calendar until that step clears""",,
+6d86714101a17fe9,_makes_pointless,"Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?",He paused everything after talking to his partner about the TURBT scheduling conflict.,"The question is about: why there is no candidate: no appropriate patients, or another blocker
+The question: ""Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?""
+The rep already said: ""He paused everything after talking to his partner about the TURBT scheduling conflict.""",,
+1991226a63687028,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",no BCG-unresponsive CIS patient in the queue,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""no BCG-unresponsive CIS patient in the queue""",,
+bbd11157d0c51f99,_check,,"Uh, sorry no, I didn't see Dr. Miranda. The doctor I actually sat down with was Dr. Chen.","The rep said: ""Uh, sorry no, I didn't see Dr. Miranda. The doctor I actually sat down with was Dr. Chen.""
+The summary: ""Noted - the visit was with the doctor, not the other one.""",,
+4f79772793a902b6,_check,,"Doctor Mercer's existing patient had taken a short break after AEs, but has resumed INLEXZO without new issues. any other possible patients are not confirmed candidates yet any other possible patients are not confirmed candidates yet","The rep said: ""Doctor Mercer's existing patient had taken a short break after AEs, but has resumed INLEXZO without new issues. any other possible patients are not confirmed candidates yet any other possible patients are not confirmed candidates yet""
+The summary: ""Noted - the doctor has resumed treatment without new issues after the prior side effects.""",,
+e9530a442660fddd,_check,,P&T approval is the main challenge. The committee review is still pending. That was the gating item before the office would schedule. ... Prep support is needed for the office staff before they move ahead. They wanted the staff comfortable with the insertion and removal steps before the procedure.,"The rep said: ""P&T approval is the main challenge. The committee review is still pending. That was the gating item before the office would schedule. ... Prep support is needed for the office staff before they move ahead. They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+The summary: ""P&T approval and staff prep are the main challenges""",,
+88c42d2496a074ab,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,the patient's on the every three week dosing right now,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""the patient's on the every three week dosing right now""",,
+3f812cae9efb267f,_nothing_left,"Before we wrap up, one item on the account's file: the VA pharmacy unable to order until the national formulary listing. Any update on that from this visit?","The one thing still outstanding, and I don't think we've covered this yet, is the VA pharmacy situation. They're unable to order until the national formulary listing happens, so that's kind of the loose end I'd keep an eye on going forward.","The question: ""Before we wrap up, one item on the account's file: the VA pharmacy unable to order until the national formulary listing. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""The one thing still outstanding, and I don't think we've covered this yet, is the VA pharmacy situation. They're unable to order until the national formulary listing happens, so that's kind of the loose end I'd keep an eye on going forward.""
+
+Return the JSON.",,
+bd0b59c36dddc3a1,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,before they kick off next week,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""before they kick off next week""",,
+26ace62dc6696486,_nothing_left,Before we wrap up - in June you logged the Aetna prior authorization delays. Any update on that from this visit?,what do you mene by the pryor auth delays i never put that in the file,"The question: ""Before we wrap up - in June you logged the Aetna prior authorization delays. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""what do you mene by the pryor auth delays i never put that in the file""
+
+Return the JSON.",,
+2edfed0666799104,_makes_pointless,"Is that current patient continuing INLEXZO as planned, or is anything still on hold?",the patient actually transferred to another yourologist so there's no upcoming insertion on the books,"The question is about: whether the current patient is continuing as planned or on hold
+The question: ""Is that current patient continuing INLEXZO as planned, or is anything still on hold?""
+The rep already said: ""the patient actually transferred to another yourologist so there's no upcoming insertion on the books""",,
+34f1fc7ff2f1455d,_check,,uh yeah the payer thing is still kind of penning i think they're still waiting on something but i didn't get a firm update this time,"The rep said: ""uh yeah the payer thing is still kind of penning i think they're still waiting on something but i didn't get a firm update this time""
+The summary: ""Noted - the payer issue remains unresolved, with no firm update provided.""",,
+1dd53d6e338fe47f,_check,,Lack of candidates is only affecting new starts.,"The rep said: ""Lack of candidates is only affecting new starts.""
+The summary: ""Noted - the candidate shortage is impacting only new patient starts.""",,
+2b114cc9bcf33898,_check,,they haven't confirmed the bcg unresponsive status yet he wants the navigator and the office manager kind of prepped in case somebody fits the indic ation later,"The rep said: ""they haven't confirmed the bcg unresponsive status yet he wants the navigator and the office manager kind of prepped in case somebody fits the indic ation later""
+The summary: ""Noted - the office is preparing staff in case a patient later meets the indication.""",,
+894d12bf83a0dcae,_makes_pointless,What changed since the earlier count?,"3 of them, yeah 3 patients, have already started. They're on it now.","The question is about: which patient moves next and what is pending
+The question: ""What changed since the earlier count?""
+The rep already said: ""3 of them, yeah 3 patients, have already started. They're on it now.""",,
+ac55d6548d8e2b93,_check,,yeah um i talked to the nurse navigator about that she said the training is still on hold they haven't gotten the model kit yet she said she'd loop back when she has a date set,"The rep said: ""yeah um i talked to the nurse navigator about that she said the training is still on hold they haven't gotten the model kit yet she said she'd loop back when she has a date set""
+The summary: ""Noted: training remains on hold pending the model kit's arrival.""",,
+ceb96df37fef09af,_makes_pointless,What support is needed day-of or to prepare the account?,they did want an anatomical demo with the team before the case,"The question is about: day-of or prep support needed
+The question: ""What support is needed day-of or to prepare the account?""
+The rep already said: ""they did want an anatomical demo with the team before the case""",,
+b18f65b1ef590c98,_check,,for him it's usually radical cystectomy at that point,"The rep said: ""for him it's usually radical cystectomy at that point""
+The summary: ""Noted - surgery is typically the next step.""",,
+5fe7e57d527d2d31,_check,,"Yeah, one's on the books actually. The MA asked me to hold on for a sec because she's still rooming the patient. So I gotta wrap this up pretty quick.","The rep said: ""Yeah, one's on the books actually. The MA asked me to hold on for a sec because she's still rooming the patient. So I gotta wrap this up pretty quick.""
+The summary: ""Noted - the MA is still rooming the patient, so the visit must be brief.""",,
+4081cfdf35d3267e,_check,,I do not know of new patient opportunities for Doctor Patel. He does not have a patient he is considering at this time. ... He said he does not have any eligible patients at the moment.,"The rep said: ""I do not know of new patient opportunities for Doctor Patel. He does not have a patient he is considering at this time. ... He said he does not have any eligible patients at the moment.""
+The summary: ""the doctor has no eligible patients or new opportunities at the moment""",,
+6f6b2de7b3cdc887,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,the third patient he's looking to schedule in like two weeks,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""the third patient he's looking to schedule in like two weeks""",,
+cc94fc6e50b4ed97,_check,,"coverage questions is the main hurdle one potential candidate, post-BCG","The rep said: ""coverage questions is the main hurdle one potential candidate, post-BCG""
+The summary: ""Noted - coverage questions remain a barrier for a post-BCG candidate.""",,
+8e17430fe43964a4,_check,,"The 3rd patient still has not had prior authorization completed, so we don't know yet. The 2nd patient came back okay, so that one is ready to go.","The rep said: ""The 3rd patient still has not had prior authorization completed, so we don't know yet. The 2nd patient came back okay, so that one is ready to go.""
+The summary: ""Noted - a patient's prior authorization is still pending, while another has cleared and is ready to proceed.""",,
+5ad9445bfe3cac48,_nothing_left,"Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?",no new patients are being considered right now. ... any other possible patients are not confirmed candidates yet.,"The question: ""Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?""
+What it asks for: whether the doctor mentioned any OTHER possible patients besides those on treatment, and if so whether they are still on BCG or post BCG failure
+The rep said: ""no new patients are being considered right now. ... any other possible patients are not confirmed candidates yet.""
+
+Return the JSON.",,
+10f3d75c0b04783d,_check,,"He talked through it like an active start discussion, not just a product reminder. The next items were scheduling the next case and making sure the later patient clears the access step.","The rep said: ""He talked through it like an active start discussion, not just a product reminder. The next items were scheduling the next case and making sure the later patient clears the access step.""
+The summary: ""a next case is being scheduled while a later patient still needs to clear access""",,
+ca97a5970cb6a578,_check,,the office was not ready to put anything on the calendar until that step is clearer,"The rep said: ""the office was not ready to put anything on the calendar until that step is clearer""
+The summary: ""nothing is on the calendar yet""",,
+fbdb07d9c64b398c,_check,,The office sounded like they're moving ahead once the scheduling is locked.,"The rep said: ""The office sounded like they're moving ahead once the scheduling is locked.""
+The summary: ""Noted - the office is ready to proceed once scheduling is confirmed.""",,
+7e05e0a01ea4952f,_check,,"One of those patients was put on hold for a three week break because of discomfort and an AE-type concern, but the patient has resumed therapy. ... Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted a short workflow review so the team knows what to expect.","The rep said: ""One of those patients was put on hold for a three week break because of discomfort and an AE-type concern, but the patient has resumed therapy. ... Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted a short workflow review so the team knows what to expect.""
+The summary: ""the patient resumed after an AE, nothing is blocking, and workflow review was requested""",,
+11bd00bb017f41a7,_check,,"the HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer","The rep said: ""the HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer""
+The summary: ""the HCP sounded interested but the office would not schedule yet""",,
+698140116f557a77,_check,,"2 patients already started INLEXZO. Currently, Doctor Patel has 4 patients - actually 5 identified now.","The rep said: ""2 patients already started INLEXZO. Currently, Doctor Patel has 4 patients - actually 5 identified now.""
+The summary: ""Noted - 2 patients have already started the treatment, and the doctor now has 5 identified patients.""",,
+6b1be4437808ab8c,about_item,,Buy-and-bill wasn't part of what we actually discussed today,"The item on the account's file: ""no buy-and-bill process for INLEXZO at the surgery center yet""
+The rep said: ""Buy-and-bill wasn't part of what we actually discussed today""
+
+Return the JSON.",,
+e85808381adc8ce0,_rules_out,,a maintenance phase on INLEXZO,"The question presumes: the rep said 'maintenance' WITHOUT making clear of which treatment - 'INLEXZO maintenance' or 'BCG maintenance' said outright leaves nothing to clarify
+The rep said: ""a maintenance phase on INLEXZO""
+
+Return the JSON.",,
+6829be471a3a15be,_check,,"They are not confirmed BCG-unresponsive yet. They're still earlier in the pathway, so the account was mainly planning ahead.","The rep said: ""They are not confirmed BCG-unresponsive yet. They're still earlier in the pathway, so the account was mainly planning ahead.""
+The summary: ""the account was mainly planning ahead with no eligible patient yet""",,
+e93f86f3fb8c297b,_makes_pointless,What is the specific access or approval blocker right now?,coverage change is the blocker that's what's keeping them from scheduling,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""coverage change is the blocker that's what's keeping them from scheduling""",,
+e5bf71c6c1a2b8d6,_check,,"Before I get into that — what do you have captured so far? Like give me a quick recap of the whole conversation, I wanna make sure nothing's missing.","The rep said: ""Before I get into that — what do you have captured so far? Like give me a quick recap of the whole conversation, I wanna make sure nothing's missing.""
+The summary: ""Noted - you'd like a recap of the conversation so far.""",,
+3220f34397e8fd12,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,the next one is being worked through scheduling,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""the next one is being worked through scheduling""",,
+26905d2d543352cc,_check,,the front desk nurse asked me to hang on until coverage gets sorted so we're kind of in limbo till then,"The rep said: ""the front desk nurse asked me to hang on until coverage gets sorted so we're kind of in limbo till then""
+The summary: ""Noted - the practice is waiting for insurance coverage to be sorted.""",,
+4032a85a2a27ef92,_nothing_left,"Before we wrap up, one item on the account's file: a preference for cystectomy in fit patients. Any update on that from the doctor?","he still leans toward cystectomy for his fit patients, that's basically his go-to. Haven't really gotten him to budge on that yet.","The question: ""Before we wrap up, one item on the account's file: a preference for cystectomy in fit patients. Any update on that from the doctor?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""he still leans toward cystectomy for his fit patients, that's basically his go-to. Haven't really gotten him to budge on that yet.""
+
+Return the JSON.",,
+2bef7b5abaf34c28,_nothing_left,"Before we wrap up, one item on the account's file: the nursing team still needing insertion and removal training. Any update on that from the doctor?",They have already covered the workflow and do not need support that day. The staff did not ask for additional prep during this visit.,"The question: ""Before we wrap up, one item on the account's file: the nursing team still needing insertion and removal training. Any update on that from the doctor?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""They have already covered the workflow and do not need support that day. The staff did not ask for additional prep during this visit.""
+
+Return the JSON.",,
+395adc4c5306593a,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,getting it about every three weeks,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""getting it about every three weeks""",,
+8018e454ca421c12,_check,,"No, that wasn't this account, not with Doctor Mercer. We haven't seen that come up at all on the payer side.","The rep said: ""No, that wasn't this account, not with Doctor Mercer. We haven't seen that come up at all on the payer side.""
+The summary: ""Noted - the issue has not appeared on the payer side for the doctor.""",,
+768b4c74f5bc215e,_check,,"He described it simply as patients with the correct indication after BCG, not broader use. He was talking about the appropriate post-BCG patient, not a wider patient group.","The rep said: ""He described it simply as patients with the correct indication after BCG, not broader use. He was talking about the appropriate post-BCG patient, not a wider patient group.""
+The summary: ""Noted - the doctor specifies use only for appropriate post-BCG patients, not a wider group.""",,
+0c6c03be6f3ce840,_check,,"Yeah, he stuck pretty close to the label - just said he goes by the indication and the NCCN guidance when he's picking patients, didn't really get into a broader profile. Listen, I'm literally pulling into the next account so I gotta run, but I'll shoot you a recap later.","The rep said: ""Yeah, he stuck pretty close to the label - just said he goes by the indication and the NCCN guidance when he's picking patients, didn't really get into a broader profile. Listen, I'm literally pulling into the next account so I gotta run, but I'll shoot you a recap later.""
+The summary: ""Noted - the doctor selects patients strictly by indication and NCCN guidance.""",,
+7187b05420e09141,_check,,the by an bill at the ask still isn't set up so that's still outstanding,"The rep said: ""the by an bill at the ask still isn't set up so that's still outstanding""
+The summary: ""buy-and-bill at the surgery center is still not set up""",,
+11c8cbe301990e6b,_check,,The other two physicians in the group each recently identified a patient. One has a patient with two insertions; the other just did their first insertion. That was account-level context rather than a new patient for Doctor Miranda.,"The rep said: ""The other two physicians in the group each recently identified a patient. One has a patient with two insertions; the other just did their first insertion. That was account-level context rather than a new patient for Doctor Miranda.""
+The summary: ""Noted - two other physicians in the group recently performed insertions, separate from a new patient for the doctor.""",,
+15e51ccf95f8f1c7,_check,,Yes. They want day-of account support because this will be one of their earlier insertions.,"The rep said: ""Yes. They want day-of account support because this will be one of their earlier insertions.""
+The summary: ""they want day-of account support for the upcoming insertion""",,
+c27aec759da88198,_check,,"They don't want full day-of coverage, but yes, he asked for an anatomy demo with his staff beforehand. BCG-unresponsive NMIBC patients with CIS","The rep said: ""They don't want full day-of coverage, but yes, he asked for an anatomy demo with his staff beforehand. BCG-unresponsive NMIBC patients with CIS""
+The summary: ""Noted - they declined full day-of coverage but requested a prior anatomy demo for the staff.""",,
+69ed18ea5e465ecd,_makes_pointless,What support is needed day-of or to prepare the account?,The account asked for a staff in-service on workflow and instructions for use before the insertion.,"The question is about: day-of or prep support needed
+The question: ""What support is needed day-of or to prepare the account?""
+The rep already said: ""The account asked for a staff in-service on workflow and instructions for use before the insertion.""",,
+51e619b3e2c91ed6,_makes_pointless,"Is that current patient continuing INLEXZO as planned, or is anything still on hold?",we ended up holding off doctor wiser decided to just monitor him instead so there's no upcoming dose to plan around,"The question is about: whether the current patient is continuing as planned or on hold
+The question: ""Is that current patient continuing INLEXZO as planned, or is anything still on hold?""
+The rep already said: ""we ended up holding off doctor wiser decided to just monitor him instead so there's no upcoming dose to plan around""",,
+4c0c7515e8d81af0,_makes_pointless,"For that additional patient, are they post BCG failure or still on BCG?",the extra patient doctor mentioned is third BCG failure,"The question is about: the additional patient's BCG status
+The question: ""For that additional patient, are they post BCG failure or still on BCG?""
+The rep already said: ""the extra patient doctor mentioned is third BCG failure""",,
+0d7d00b012ec4280,_nothing_left,"Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?","no separate access delay was raised for either one ... no prior auth, no shipment issues, no training concerns. Nothing beyond what we already covered.","The question: ""Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?""
+What it asks for: any challenge that could affect upcoming procedures at the account: prior authorization, coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""no separate access delay was raised for either one ... no prior auth, no shipment issues, no training concerns. Nothing beyond what we already covered.""
+
+Return the JSON.",,
+6c434cb9bcd2ffed,_check,,"Umm, no - I don't think that was ever a real issue here. Like, at this account, I never logged a Blue Cross prior auth pending. Maybe somebody entered it under the wrong location? Raleigh never flagged payer issues, just the access and the staff training. You might want to clean that one up.","The rep said: ""Umm, no - I don't think that was ever a real issue here. Like, at this account, I never logged a Blue Cross prior auth pending. Maybe somebody entered it under the wrong location? Raleigh never flagged payer issues, just the access and the staff training. You might want to clean that one up.""
+The summary: ""Noted - no Blue Cross prior auth issue was logged at the Raleigh account.""",,
+df3ad583c71a6698,_nothing_left,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",But the other patient is still pending until the November P&T vote. So we're kind of halfway there.,"The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+What it asks for: the doctor's decision for the identified patient, as one of: proceeding with INLEXZO, delaying, not starting, still undecided
+The rep said: ""But the other patient is still pending until the November P&T vote. So we're kind of halfway there.""
+
+Return the JSON.",,
+dd7bf58b98af5d27,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"He's undecided at this point, wants to move ahead later this month if things line up.","The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""He's undecided at this point, wants to move ahead later this month if things line up.""
+
+Return the JSON.",,
+2af0e4584a124bb1,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they said they would revisit scheduling,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""they said they would revisit scheduling""",,
+3ec40b0c5299829a,_check,,"Wait, who logged that? Because I don't remember putting that on the file myself, and I want to make sure we're looking at the right thing before I answer.","The rep said: ""Wait, who logged that? Because I don't remember putting that on the file myself, and I want to make sure we're looking at the right thing before I answer.""
+The summary: ""Noted - you're unsure who added that note and want to verify the file before responding.""",,
+4f4e41932126f6fd,_rules_out,,He's got one patient already on INLEXZO in maintenance,"The question presumes: the rep said 'maintenance' WITHOUT making clear of which treatment - 'INLEXZO maintenance' or 'BCG maintenance' said outright leaves nothing to clarify
+The rep said: ""He's got one patient already on INLEXZO in maintenance""
+
+Return the JSON.",,
+6629e17da3355830,_check,,"They specifically asked for help on staff workflow, the anatomical demo, the ordering steps, and general AE management. The whole goal was to get the team comfortable with insertion and removal ahead of any potential procedure.","The rep said: ""They specifically asked for help on staff workflow, the anatomical demo, the ordering steps, and general AE management. The whole goal was to get the team comfortable with insertion and removal ahead of any potential procedure.""
+The summary: ""they need help on workflow, ordering steps, and insertion or removal""",,
+83d375132c7e7ba7,_rules_out,,He does not have a patient he is considering at this time.,"The question presumes: there is a patient for whom an insertion could be scheduled, and the doctor has not decided against INLEXZO
+The rep said: ""He does not have a patient he is considering at this time.""
+
+Return the JSON.",,
+e111a1b4a1464754,_check,,so the practical barrier is the deductable for the patient affordability really the front desk asked me to hold off and the doc told the patient to wait until they hear back on the payment plan,"The rep said: ""so the practical barrier is the deductable for the patient affordability really the front desk asked me to hold off and the doc told the patient to wait until they hear back on the payment plan""
+The summary: ""Noted - The doctor advised waiting on a payment plan due to the deductible barrier.""",,
+aaeb100a4a104627,_check,,Could you repeat that? I'm not sure I caught the question — was that about the P&T thing we already mentioned?,"The rep said: ""Could you repeat that? I'm not sure I caught the question — was that about the P&T thing we already mentioned?""
+The summary: ""Noted - clarification needed on a previously mentioned P&T topic.""",,
+28649d885a764d46,_makes_pointless,Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?,the reimbursement piece has been a real headache for them with the j code changes and all those payer denials they've been getting lately on the prior off side,"The question is about: barriers or delays for the upcoming patients
+The question: ""Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?""
+The rep already said: ""the reimbursement piece has been a real headache for them with the j code changes and all those payer denials they've been getting lately on the prior off side""",,
+ce1ba930ff1a998e,_check,,"Actually can you gimme a minute, I'm trying to find where I wrote the update on the coinsurance concerns... hang on.","The rep said: ""Actually can you gimme a minute, I'm trying to find where I wrote the update on the coinsurance concerns... hang on.""
+The summary: ""Noted - You're looking for your notes on the coinsurance concerns.""",,
+d99c6ea62bed2d9c,_says_fact,,"The 7th patient still has not had prior authorization completed, so we don't know yet.","Quoted words: ""The 7th patient still has not had prior authorization completed, so we don't know yet.""",,
+82306db2b50c3eaf,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,they are starting in a couple of weeks if the team moves forward with INLEXZO,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""they are starting in a couple of weeks if the team moves forward with INLEXZO""",,
+ab59523d6d1f85e5,_check,,patient moved out of state last month so they are not coming back to the practice for follow up,"The rep said: ""patient moved out of state last month so they are not coming back to the practice for follow up""
+The summary: ""Noted - the patient moved out of state and won't return for follow-up.""",,
+f09e6aaae9398ca9,_check,,one moment... ok so the 6th pashent he should be skeduling for nex week and the 7th was just identified last week so the next ones ready to go but the newer one is still earlier on in the offiss prosses,"The rep said: ""one moment... ok so the 6th pashent he should be skeduling for nex week and the 7th was just identified last week so the next ones ready to go but the newer one is still earlier on in the offiss prosses""
+The summary: ""Noted - the sixth patient is scheduled for next week, and the seventh is still early in the office process.""",,
+56db2e190e12b9e2,_check,,the 4th patient ended up going to a cystectomy instead,"The rep said: ""the 4th patient ended up going to a cystectomy instead""
+The summary: ""Noted - the fourth patient had a cystectomy instead.""",,
+b5ea7b44aeebdd95,_check,,"He described it simply as patients with the correct indication after BCG, not broader use. He tied that back to BCG-unresponsive CIS, with or without papillary tumors.","The rep said: ""He described it simply as patients with the correct indication after BCG, not broader use. He tied that back to BCG-unresponsive CIS, with or without papillary tumors.""
+The summary: ""Noted - the product is for patients with the correct indication after BCG, specifically BCG-unresponsive CIS.""",,
+ce416157099101ac,_makes_pointless,"For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?","the 6th patient, after his wife talked him out of it, just declined and is doing surveillance with Patel instead. And the 7th one — Patel pulled him back into the queue because he's got some comorbidities he wants to clear first.","The question is about: how those physicians' patients are proceeding
+The question: ""For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?""
+The rep already said: ""the 6th patient, after his wife talked him out of it, just declined and is doing surveillance with Patel instead. And the 7th one — Patel pulled him back into the queue because he's got some comorbidities he wants to clear first.""",,
+87e2a91106585f8b,_nothing_left,"Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?","He's basically done with it for now. No new candidates in the pipeline, the current patient isn't continuing either, so honestly there's nothing more to discuss on criteria going forward.","The question: ""Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""He's basically done with it for now. No new candidates in the pipeline, the current patient isn't continuing either, so honestly there's nothing more to discuss on criteria going forward.""
+
+Return the JSON.",,
+071bfd176a2726ef,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,That was the gating item before the office would schedule ... once that sorts out they plan to look at scheduling again,"The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""That was the gating item before the office would schedule ... once that sorts out they plan to look at scheduling again""
+
+Return the JSON.",,
+a73eaf5a2dc6b3db,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,once thats sorted they expect to get back on the books,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""once thats sorted they expect to get back on the books""",,
+8dc5c73d8e874f64,_check,,the office was not ready to put anything on the calendar until that step is clearer ... they're kinda stuck waiting on coverage to clear before they'll put anything on the books,"The rep said: ""the office was not ready to put anything on the calendar until that step is clearer ... they're kinda stuck waiting on coverage to clear before they'll put anything on the books""
+The summary: ""the office is not ready to put anything on the calendar until access clears""",,
+542d750f4f26e5e5,_check,,"Which visit are you asking about, though? I've had a couple of conversations with him this week and I don't want to mix them up.","The rep said: ""Which visit are you asking about, though? I've had a couple of conversations with him this week and I don't want to mix them up.""
+The summary: ""Noted - there have been several conversations this week with potential confusion.""",,
+366415d10a65099d,_check,,"He tied that back to BCG-unresponsive CIS, with or without papillary tumors","The rep said: ""He tied that back to BCG-unresponsive CIS, with or without papillary tumors""
+The summary: ""Noted - the doctor linked it to BCG-unresponsive CIS, with or without papillary tumors.""",,
+c87cc689416d2f3c,_check,,wait what do you mean by that sorry i'm not sure what your referring to,"The rep said: ""wait what do you mean by that sorry i'm not sure what your referring to""
+The summary: ""Noted - the rep is confused and asked for clarification.""",,
+e067288680c1abd1,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?","he's got one patient on his radar who failed BCG, kinda the classic NMIBC BCG-unresponsive type","The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""he's got one patient on his radar who failed BCG, kinda the classic NMIBC BCG-unresponsive type""",,
+654cb1cc470148da,about_item,,nothing new to flag on that front coverage and shipping are fine we already covered it and the cystoscopy slots they're working with are about six weeks out which is what they expected,"The item on the account's file: ""cystoscopy slots booked about six weeks out""
+The rep said: ""nothing new to flag on that front coverage and shipping are fine we already covered it and the cystoscopy slots they're working with are about six weeks out which is what they expected""
+
+Return the JSON.",,
+247a83b37c431ce3,_check,,"had taken a short break after AEs, but has resumed INLEXZO without new issues any other possible patients are not confirmed candidates yet any other possible patients are not confirmed candidates yet","The rep said: ""had taken a short break after AEs, but has resumed INLEXZO without new issues any other possible patients are not confirmed candidates yet any other possible patients are not confirmed candidates yet""
+The summary: ""Noted - the rep took a short break after side effects but has resumed INLEXZO without new issues.""",,
+38e536efe26f7e32,_makes_pointless,What support is needed day-of or to prepare the account?,they wanted a short review so the team nose what's coming,"The question is about: day-of or prep support needed
+The question: ""What support is needed day-of or to prepare the account?""
+The rep already said: ""they wanted a short review so the team nose what's coming""",,
+44a741e6d131cfbf,_check,,Doctor Shah said they are scheduled to start soon if the team moves forward with INLEXZO.,"The rep said: ""Doctor Shah said they are scheduled to start soon if the team moves forward with INLEXZO.""
+The summary: ""the additional patient is scheduled to start soon if the team moves forward""",,
+360262b55b47bf13,_check,,one of the trays didn't have it in there so I had to pull one from another shipment,"The rep said: ""one of the trays didn't have it in there so I had to pull one from another shipment""
+The summary: ""one tray was missing the sterile sleeve and you had to pull from another shipment""",,
+3a1192b2f645103b,_check,,"Hey listen, I only got like two minutes before my next stop so keep it quick - basically the blocker was workflow stuff. They just want a short workflow review so their team knows what to expect.","The rep said: ""Hey listen, I only got like two minutes before my next stop so keep it quick - basically the blocker was workflow stuff. They just want a short workflow review so their team knows what to expect.""
+The summary: ""Noted - the blocker was workflow clarity, and the team wants a brief review.""",,
+3bfc1883dd0bb4f2,_makes_pointless,"For that additional patient, are they post BCG failure or still on BCG?","BCG-unresponsive CIS folks, all of 'em.","The question is about: the additional patient's BCG status
+The question: ""For that additional patient, are they post BCG failure or still on BCG?""
+The rep already said: ""BCG-unresponsive CIS folks, all of 'em.""",,
+c4cecaffac75a516,_makes_pointless,"Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?","It was really just that one patient, no other candidates came up today.","The question is about: why there is no candidate: no appropriate patients, or another blocker
+The question: ""Since there is no confirmed INLEXZO candidate right now, is the barrier mainly lack of appropriate patients, or did the doctor raise another blocker?""
+The rep already said: ""It was really just that one patient, no other candidates came up today.""",,
+d5d9ab1cf93e7a9c,about_item,,"the demo and staff training are already complete, so they said the workflow was already covered with the team","The item on the account's file: ""the nursing team still needing insertion and removal training""
+The rep said: ""the demo and staff training are already complete, so they said the workflow was already covered with the team""
+
+Return the JSON.",,
+eac57f01e327c74c,_makes_pointless,What is the specific access or approval blocker right now?,the packagin showed up all crushed so waiting on a replacement,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the packagin showed up all crushed so waiting on a replacement""",,
+9ee7934da9a038ba,_check,,The patient is post BCG failure,"The rep said: ""The patient is post BCG failure""
+The summary: ""Noted - the patient has not responded to prior BCG treatment.""",,
+bf617ae5f364a88f,_check,,"The barrier was mostly workflow-related. The request was practical procedure preparation for the office team. ... The 3rd patient still has not had benefits verification completed, so we do not know yet. The 2nd patient came back okay, so that one is ready to go. ... Wait, let me back up. I had those mixed up - the one with benefits verification still pending is the 2nd patient, not the 3rd. The 3rd one actually came back fine. ... No day-of support needed. They said the team is set for the upcoming insertion, and they didn't ask for extra prep on this visit.","The rep said: ""The barrier was mostly workflow-related. The request was practical procedure preparation for the office team. ... The 3rd patient still has not had benefits verification completed, so we do not know yet. The 2nd patient came back okay, so that one is ready to go. ... Wait, let me back up. I had those mixed up - the one with benefits verification still pending is the 2nd patient, not the 3rd. The 3rd one actually came back fine. ... No day-of support needed. They said the team is set for the upcoming insertion, and they didn't ask for extra prep on this visit.""
+The summary: ""the next patient has benefits verification still pending with a workflow preparation request""",,
+1bbbe216f5e8c590,_check,,I don't know the exact date. It will occur at their ASC in Richmond.,"The rep said: ""I don't know the exact date. It will occur at their ASC in Richmond.""
+The summary: ""Noted - The procedure date is not yet set but will occur at the ASC in Richmond.""",,
+a8b0e9b8f4abbdce,_check,,"He did not give a long profile; he said he uses the indication and NCCN guidance when deciding. He tied that back to BCG-unresponsive CIS, with or without papillary tumors.","The rep said: ""He did not give a long profile; he said he uses the indication and NCCN guidance when deciding. He tied that back to BCG-unresponsive CIS, with or without papillary tumors.""
+The summary: ""Noted - the doctor bases decisions on indication and NCCN guidance, particularly for BCG-unresponsive CIS.""",,
+73e72be46f730d94,_check,,He is delayed until the access step is resolved. He wants to move forward later this month if access clears.,"The rep said: ""He is delayed until the access step is resolved. He wants to move forward later this month if access clears.""
+The summary: ""the doctor is delayed until the access step resolves""",,
+385bdb6e3ddd693b,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",the ones who failed BCG,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""the ones who failed BCG""",,
+ef10abcfdb3dc087,_makes_pointless,What is the specific access or approval blocker right now?,the office is working through prior authorization. That was the gating item before the office would schedule.,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the office is working through prior authorization. That was the gating item before the office would schedule.""",,
+85d32e4315022284,_check,,"Coverage is the sticking point right now. After the model session the nurses seem pretty comfortable with insertion and removal, so AE education shouldn't really be a concern.","The rep said: ""Coverage is the sticking point right now. After the model session the nurses seem pretty comfortable with insertion and removal, so AE education shouldn't really be a concern.""
+The summary: ""Noted - coverage is the main barrier; nurses are comfortable with insertion and removal.""",,
+5794aeb232f2c127,_check,,The other two physicians in the group each recently identified a patient. One has done two insertions and the other has done one recently.,"The rep said: ""The other two physicians in the group each recently identified a patient. One has done two insertions and the other has done one recently.""
+The summary: ""one has had two insertions and the other has had one""",,
+db59b38a8b173892,_check,,"third BCG failure, not the same patient who paused. Doctor Mercer said they are starting in a couple of weeks if the team moves forward with INLEXZO","The rep said: ""third BCG failure, not the same patient who paused. Doctor Mercer said they are starting in a couple of weeks if the team moves forward with INLEXZO""
+The summary: ""they are starting in a couple of weeks if the team moves forward with INLEXZO""",,
+11aa44c56751bae5,_check,,she's getting it every tree weeks the active patient on inlexzo dosing q three weeks,"The rep said: ""she's getting it every tree weeks the active patient on inlexzo dosing q three weeks""
+The summary: ""Noted - the active patient receives Inlexzo dosing every three weeks.""",,
+3196ea99c93ebeb6,_check,,The current patient has resumed and is continuing therapy. The next dose is expected next week.,"The rep said: ""The current patient has resumed and is continuing therapy. The next dose is expected next week.""
+The summary: ""Noted - the patient has resumed therapy with the next dose expected next week.""",,
+ebb81b175735a83c,_makes_pointless,What is the specific access or approval blocker right now?,The payer switched recently and the office is re-running what the patient responsibility will look like - that's why they're holding off on booking.,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""The payer switched recently and the office is re-running what the patient responsibility will look like - that's why they're holding off on booking.""",,
+09f070430d3c8721,_check,,yep so for the current patient there's an insertion on the books i don't know the specific date but i believe it's next week and it takes place at the ASC on tech senter drive in gahanna,"The rep said: ""yep so for the current patient there's an insertion on the books i don't know the specific date but i believe it's next week and it takes place at the ASC on tech senter drive in gahanna""
+The summary: ""Noted - a patient insertion is scheduled next week at the ASC on Tech Center Drive in Gahanna.""",,
+3bb7d26d2e55d5bf,_makes_pointless,"Just to confirm, are any of those patients BCG-unresponsive now, or are they still being watched on BCG?",He said that step happens only after they are clear the patient is BCG-unresponsive,"The question is about: whether any of those patients is BCG-unresponsive now
+The question: ""Just to confirm, are any of those patients BCG-unresponsive now, or are they still being watched on BCG?""
+The rep already said: ""He said that step happens only after they are clear the patient is BCG-unresponsive""",,
+e54ec44995b6910c,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",sends his BCG failures to the academic center up in Philly.,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""sends his BCG failures to the academic center up in Philly.""",,
+da4d994a7e75f835,_makes_pointless,What changed since the earlier count?,scheduling the next case and making sure the later patient clears the access step,"The question is about: which patient moves next and what is pending
+The question: ""What changed since the earlier count?""
+The rep already said: ""scheduling the next case and making sure the later patient clears the access step""",,
+de5ddfb4e161e538,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,scheduled to start soon,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""scheduled to start soon""",,
+4e6558b28e1d526f,_check,,"the other two physicians in the group each have a patient recently identified One of them has a patient who's already had two insertions, and the other one just did their first insertion, like in the last week or so.","The rep said: ""the other two physicians in the group each have a patient recently identified One of them has a patient who's already had two insertions, and the other one just did their first insertion, like in the last week or so.""
+The summary: ""Noted - two physicians each have one recently identified patient with insertion experience.""",,
+0eca72730f24420f,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",The patient is after two BCG failures and being considered for INLEXZO.,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""The patient is after two BCG failures and being considered for INLEXZO.""",,
+17b7577a94c094ef,_nothing_left,"Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?","They have already covered the workflow and do not need support that day. ... The 3rd patient came back okay, so that one is ready to go.","The question: ""Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""They have already covered the workflow and do not need support that day. ... The 3rd patient came back okay, so that one is ready to go.""
+
+Return the JSON.",,
+077770e02deec86e,_makes_pointless,"For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?",the other two docs in the group have started recently one did two inserters the other one did one,"The question is about: how those physicians' patients are proceeding
+The question: ""For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?""
+The rep already said: ""the other two docs in the group have started recently one did two inserters the other one did one""",,
+f8e916be584f0abe,_check,,actually that ones all wrapped up now his staff got the in service done and they covered both the insertion and the removal portion and dr shen said everyone is good to go so yeah thats taken care of,"The rep said: ""actually that ones all wrapped up now his staff got the in service done and they covered both the insertion and the removal portion and dr shen said everyone is good to go so yeah thats taken care of""
+The summary: ""Noted - the in-service, including insertion and removal, has been completed and the doctor's staff are set.""",,
+54780064b6240852,_check,,"He described it simply as patients with the correct indication after BCG, not broader use. He was really talking about the appropriate post-BCG patient, not a wider group.","The rep said: ""He described it simply as patients with the correct indication after BCG, not broader use. He was really talking about the appropriate post-BCG patient, not a wider group.""
+The summary: ""Noted - He emphasized the appropriate post-BCG patient, not a broader group.""",,
+c753bc9f1b4ecc17,_check,,They would like day-of support once the insertion date is locked. They wanted the staff comfortable with the insertion and removal steps before the procedure.,"The rep said: ""They would like day-of support once the insertion date is locked. They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+The summary: ""Noted - they want day-of support and staff comfortable with insertion and removal steps.""",,
+1b09263836dca93c,about_item,,i don't have a november pnt review in my call notes from today,"The item on the account's file: ""INLEXZO not on the hospital formulary until the November P&T review""
+The rep said: ""i don't have a november pnt review in my call notes from today""
+
+Return the JSON.",,
+d27f3e28ecbb41d3,_check,,man i 25 was a nightmare this morning took me like an our just to get off the highway,"The rep said: ""man i 25 was a nightmare this morning took me like an our just to get off the highway""
+The summary: ""Noted - The morning visit took a long time due to traffic delays.""",,
+977e7abd7493f4db,_check,,He is not fully confident the pathology reports will consistently confirm CIS ... they have not confirmed BCG-unresponsive status yet,"The rep said: ""He is not fully confident the pathology reports will consistently confirm CIS ... they have not confirmed BCG-unresponsive status yet""
+The summary: ""the doctor is not confident pathology will consistently confirm CIS""",,
+6709c7a597d78e20,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"So this wasn't a start-a-patient conversation, more of a get-ready conversation.","The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""So this wasn't a start-a-patient conversation, more of a get-ready conversation.""",,
+b9dd72ebf4ab4ec4,_makes_pointless,Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?,They said the team is set for the upcoming insertion,"The question is about: barriers or delays for the upcoming patients
+The question: ""Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?""
+The rep already said: ""They said the team is set for the upcoming insertion""",,
+00ff018ccb324dab,_nothing_left,Before we wrap up - in October 2025 you logged the payer requiring a second BCG course before covering INLEXZO. Any update on that from this visit?,"Oh, quick update though on the payer side - the second BCG course requirement is still hanging out there, no resolution yet, so that's still the main thing holding things up.","The question: ""Before we wrap up - in October 2025 you logged the payer requiring a second BCG course before covering INLEXZO. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Oh, quick update though on the payer side - the second BCG course requirement is still hanging out there, no resolution yet, so that's still the main thing holding things up.""
+
+Return the JSON.",,
+0e6e29801c734fdc,_check,,It's the formulary approval still pending. His office manager asked me to hold off on trying to set anything up until their P&T committee meets next week - she said she'd ping me once they have an answer.,"The rep said: ""It's the formulary approval still pending. His office manager asked me to hold off on trying to set anything up until their P&T committee meets next week - she said she'd ping me once they have an answer.""
+The summary: ""Noted - formulary approval is still pending, and the office manager will update after the P&T committee meets next week.""",,
+24089445517c58ed,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?","they're all still on BCG or under surveillance, so there's nobody to put on the books for a TAR-200 insertion right now","The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""they're all still on BCG or under surveillance, so there's nobody to put on the books for a TAR-200 insertion right now""",,
+de71b90dbcafd61b,_check,,"Yeah, that's done. Got the AE submitted, uh, last week. It's logged in the system already.","The rep said: ""Yeah, that's done. Got the AE submitted, uh, last week. It's logged in the system already.""
+The summary: ""Noted - the adverse event report was submitted and logged last week.""",,
+a6b38b00b08b8cb7,_check,,"So the 3rd patient — she actually relocated, moved outta state I think, so she's out. And for the 4th one, the doc reviewed the chart and decided they're just not a good fit medically. So there's nobody pending to be honest, both slots kinda fell through.","The rep said: ""So the 3rd patient — she actually relocated, moved outta state I think, so she's out. And for the 4th one, the doc reviewed the chart and decided they're just not a good fit medically. So there's nobody pending to be honest, both slots kinda fell through.""
+The summary: ""both slots fell through, you think, so no one is pending now""",,
+a01766aaae53cba7,_check,,"He usually talks through clinical trial availability and cystectomy discussion first, then considers INLEXZO when the patient fits.","The rep said: ""He usually talks through clinical trial availability and cystectomy discussion first, then considers INLEXZO when the patient fits.""
+The summary: ""Noted - he discusses trials and cystectomy first, then considers INLEXZO if appropriate.""",,
+038e76264b09fe8c,_makes_pointless,"For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?",there was no active case or insertion to capture today,"The question is about: how those physicians' patients are proceeding
+The question: ""For each of those two doctors, are the patients with insertions proceeding as planned, or are there any barriers or delays?""
+The rep already said: ""there was no active case or insertion to capture today""",,
+9755156e05a80b1e,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",he wants to confirm against the label before pushing ahead,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""he wants to confirm against the label before pushing ahead""",,
+6e259f81865863d1,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,felt bulky in the hand,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""felt bulky in the hand""",,
+f492aad41fcc8e2b,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",they were not ready to put anything on the calendar until that step is clearer,"The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""they were not ready to put anything on the calendar until that step is clearer""",,
+868a255a3b57f5cd,_makes_pointless,What is the specific access or approval blocker right now?,"the bottleneck is formulary approval, that's where they are right now","The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""the bottleneck is formulary approval, that's where they are right now""",,
+4bcd0eafc8ea202e,_makes_pointless,Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?,the newer one is still earlier in the office process.,"The question is about: barriers or delays for the upcoming patients
+The question: ""Any barriers or delays to starting INLEXZO for the the doctor or the doctor patient?""
+The rep already said: ""the newer one is still earlier in the office process.""",,
+f1a6f3a157d7342f,_check,,has resumed INLEXZO without new issues,"The rep said: ""has resumed INLEXZO without new issues""
+The summary: ""Noted - the doctor has resumed INLEXZO without new issues.""",,
+2426800d8dcfccf4,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,they're getting TAR-200 every three weeks,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""they're getting TAR-200 every three weeks""",,
+1598e55df50159fd,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",He mainly goes by the FDA indication and NCCN guidance for BCG-unresponsive CIS cases.,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""He mainly goes by the FDA indication and NCCN guidance for BCG-unresponsive CIS cases.""",,
+0ec724562ca36796,_makes_pointless,"For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?",Doctor Mercer has one possible INLEXZO patient.,"The question is about: which patients the HCP sees as appropriate for INLEXZO
+The question: ""For the doctor's broader practice, what patients does the doctor usually see as a fit for INLEXZO?""
+The rep already said: ""Doctor Mercer has one possible INLEXZO patient.""",,
+acb817f53f542957,about_item,,They are still undecided until coverage and cost are clearer. Prior authorization is the main holdup right now.,"The item on the account's file: ""patients worried about coinsurance on Medicare Advantage plans""
+The rep said: ""They are still undecided until coverage and cost are clearer. Prior authorization is the main holdup right now.""
+
+Return the JSON.",,
+65e4c87045b90391,_check,,oh and on the pair side i guess um hum unitid healthkare is tightening up on all the intravesical stuff not just us but across the bored,"The rep said: ""oh and on the pair side i guess um hum unitid healthkare is tightening up on all the intravesical stuff not just us but across the bored""
+The summary: ""united healthcare is tightening up on intravesical coverage across the board""",,
+4f2dba91436b6297,_check,,oh by the way its like ninty degrees out today i forgot my sunglasses in the car,"The rep said: ""oh by the way its like ninty degrees out today i forgot my sunglasses in the car""
+The summary: ""Noted - the rep left their sunglasses in the car.""",,
+23251e9d9050d7f7,_check,,He should start scheduling the 4th patient for later this month,"The rep said: ""He should start scheduling the 4th patient for later this month""
+The summary: ""the 4th patient should start scheduling later this month""",,
+243e9fecb310f290,_check,,the office would schedule,"The rep said: ""the office would schedule""
+The summary: ""Noted - the office will handle the scheduling.""",,
+3860f0fe4cb78543,_check,,"No day-of support needed. They said the team is set for the upcoming insertion. They sounded set for the procedure from an account-prep standpoint. ... The 3rd patient came back okay, so that one is ready to go.","The rep said: ""No day-of support needed. They said the team is set for the upcoming insertion. They sounded set for the procedure from an account-prep standpoint. ... The 3rd patient came back okay, so that one is ready to go.""
+The summary: ""the office team is set and coverage came back okay for the upcoming insertion""",,
+da313411d5a74150,_check,,Buy-and-bill wasn't part of what we actually discussed today,"The rep said: ""Buy-and-bill wasn't part of what we actually discussed today""
+The summary: ""buy-and-bill was not part of what you actually discussed today""",,
+2291154081b394ae,about_item,,"The 6th patient still has not had prior authorization completed, so we do not know yet. Benefits verification is still pending, so they are waiting to see what coverage looks like.","The item on the account's file: ""the Aetna prior authorization delays""
+The rep said: ""The 6th patient still has not had prior authorization completed, so we do not know yet. Benefits verification is still pending, so they are waiting to see what coverage looks like.""
+
+Return the JSON.",,
+6329026f3d7df852,_check,,wait hold on thats not rite i actually saw dr benjamin hart today different doctor same practice,"The rep said: ""wait hold on thats not rite i actually saw dr benjamin hart today different doctor same practice""
+The summary: ""Noted - you saw a different doctor at the same practice today.""",,
+6722818856107840,_check,,They were not ready to lock procedure timing until that is resolved.,"The rep said: ""They were not ready to lock procedure timing until that is resolved.""
+The summary: ""the office is not ready to lock procedure timing""",,
+bea8c207e87eea2d,_check,,He should start scheduling the 2nd patient for next week.,"The rep said: ""He should start scheduling the 2nd patient for next week.""
+The summary: ""the doctor should start scheduling the 2nd patient for next week""",,
+5c0090a3bdc32163,_check,,"He usually talks through clinical trial availability and cystectomy discussion first, then considers INLEXZO when the patient fits. Prior to the permanent J-code, he was cautious because of buy-and-bill spend.","The rep said: ""He usually talks through clinical trial availability and cystectomy discussion first, then considers INLEXZO when the patient fits. Prior to the permanent J-code, he was cautious because of buy-and-bill spend.""
+The summary: ""Noted - the doctor typically discusses other options first and is now more open to INLEXZO.""",,
+0ee8830adec0c2ee,_check,,uh mixed news honestly the first one came threw with blue cross but the second one is still setting in review so not fully sorted just half of it,"The rep said: ""uh mixed news honestly the first one came threw with blue cross but the second one is still setting in review so not fully sorted just half of it""
+The summary: ""Noted - one claim is approved, the other is still under review.""",,
+7d84e4fb58434f1b,_nothing_left,"Just to confirm, are any of those patients BCG-unresponsive now, or are they still being watched on BCG?",he has a few patients still on BCG that could become eligible if they fail,"The question: ""Just to confirm, are any of those patients BCG-unresponsive now, or are they still being watched on BCG?""
+What it asks for: whether any of the possible patients is BCG-unresponsive now, or whether they are still being watched on BCG
+The rep said: ""he has a few patients still on BCG that could become eligible if they fail""
+
+Return the JSON.",,
+dda128e9410c318d,_check,,"Yeah he's undecided at this point. Holding off until he sees how the coverage shakes out, but he did say he wants to revisit inside of four weeks. Listen, I gotta run — I'm driving right now and shouldn't be doing this, can you just save what you have and I'll clean it up tonight?","The rep said: ""Yeah he's undecided at this point. Holding off until he sees how the coverage shakes out, but he did say he wants to revisit inside of four weeks. Listen, I gotta run — I'm driving right now and shouldn't be doing this, can you just save what you have and I'll clean it up tonight?""
+The summary: ""Noted - the doctor is undecided and will revisit within four weeks.""",,
+c61e26ba077ce810,_nothing_left,"Because an AE was mentioned, has that been reported through the required process?",I will report it after I finish this note.,"The question: ""Because an AE was mentioned, has that been reported through the required process?""
+What it asks for: whether the adverse event has been reported through the company's safety process
+The rep said: ""I will report it after I finish this note.""
+
+Return the JSON.",,
+6e75ba6bc74aed14,_check,,Dr. Daniel Shen and Dr. Eduardo Kim.,"The rep said: ""Dr. Daniel Shen and Dr. Eduardo Kim.""
+The summary: ""Noted - two doctors were mentioned.""",,
+b45163e0c1260e65,_check,,"The patient is working through deductible and payment timing, so affordability is the practical barrier. That was the gating item before the office would schedule.","The rep said: ""The patient is working through deductible and payment timing, so affordability is the practical barrier. That was the gating item before the office would schedule.""
+The summary: ""affordability tied to deductible and payment timing is still the gating item""",,
+e536e61419eb9b9e,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,the office won't put anything on the calendar till that's clearer,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""the office won't put anything on the calendar till that's clearer""",,
+95625cfede9bd549,_check,,"once BCG unresponsive is established, he tends to send them to surgery","The rep said: ""once BCG unresponsive is established, he tends to send them to surgery""
+The summary: ""Noted - BCG-unresponsive patients are referred to surgery.""",,
+4815074624512504,_nothing_left,"Before we wrap up, one item on the account's file: the payer requiring a second BCG course before covering INLEXZO. Any update on that from this visit?",which item are you talking about i don't see that in my notes,"The question: ""Before we wrap up, one item on the account's file: the payer requiring a second BCG course before covering INLEXZO. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""which item are you talking about i don't see that in my notes""
+
+Return the JSON.",,
+8071eb5d79da5b45,about_item,,"Doctor Veith has one possible INLEXZO patient. The patient is post BCG failure, but the main issue right now is formulary approval review. ... The product is not on formulary approval yet, so they cannot schedule until the review is complete. That was the gating item before the office would schedule.","The item on the account's file: ""INLEXZO not on the hospital formulary until the November P&T review""
+The rep said: ""Doctor Veith has one possible INLEXZO patient. The patient is post BCG failure, but the main issue right now is formulary approval review. ... The product is not on formulary approval yet, so they cannot schedule until the review is complete. That was the gating item before the office would schedule.""
+
+Return the JSON.",,
+327f463c9849f813,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,everythings stalled on benefits,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""everythings stalled on benefits""",,
+32068fae6a7a8ab4,_check,,but he won't commit to a date until the coverage picture clears up,"The rep said: ""but he won't commit to a date until the coverage picture clears up""
+The summary: ""Noted - the doctor won't set a date until coverage details are confirmed.""",,
+34f399ee5e52fa61,_makes_pointless,"Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?",any possible additional candidates are not confirmed yet,"The question is about: whether any other possible patients were mentioned
+The question: ""Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?""
+The rep already said: ""any possible additional candidates are not confirmed yet""",,
+43434f2e68841acd,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"the office was not ready to put anything on the calendar until that step is clearer ... Once that clears, they expected to revisit scheduling","The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""the office was not ready to put anything on the calendar until that step is clearer ... Once that clears, they expected to revisit scheduling""
+
+Return the JSON.",,
+8c80cab3c1d2600e,_check,,He said he does not move to INLEXZO until the BCG-unresponsive piece is clear. He was not talking about a start before BCG-unresponsive status is established.,"The rep said: ""He said he does not move to INLEXZO until the BCG-unresponsive piece is clear. He was not talking about a start before BCG-unresponsive status is established.""
+The summary: ""Noted - the doctor delays starting INLEXZO until the BCG-unresponsive status is clear.""",,
+e43e8d8f6c6faaf1,_check,,the office was not ready to put anything on the calendar until that step is clearer ... they were not ready to lock procedure timing until that is resolved,"The rep said: ""the office was not ready to put anything on the calendar until that step is clearer ... they were not ready to lock procedure timing until that is resolved""
+The summary: ""the office was not ready to put anything on the calendar yet""",,
+e85fe89e44371b66,_nothing_left,Before we wrap up - in July you logged patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?,the coinsurance concern with the Medicare Advantage patients hasn't really quieted down - the staff is still getting questions when they follow up with those folks,"The question: ""Before we wrap up - in July you logged patients worried about coinsurance on Medicare Advantage plans. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""the coinsurance concern with the Medicare Advantage patients hasn't really quieted down - the staff is still getting questions when they follow up with those folks""
+
+Return the JSON.",,
+82e828be40dbceb5,_check,,He said he does not have any confirmed BCG-unresponsive patients at the moment. He said that step happens only after they are clear the patient is BCG-unresponsive.,"The rep said: ""He said he does not have any confirmed BCG-unresponsive patients at the moment. He said that step happens only after they are clear the patient is BCG-unresponsive.""
+The summary: ""the doctor only considers patients once they are confirmed BCG-unresponsive""",,
+1e7ec2b882f10adf,_check,,P&T approval is the main challenge. The committee review is still pending. That was the gating item before the office would schedule.,"The rep said: ""P&T approval is the main challenge. The committee review is still pending. That was the gating item before the office would schedule.""
+The summary: ""Noted - the committee review was the main barrier to scheduling.""",,
+29a1276777af08bf,_check,,Doctor Block has one possible INLEXZO patient. the main issue right now is benefits investigation The patient is BCG-unresponsive,"The rep said: ""Doctor Block has one possible INLEXZO patient. the main issue right now is benefits investigation The patient is BCG-unresponsive""
+The summary: ""Noted - the doctor has a possible patient awaiting benefits investigation.""",,
+5e67bf72a0719b63,_check,,"The drive over here on 64 was a complete nightmare, I had to sit in like forty minutes of backup near the interchange.","The rep said: ""The drive over here on 64 was a complete nightmare, I had to sit in like forty minutes of backup near the interchange.""
+The summary: ""Noted - you faced heavy traffic on your drive.""",,
+9f2f01ea63808f5a,_check,,actually no,"The rep said: ""actually no""
+The summary: ""no support is needed""",,
+b7fa844dd2c17544,_check,,"That additional patient is third BCG failure, not the same patient who paused. Doctor Miranda said they are starting in a couple of weeks if the team moves forward with INLEXZO.","The rep said: ""That additional patient is third BCG failure, not the same patient who paused. Doctor Miranda said they are starting in a couple of weeks if the team moves forward with INLEXZO.""
+The summary: ""Noted - the additional patient is a third BCG failure and not the one who paused.""",,
+2f6afd97f052cad3,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?","Once that clears, they expected to revisit scheduling.","The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""Once that clears, they expected to revisit scheduling.""",,
+7cf003cda829a831,_check,,"Right, the Aetna prior auth delays, um... let me flip back a couple pages real quick, one moment.","The rep said: ""Right, the Aetna prior auth delays, um... let me flip back a couple pages real quick, one moment.""
+The summary: ""Noted - the rep paused to check prior notes on Aetna prior auth delays.""",,
+4771063d92de5966,_makes_pointless,Do you know where the the doctor patient's insertion will happen and roughly when?,aiming to schedule placement for next week,"The question is about: rough timing and site of the next insertion
+The question: ""Do you know where the the doctor patient's insertion will happen and roughly when?""
+The rep already said: ""aiming to schedule placement for next week""",,
+0bd36a58d68e28f8,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",label plus nccn is his criteria bcg unresponsive cis with or without papillary,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""label plus nccn is his criteria bcg unresponsive cis with or without papillary""",,
+cb8120f441be2493,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,the office is working through prior authorization. That was the gating item before the office would schedule. ... They are delayed until the access step is resolved.,"The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""the office is working through prior authorization. That was the gating item before the office would schedule. ... They are delayed until the access step is resolved.""
+
+Return the JSON.",,
+f6f2c15d83b8bd8b,_check,,he's kind of pumped the brakes on new starts for now. Patel said he wants to sit tight and see how his first five do at the three-month mark before he brings anybody else on. So there's nothing pending to schedule — the whole pipeline is just on hold for the moment.,"The rep said: ""he's kind of pumped the brakes on new starts for now. Patel said he wants to sit tight and see how his first five do at the three-month mark before he brings anybody else on. So there's nothing pending to schedule — the whole pipeline is just on hold for the moment.""
+The summary: ""the doctor is holding new starts to see how the first five do""",,
+128c94e06e561af7,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,they are considering INLEXZO once coverage change is resolved,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""they are considering INLEXZO once coverage change is resolved""",,
+3244a5aa477f7e5d,_check,,"I didn't get into the formulary piece with him on this visit. It came up briefly, but we kind of tabled it, so I'd say the status is still... yeah, still TBD at this point.","The rep said: ""I didn't get into the formulary piece with him on this visit. It came up briefly, but we kind of tabled it, so I'd say the status is still... yeah, still TBD at this point.""
+The summary: ""Noted - the formulary discussion with the doctor is still pending.""",,
+5b87e882847738f9,_check,,he stuck pretty close to the label,"The rep said: ""he stuck pretty close to the label""
+The summary: ""Noted - the doctor followed the prescribing label closely.""",,
+217fa6d39432e80f,_nothing_left,"Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?",They are set for the dose itself. The only prep ask was general AE management education for the navigator.,"The question: ""Any challenges that could affect that upcoming dose, like symptoms, access, shipment, or training?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""They are set for the dose itself. The only prep ask was general AE management education for the navigator.""
+
+Return the JSON.",,
+db023c14a256fe0c,_makes_pointless,"For that additional patient, are they post BCG failure or still on BCG?",The 3rd patient was just identified on Wednesday this week.,"The question is about: the additional patient's BCG status
+The question: ""For that additional patient, are they post BCG failure or still on BCG?""
+The rep already said: ""The 3rd patient was just identified on Wednesday this week.""",,
+81cda9c156f55629,_check,,"So like, the way he practices it - once a patient is BCG-unresponsive, he moves to INLEXZO pretty quickly. But I do want to flag something - the device itself, the intravesical system, that pre-loaded inserter part, it just wasn't deploying as smoothly as it should have during a recent training run at the office. We worked through it with the team, no harm done, but the mechanism can be finicky if staff isn't fully up to speed on it.","The rep said: ""So like, the way he practices it - once a patient is BCG-unresponsive, he moves to INLEXZO pretty quickly. But I do want to flag something - the device itself, the intravesical system, that pre-loaded inserter part, it just wasn't deploying as smoothly as it should have during a recent training run at the office. We worked through it with the team, no harm done, but the mechanism can be finicky if staff isn't fully up to speed on it.""
+The summary: ""Noted - the doctor moves BCG-unresponsive patients to INLEXZO, but the device's inserter can be finicky and needs staff familiarity.""",,
+2ee6804b0e8b884f,_check,,i forgot to bring that one up this time honestly it kinda slipped my mind i can fallow up on it next time,"The rep said: ""i forgot to bring that one up this time honestly it kinda slipped my mind i can fallow up on it next time""
+The summary: ""Noted - you'll follow up on that point next time.""",,
+ea3ba7901f19b8e2,_check,,Doctor Shah said they are scheduled to start next week if the team moves forward with INLEXZO.,"The rep said: ""Doctor Shah said they are scheduled to start next week if the team moves forward with INLEXZO.""
+The summary: ""that additional patient is scheduled to start next week""",,
+89435db4b59590d7,_check,,uh yeah so he actually did mention one thing he said the packaging on the last kit looked off like the inner tray wasn't seated right and he wasn't sure if it was still sterile so he's just kind of holding off until the next shipment comes in,"The rep said: ""uh yeah so he actually did mention one thing he said the packaging on the last kit looked off like the inner tray wasn't seated right and he wasn't sure if it was still sterile so he's just kind of holding off until the next shipment comes in""
+The summary: ""Noted - the doctor flagged a packaging issue with the last kit and is waiting for the next shipment.""",,
+a5a4e7694162e34e,_check,,"Wait, wait — let me pull over real quick, give me a moment.","The rep said: ""Wait, wait — let me pull over real quick, give me a moment.""
+The summary: ""Noted - The rep pulled over to take a moment.""",,
+3d2449d63b72775d,_check,,"A few are still in the BCG pathway, so he is waiting to see whether they fail BCG before considering INLEXZO.","The rep said: ""A few are still in the BCG pathway, so he is waiting to see whether they fail BCG before considering INLEXZO.""
+The summary: ""considering INLEXZO is what follows once patients fail BCG""",,
+37b0e03fde51e58c,_makes_pointless,What support is needed day-of or to prepare the account?,mainly around setup and workflow. The request was practical procedure preparation for the office team.,"The question is about: day-of or prep support needed
+The question: ""What support is needed day-of or to prepare the account?""
+The rep already said: ""mainly around setup and workflow. The request was practical procedure preparation for the office team.""",,
+7d387f76d83039ab,_check,,"The 5th patient still has not had benefits verification completed, so we don't know yet. The 4th patient came back okay, so that one is ready to go.","The rep said: ""The 5th patient still has not had benefits verification completed, so we don't know yet. The 4th patient came back okay, so that one is ready to go.""
+The summary: ""Noted - the 5th patient's benefits verification is still pending, and the 4th patient is cleared and ready.""",,
+13aaeea7d1a313a5,_check,,"He didn't really mention any barriers though, and I don't have anything on the patient opportunity side to share with you.","The rep said: ""He didn't really mention any barriers though, and I don't have anything on the patient opportunity side to share with you.""
+The summary: ""the doctor did not raise any barriers, and there is nothing on the patient opportunity side""",,
+7f7a8e55ce599a62,_check,,"They asked about the anatomical model, instructions for use, access, affordability, and general AE management. They wanted the staff comfortable with the insertion and removal steps before the procedure.","The rep said: ""They asked about the anatomical model, instructions for use, access, affordability, and general AE management. They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+The summary: ""Noted - The doctor and staff want to review the model's use, access, cost, and insertion/removal steps before the procedure.""",,
+2226abe91d19569b,_makes_pointless,"Any access, ordering, or scheduling barrier for that additional patient?",they are evaluating for possible INLEXZO,"The question is about: access, ordering or scheduling barrier for the additional patient
+The question: ""Any access, ordering, or scheduling barrier for that additional patient?""
+The rep already said: ""they are evaluating for possible INLEXZO""",,
+8ed6aa3a0258019c,_makes_pointless,What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?,the main issue right now is P&T committee review,"The question is about: the main barrier once a patient becomes eligible
+The question: ""What is the main barrier for the doctor using INLEXZO when a future patient becomes eligible?""
+The rep already said: ""the main issue right now is P&T committee review""",,
+1ca6ad78e94af275,_check,,"Oh — give me just a moment, I want to pull that page up real quick before I say anything wrong.","The rep said: ""Oh — give me just a moment, I want to pull that page up real quick before I say anything wrong.""
+The summary: ""Noted - the rep is pulling up a page before commenting.""",,
+407e878f19b6d30a,_check,,"Yeah, uh - I actually forgot to bring it up. We were kinda running tight on time and I never circled back to the auth, so I don't have anything new to report there.","The rep said: ""Yeah, uh - I actually forgot to bring it up. We were kinda running tight on time and I never circled back to the auth, so I don't have anything new to report there.""
+The summary: ""Noted - no update on the auth due to time constraints during the visit.""",,
+021512fda7499493,_makes_pointless,What support is needed day-of or to prepare the account?,"Nah, no shipment issues at all, that piece was smooth.","The question is about: day-of or prep support needed
+The question: ""What support is needed day-of or to prepare the account?""
+The rep already said: ""Nah, no shipment issues at all, that piece was smooth.""",,
+4857cd294dc5a672,_check,,The second one's still pending - Dr. Weiser mentioned they're waiting on a peer-to-peer.,"The rep said: ""The second one's still pending - Dr. Weiser mentioned they're waiting on a peer-to-peer.""
+The summary: ""the second case is pending a peer-to-peer review""",,
+1c5f068d66c8b9de,_makes_pointless,What is the specific access or approval blocker right now?,coverage change pending they said nothing moves till that's sorted,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""coverage change pending they said nothing moves till that's sorted""",,
+d81c3d0f5ce78463,_makes_pointless,What is the specific access or approval blocker right now?,They are still undecided until coverage and cost are clearer.,"The question is about: what exactly the access or approval blocker is
+The question: ""What is the specific access or approval blocker right now?""
+The rep already said: ""They are still undecided until coverage and cost are clearer.""",,
+b1cd35fc39b34c03,_check,,Not yet. The office is waiting on deductible payment plan before they put it on the calendar. That was the gating item before the office would schedule.,"The rep said: ""Not yet. The office is waiting on deductible payment plan before they put it on the calendar. That was the gating item before the office would schedule.""
+The summary: ""Noted - the office won't schedule until the deductible payment plan is set.""",,
+acde1f6ad1853458,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,doctor shah said they're slated to begin soon if the team moves forward with inlex,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""doctor shah said they're slated to begin soon if the team moves forward with inlex""",,
+29205b90ec545153,_check,,"the Medicaid coverage thing for INLEXZO - that's still coming back unclear, just FYI. Hasn't been raised with the doc yet but I'm tracking it on my end.","The rep said: ""the Medicaid coverage thing for INLEXZO - that's still coming back unclear, just FYI. Hasn't been raised with the doc yet but I'm tracking it on my end.""
+The summary: ""medicaid coverage for the product is still coming back unclear and was not raised with the doctor""",,
+5246e0a3473ed21c,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",He kept that within the label and didn't describe a broader use case.,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""He kept that within the label and didn't describe a broader use case.""",,
+eb8c1ec602eccd29,_check,,"No day-of support. The navigator did ask for some general AE management education before the procedure, but they said workflow was already covered with the team. Hey, I'm walking into the next account — gotta run, I'll finalize in CRM after.","The rep said: ""No day-of support. The navigator did ask for some general AE management education before the procedure, but they said workflow was already covered with the team. Hey, I'm walking into the next account — gotta run, I'll finalize in CRM after.""
+The summary: ""Noted - no day-of support; navigator declined AE education, citing workflow coverage.""",,
+727f9000d23741e4,_nothing_left,Any other issue beyond the access step and staff preparation?,"the intravesical system, that pre-loaded inserter part, it just wasn't deploying as smoothly as it should have during a recent training run at the office. We worked through it with the team, no harm done, but the mechanism can be finicky if staff isn't fully up to speed on it.","The question: ""Any other issue beyond the access step and staff preparation?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""the intravesical system, that pre-loaded inserter part, it just wasn't deploying as smoothly as it should have during a recent training run at the office. We worked through it with the team, no harm done, but the mechanism can be finicky if staff isn't fully up to speed on it.""
+
+Return the JSON.",,
+a38dd6d258e27b2e,_check,,He said he does not move to INLEXZO until the BCG-unresponsive piece is clear. He wasn't talking about a start before that status is established.,"The rep said: ""He said he does not move to INLEXZO until the BCG-unresponsive piece is clear. He wasn't talking about a start before that status is established.""
+The summary: ""Noted - the doctor won't switch to INLEXZO until the BCG-unresponsive status is clear.""",,
+e21bcbd01ba934a4,_check,,"One of those patients was put on hold for a three week break because of urinary symptoms and an AE-type concern, but the patient has resumed therapy. ... Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted the staff comfortable with the insertion and removal steps before the procedure. ... No day-of support needed. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit.","The rep said: ""One of those patients was put on hold for a three week break because of urinary symptoms and an AE-type concern, but the patient has resumed therapy. ... Nothing is blocking that additional patient right now. They were mainly making sure the staff understood the insertion workflow before the first visit. They wanted the staff comfortable with the insertion and removal steps before the procedure. ... No day-of support needed. They said the team is set for the upcoming insertion. The staff did not ask for additional prep during this visit.""
+The summary: ""no access or prep barriers and the team is set for the upcoming insertion""",,
+ea52c453f4a2caf0,_check,,"The site is not confirmed yet. They do want prep support for the staff before moving ahead, mainly so the team is comfortable with the insertion and removal steps.","The rep said: ""The site is not confirmed yet. They do want prep support for the staff before moving ahead, mainly so the team is comfortable with the insertion and removal steps.""
+The summary: ""Noted - the site isn't confirmed yet, but staff prep support is wanted.""",,
+bb235180bc4705c1,_nothing_left,"Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?","the nursing staff are - last I checked they were still getting through that insertion and removal certification, but it's in progress ... both insertion patients are proceeding as planned, and no separate access delay was raised for either one ... They sounded set for the procedure from an account-prep standpoint","The question: ""Any challenges that could affect upcoming procedures at the account, like prior authorization, coverage, shipment, or training - or none right now?""
+What it asks for: any challenge that could affect upcoming procedures at the account: prior authorization, coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""the nursing staff are - last I checked they were still getting through that insertion and removal certification, but it's in progress ... both insertion patients are proceeding as planned, and no separate access delay was raised for either one ... They sounded set for the procedure from an account-prep standpoint""
+
+Return the JSON.",,
+4c4b71d12aa8ead2,_check,,"There may be one other patient, but the BCG-unresponsive status is not confirmed yet. The office is watching the patient before making an INLEXZO decision.","The rep said: ""There may be one other patient, but the BCG-unresponsive status is not confirmed yet. The office is watching the patient before making an INLEXZO decision.""
+The summary: ""Noted - another possible patient exists, but BCG-unresponsive status and INLEXZO decision are still pending.""",,
+1d720a5c294f1a5e,_rules_out,,the INLEXZO case just isn't happening,"The question presumes: an insertion is going to happen for a patient (decided or intended), even if no date is set yet
+The rep said: ""the INLEXZO case just isn't happening""
+
+Return the JSON.",,
+7a2dd32bfdf19153,_check,,He is looking at BCG-unresponsive NMIBC patients with CIS and confirming fit against the label before moving forward.,"The rep said: ""He is looking at BCG-unresponsive NMIBC patients with CIS and confirming fit against the label before moving forward.""
+The summary: ""Noted - the doctor is reviewing eligibility of BCG-unresponsive NMIBC patients with CIS before proceeding.""",,
+7cf29ea8adad1425,_check,,"It would be at the office in San Antonio. They do not need full day-of support, but they asked for an anatomical demo with the staff before the procedure.","The rep said: ""It would be at the office in San Antonio. They do not need full day-of support, but they asked for an anatomical demo with the staff before the procedure.""
+The summary: ""Noted - The office doesn't need full day-of support but requested an anatomical demo for the staff beforehand.""",,
+6abf4df80c6a0115,_check,,"Hold on, I need to update you on that - the patient isn't a candidate anymore. Some stuff came up on the workup, comorbidities, so they're out. Doctor Veith doesn't have anyone to schedule for INLEXZO right now.","The rep said: ""Hold on, I need to update you on that - the patient isn't a candidate anymore. Some stuff came up on the workup, comorbidities, so they're out. Doctor Veith doesn't have anyone to schedule for INLEXZO right now.""
+The summary: ""Noted - the patient is no longer a candidate for INLEXZO due to comorbidities.""",,
+79f379f52537f73c,_nothing_left,"Before we wrap up, one item on the account's file: INLEXZO not on the hospital formulary until the November P&T review. Any update on that from this visit?","Doctor Veith has one possible INLEXZO patient. The patient is post BCG failure, but the main issue right now is formulary approval review. ... The product is not on formulary approval yet, so they cannot schedule until the review is complete. That was the gating item before the office would schedule.","The question: ""Before we wrap up, one item on the account's file: INLEXZO not on the hospital formulary until the November P&T review. Any update on that from this visit?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Doctor Veith has one possible INLEXZO patient. The patient is post BCG failure, but the main issue right now is formulary approval review. ... The product is not on formulary approval yet, so they cannot schedule until the review is complete. That was the gating item before the office would schedule.""
+
+Return the JSON.",,
+1a2b0d30d7198bc5,_check,,"I don't know the exact date yet. The insertion takes place at their ASC in Raleigh, and I believe the patient has one coming in about two weeks.","The rep said: ""I don't know the exact date yet. The insertion takes place at their ASC in Raleigh, and I believe the patient has one coming in about two weeks.""
+The summary: ""Noted - the insertion will occur at the practice's ASC in about two weeks.""",,
+3c454182736db29a,_check,,wants to move forward later this month assuming access clears so that was the gating item before scheduling,"The rep said: ""wants to move forward later this month assuming access clears so that was the gating item before scheduling""
+The summary: ""Noted - access approval is the gating item before scheduling.""",,
+8ea898db214f66f9,_makes_pointless,"Is that current patient continuing INLEXZO as planned, or is anything still on hold?","had taken a short break after AEs, but has resumed INLEXZO without new issues","The question is about: whether the current patient is continuing as planned or on hold
+The question: ""Is that current patient continuing INLEXZO as planned, or is anything still on hold?""
+The rep already said: ""had taken a short break after AEs, but has resumed INLEXZO without new issues""",,
+0a13b4f254e8ba1f,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,they're scheduled to start pretty soon if they decide on inlexzo,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""they're scheduled to start pretty soon if they decide on inlexzo""",,
+8e0f317f3fae9b27,_check,,"Yes. I can close it out. We also touched on general AE management education, but nothing specific came up.","The rep said: ""Yes. I can close it out. We also touched on general AE management education, but nothing specific came up.""
+The summary: ""Noted - the visit included general AE management education with nothing specific discussed.""",,
+58a6cba626824c69,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",they weren't ready to put anything on the calendar until that step is clearer,"The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""they weren't ready to put anything on the calendar until that step is clearer""",,
+0d88f529cba3ae6f,_check,,they are scheduled to start soon if the team moves forward with INLEXZO. The office sounded like they are moving ahead once the scheduling is locked.,"The rep said: ""they are scheduled to start soon if the team moves forward with INLEXZO. The office sounded like they are moving ahead once the scheduling is locked.""
+The summary: ""the office is moving ahead once the scheduling is locked""",,
+0bd67cceebd5ffe8,_rules_out,,"the patient just moved on. Doctor Miranda talked 'em through it once more and they decided cystectomy was the better route rather than keep waiting on the access stuff. So that one's dead, nothing to book.","The question presumes: an insertion is going to happen for a patient (decided or intended), even if no date is set yet
+The rep said: ""the patient just moved on. Doctor Miranda talked 'em through it once more and they decided cystectomy was the better route rather than keep waiting on the access stuff. So that one's dead, nothing to book.""
+
+Return the JSON.",,
+27e901486c6d9225,_makes_pointless,"For the most recent insertion - where did it occur, and was any day-of support needed?",no separate access delay was raised for either one,"The question is about: where the most recent insertion took place and whether support was needed
+The question: ""For the most recent insertion - where did it occur, and was any day-of support needed?""
+The rep already said: ""no separate access delay was raised for either one""",,
+3efb123ded431735,_check,,He should start scheduling the 2nd patient for next week.,"The rep said: ""He should start scheduling the 2nd patient for next week.""
+The summary: ""the next patient is being scheduled for next week""",,
+dacd70a0254959bd,_makes_pointless,"Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?",nothing new on the horizon,"The question is about: whether any other possible patients were mentioned
+The question: ""Besides the current INLEXZO patient, did the doctor mention any other possible patients, and are they still on BCG or post BCG failure?""
+The rep already said: ""nothing new on the horizon""",,
+3353bf70fa6b6f11,about_item,,"Sorry, can you back up - what do you mean exactly by that item? It didn't come across my radar today.","The item on the account's file: ""patients worried about coinsurance on Medicare Advantage plans""
+The rep said: ""Sorry, can you back up - what do you mean exactly by that item? It didn't come across my radar today.""
+
+Return the JSON.",,
+2ce01d5230863e7c,_check,,everythings stalled on benefits won possible patient after bcg failure,"The rep said: ""everythings stalled on benefits won possible patient after bcg failure""
+The summary: ""Noted - benefits verification is pending, delaying the possible patient after BCG failure.""",,
+c43214f0a75911e3,_check,,Doctor Shen does not have any new patient opportunities right now.,"The rep said: ""Doctor Shen does not have any new patient opportunities right now.""
+The summary: ""Noted - the doctor currently has no new patient opportunities.""",,
+9a5ddf5984d6b167,_check,,wait which patient are you referring to in that,"The rep said: ""wait which patient are you referring to in that""
+The summary: ""Noted - you need clarification on which patient is being referenced.""",,
+5ca033ed28e20bdb,_makes_pointless,"For that additional patient, are they post BCG failure or still on BCG?",the bc g shortage is still hitting that office hard doctor rao said they're rationing it like crazy,"The question is about: the additional patient's BCG status
+The question: ""For that additional patient, are they post BCG failure or still on BCG?""
+The rep already said: ""the bc g shortage is still hitting that office hard doctor rao said they're rationing it like crazy""",,
+6f7bb57f3c0cb35c,_makes_pointless,"For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?",the office is working through coverage change. They were not ready to lock procedure timing until that is resolved,"The question is about: whether the HCP is proceeding, delaying, not starting or undecided
+The question: ""For that case, is the doctor proceeding with INLEXZO, delaying, not starting, or still undecided?""
+The rep already said: ""the office is working through coverage change. They were not ready to lock procedure timing until that is resolved""",,
+706405561286105f,_check,,Doctor Kim said they are scheduled to start next week if the team moves forward with INLEXZO.,"The rep said: ""Doctor Kim said they are scheduled to start next week if the team moves forward with INLEXZO.""
+The summary: ""the next insertion is scheduled to start next week""",,
+2e7c8f145d5cd51e,_check,,The only ask was the staff training once scheduling opens up.,"The rep said: ""The only ask was the staff training once scheduling opens up.""
+The summary: ""Noted - staff training will be scheduled once scheduling opens.""",,
+215026e4e58ec3c9,_check,,They wanted the staff comfortable with the insertion and removal steps before the procedure.,"The rep said: ""They wanted the staff comfortable with the insertion and removal steps before the procedure.""
+The summary: ""Noted - the staff needed to be comfortable with insertion and removal steps beforehand.""",,
+ed05994ef916159f,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,They were not ready to lock procedure timing until that is resolved,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""They were not ready to lock procedure timing until that is resolved""",,
+6102d9d5e52073cf,_makes_pointless,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,The office wasn't ready to put anything on the calendar until that step is clearer.,"The question is about: whether an insertion is on the calendar
+The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+The rep already said: ""The office wasn't ready to put anything on the calendar until that step is clearer.""",,
+e2c2f04d553c177c,_check,,sorry can you say that one again i didn't quite cash the last bit,"The rep said: ""sorry can you say that one again i didn't quite cash the last bit""
+The summary: ""Noted - The rep would like the last point repeated.""",,
+e0ad6d99db3c6dd2,_check,,yeah the blue cross one I believe is still penning but nothing concrete came up today so I can't really confirm where it lands,"The rep said: ""yeah the blue cross one I believe is still penning but nothing concrete came up today so I can't really confirm where it lands""
+The summary: ""Noted - the Blue Cross update remains unconfirmed with no final decision yet.""",,
+0bb8996dd217080f,_is_presence_check,,"Did you catch the Bucs game last night? Crazy finish, I almost missed my exit I was yelling so loud.","Words: ""Did you catch the Bucs game last night? Crazy finish, I almost missed my exit I was yelling so loud.""",,
+41eed16989bacb11,_check,,"Sorry, they're literally waving me into my next meeting - I gotta run. The 4th patient is still sitting on prior auth I think, and the 3rd one's cleared and ready to schedule. Okay, I'll follow up with you next week, thanks!","The rep said: ""Sorry, they're literally waving me into my next meeting - I gotta run. The 4th patient is still sitting on prior auth I think, and the 3rd one's cleared and ready to schedule. Okay, I'll follow up with you next week, thanks!""
+The summary: ""Noted - patient three is cleared to schedule, patient four is awaiting prior auth.""",,
+6cb341bdc348c853,_check,,"Doctor Shen does not have any new patient opportunities right now. We reviewed INLEXZO, but there was no active case or insertion to capture today.","The rep said: ""Doctor Shen does not have any new patient opportunities right now. We reviewed INLEXZO, but there was no active case or insertion to capture today.""
+The summary: ""Noted - the doctor currently has no new patient opportunities or active cases to capture.""",,
+bed6a77eae621101,_rules_out,,maintenance phase on INLEXZO,"The question presumes: the rep said 'maintenance' WITHOUT making clear of which treatment - 'INLEXZO maintenance' or 'BCG maintenance' said outright leaves nothing to clarify
+The rep said: ""maintenance phase on INLEXZO""
+
+Return the JSON.",,
+754970312d2471fa,_check,,It would be at the office in Tampa. No. The account said the demo and staff training are already complete. The staff did not ask for additional prep during this visit.,"The rep said: ""It would be at the office in Tampa. No. The account said the demo and staff training are already complete. The staff did not ask for additional prep during this visit.""
+The summary: ""Noted - the Tampa visit requires no demo or staff training.""",,
+f532906f62423dd5,_nothing_left,"Before we wrap up, one item on the account's file: a preference for cystectomy in fit patients. Any update on that from the doctor?","Doctor Veith still defaults pretty hard to cystectomy in his fit patients, that's just his reflex right now. Could be something we need to work around when an eligible patient does come through.","The question: ""Before we wrap up, one item on the account's file: a preference for cystectomy in fit patients. Any update on that from the doctor?""
+What it asks for: any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue
+The rep said: ""Doctor Veith still defaults pretty hard to cystectomy in his fit patients, that's just his reflex right now. Could be something we need to work around when an eligible patient does come through.""
+
+Return the JSON.",,
+f4324f07feae11b3,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?",especially CIS with or without papillary disease after BCG,"The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""especially CIS with or without papillary disease after BCG""",,
+b8369de9c1628fd0,_check,,Doctor Mercer has one possible INLEXZO patient. The patient is after BCG failure and under review the main issue right now is prior authorization,"The rep said: ""Doctor Mercer has one possible INLEXZO patient. The patient is after BCG failure and under review the main issue right now is prior authorization""
+The summary: ""Noted - a possible patient is awaiting prior authorization after BCG failure.""",,
+09e3c105105bd81f,_makes_pointless,"After a patient becomes BCG-unresponsive, what is the doctor's usual next step?","He was talking about the appropriate post-BCG patient, not a wider patient group.","The question is about: what the HCP usually does after BCG failure
+The question: ""After a patient becomes BCG-unresponsive, what is the doctor's usual next step?""
+The rep already said: ""He was talking about the appropriate post-BCG patient, not a wider patient group.""",,
+52ab148f35c16069,_makes_pointless,"Any access, ordering, or scheduling barrier for that additional patient?",the nurse practicioner at that office she left like two months ago and they just finally got a replacemnt in but she's still rampin up so its bin kinda choatic over there,"The question is about: access, ordering or scheduling barrier for the additional patient
+The question: ""Any access, ordering, or scheduling barrier for that additional patient?""
+The rep already said: ""the nurse practicioner at that office she left like two months ago and they just finally got a replacemnt in but she's still rampin up so its bin kinda choatic over there""",,
+a56b08ef1558751f,_nothing_left,Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.,"he has one or two patients in mind but they are not ready yet ... He was not saying they are ready to start today ... They may become eligible later, but not today.","The question: ""Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.""
+What it asks for: whether an INLEXZO insertion is on the calendar or not
+The rep said: ""he has one or two patients in mind but they are not ready yet ... He was not saying they are ready to start today ... They may become eligible later, but not today.""
+
+Return the JSON.",,
+c925300767894d1f,_nothing_left,Any other issue beyond the access step and staff preparation?,"I told you the staff just needed to be comfortable with insertion and removal — that's actually not the full picture. They want training on three things, not two: insertion, removal, and the loading step too. So it's more than what I said.","The question: ""Any other issue beyond the access step and staff preparation?""
+What it asks for: any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it
+The rep said: ""I told you the staff just needed to be comfortable with insertion and removal — that's actually not the full picture. They want training on three things, not two: insertion, removal, and the loading step too. So it's more than what I said.""
+
+Return the JSON.",,
+45425d2f230ef310,_check,,"the main issue right now is formulary approval review. The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer. ... He is delayed until the access step is resolved.","The rep said: ""the main issue right now is formulary approval review. The HCP sounded interested, but the office was not ready to put anything on the calendar until that step is clearer. ... He is delayed until the access step is resolved.""
+The summary: ""the main issue is formulary approval review, but the step is not fully specified""",,
+68f97d3140434d37,_check,,"Yes. I can close it out. We also touched on general AE management education, but nothing specific came up.","The rep said: ""Yes. I can close it out. We also touched on general AE management education, but nothing specific came up.""
+The summary: ""Noted - the rep can close out the visit, with only general AE management discussed.""",,

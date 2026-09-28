@@ -1,0 +1,23 @@
+{
+ "items": 1407,
+ "splits": {
+  "train": 1162,
+  "val": 102,
+  "report_only": 143
+ },
+ "tasks": {
+  "identity": 731,
+  "match_reply": 676
+ },
+ "needs_human": 9,
+ "clusters": 1047,
+ "labels": {
+  "match_reply": {
+   "SAME_DOCTOR_OTHER_PLACE": 101,
+   "CONFIRMS": 378,
+   "OTHER_DOCTOR": 99,
+   "REJECTS_NO_DETAIL": 96,
+   "UNCLEAR": 2
+  }
+ }
+}

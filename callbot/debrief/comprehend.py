@@ -19,9 +19,11 @@ The model never chooses the next question and never writes one.
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import re
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +40,21 @@ _CONTEXT = ("You read ONE reply from a pharmaceutical sales rep who is logging a
             "about INLEXZO (a bladder-cancer therapy used after BCG failure). ")
 _IDENTITY_INTAKE = ("id_who", "id_name", "id_spell_last", "id_city_state", "other_hcps_names")
 _WORD = re.compile(r"[a-z0-9]+")
+
+
+# ---- the reading log (docs/SLM_PLAN.md 6.1, Phase 0): every reading with its FULL input, for training in-house models.
+# Off unless `Comprehender.log_path` is set (by `apps/reading_replay`, never by the service: the log holds rep speech and
+# needs redaction before it can be used on production calls - SLM_PLAN section 10). Logging never changes a reading.
+LOG_CONTEXT: contextvars.ContextVar[dict] = contextvars.ContextVar("reading_log_context", default={})
+_LOG_LOCK = threading.Lock()
+_TL = threading.local()                  # per thread: did the model call just made fail?
+
+
+class _CtxPool(ThreadPoolExecutor):
+    """A pool whose work runs in its submitter's context, so a logged reading knows which call and turn it belongs to."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
 
 
 FAILURES = {"n": 0, "first": "", "calls": 0}   # process-wide: model calls that raised (quota, network, bad JSON) / all calls
@@ -198,6 +215,7 @@ def cache_file(cache_path: Optional[str], llm) -> Optional[Path]:
 
 
 class Comprehender:
+    log_path: Optional[str] = None       # set by apps/reading_replay only; see LOG_CONTEXT above
     """Scoped readings with the CLASSIFIER-role model, cached on disk by prompt AND by reader model - replaying the
     domain scripts again costs nothing unless the tree text that built the prompt, or the model, changed."""
 
@@ -218,11 +236,11 @@ class Comprehender:
                 except Exception:
                     continue
         self.calls = self.hits = 0
-        self._pool = ThreadPoolExecutor(max_workers=32)        # the readings of one reply run side by side
+        self._pool = _CtxPool(max_workers=32)                   # the readings of one reply run side by side
         # a guess made ahead (`hear_ahead`) WAITS on readings in `_pool`, so it gets workers of its own: in `_pool`, enough
         # guesses at once (one server, every call's turns) held every worker waiting on readings that could never start -
         # and `decide`, joining them, waited forever. Queued here, a guess only starts later; `decide` never waits on it.
-        self._ahead = ThreadPoolExecutor(max_workers=8)
+        self._ahead = _CtxPool(max_workers=8)
 
         self._events_system = (
             _CONTEXT + "Report ONLY whether the reply does one of these things. Usually it does none.\n"
@@ -275,6 +293,23 @@ class Comprehender:
 
     # ---- plumbing ----
     def _call(self, system: str, user: str, model: Type[BaseModel], llm=None) -> BaseModel:
+        if not self.log_path:
+            return self._read(system, user, model, llm)
+        caller = sys._getframe(1).f_code.co_name
+        _TL.failed = False
+        out = self._read(system, user, model, llm)
+        self._log({"kind": "reading", "task": caller if caller not in ("run", "_call") else model.__name__,
+                   "schema": model.__name__, "system": system, "user": user, "output": out.model_dump(),
+                   "model": getattr(llm or self._llm, "model_id", "?"), "failed": bool(getattr(_TL, "failed", False))})
+        return out
+
+    def _log(self, row: dict) -> None:
+        row = {**LOG_CONTEXT.get(), **row, "at": time.time()}
+        with _LOG_LOCK:
+            with open(self.log_path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def _read(self, system: str, user: str, model: Type[BaseModel], llm=None) -> BaseModel:
         llm = llm or self._llm
         # a reading belongs to the model that made it: another model's reading never answers from this cache
         who = "" if llm is self._llm else f"{getattr(llm, 'model_id', 'other')}\n"
@@ -313,6 +348,7 @@ class Comprehender:
             reading = out if isinstance(out, model) else model(**out)
         except Exception as exc:
             _failed(exc)
+            _TL.failed = True
             return model()                     # unread: the walk simply goes on / asks again
         with self._lock:
             self._cache[key] = reading.model_dump()
@@ -555,6 +591,14 @@ class Comprehender:
             with self._lock:
                 self._cache[key] = hit
         text = hit.get("text", "")
+        kept = self._reflect_kept(reply, text)
+        if self.log_path:
+            self._log({"kind": "generation", "task": "reflect", "system": self._reflect_system,
+                       "user": f"The rep said: \"{reply}\"", "output": {"text": text, "kept": kept},
+                       "model": getattr(self._speaker, "model_id", "?")})
+        return kept
+
+    def _reflect_kept(self, reply: str, text: str) -> str:
         if not text or "?" in text or len(text.split()) > 20 or not text.lower().startswith("noted"):
             return ""
         if self._guard is not None and self._guard(text) != text:
@@ -593,11 +637,13 @@ class Comprehender:
                 with self._lock:
                     self._cache[key] = hit
             text = hit.get("text", "")
-            if not text or "?" in text or len(text.split()) > 30:
-                continue
-            if self._guard is not None and self._guard(text) != text:
-                continue
-            if self._faithful(words, text):
+            ok = bool(text) and "?" not in text and len(text.split()) <= 30 and not (
+                self._guard is not None and self._guard(text) != text) and self._faithful(words, text)
+            if self.log_path:
+                self._log({"kind": "generation", "task": "summarise", "attempt": attempt, "system": system,
+                           "user": f"The rep said: \"{words}\"", "output": {"text": text, "kept": ok},
+                           "model": getattr(self._llm, "model_id", "?")})
+            if ok:
                 return text.rstrip(".")
         return ""
 

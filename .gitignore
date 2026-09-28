@@ -79,6 +79,19 @@ nbq_exports/
 # debrief core: cached model readings of the domain scripts (apps/replay_eval)
 .debrief_cache/
 
+# training data (training/README.md): the BUILT datasets are versioned - per model *.jsonl.gz, README.md, stats.json,
+# the blind labelling sheets and the generated rep lines. The raw reading log (_log/, ~900 MB, rebuilt with
+# training/resume_labelling.sh), the plain .jsonl copies and the superseded prototype folders are not.
+training_data/*
+!training_data/[1-6]_*/
+training_data/[1-6]_*/*
+!training_data/[1-6]_*/*.jsonl.gz
+!training_data/[1-6]_*/README.md
+!training_data/[1-6]_*/stats.json
+!training_data/_labelling/
+!training_data/_gen/
+training_data/_gen/*
+!training_data/_gen/lines.jsonl
 # debrief account barrier status/history (runtime state)
 .debrief_state/
 

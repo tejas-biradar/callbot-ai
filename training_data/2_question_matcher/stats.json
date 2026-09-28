@@ -1,0 +1,45 @@
+{
+ "items": 13091,
+ "splits": {
+  "train": 10840,
+  "val": 1310,
+  "report_only": 941
+ },
+ "tasks": {
+  "outcome": 2384,
+  "said": 3992,
+  "answers": 2918,
+  "_route_raw": 3797
+ },
+ "needs_human": 55,
+ "clusters": 4547,
+ "labels": {
+  "outcome": {
+   "not_ready": 31,
+   "not_scheduled": 269,
+   "none": 34,
+   "scheduled": 59,
+   "moving": 165,
+   "other_physicians": 37,
+   "no": 42,
+   "yes": 207,
+   "yes: ready now": 29,
+   "delaying": 134,
+   "undecided": 70,
+   "other": 10,
+   "none_moving": 6,
+   "not_starting": 6,
+   "nothing": 3,
+   "still_open": 322,
+   "resolved": 127,
+   "no_update": 353,
+   "partly_resolved": 109,
+   "disputed": 99,
+   "ready now": 1
+  },
+  "answers": {
+   "OTHER_SUBJECT": 587,
+   "ANSWERED": 2330
+  }
+ }
+}

@@ -1,0 +1,646 @@
+<!doctype html><html><head><meta charset='utf-8'><title>In-house models</title><style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1a1a1a; }
+h1 { font-size: 20pt; margin: 0 0 6pt; } h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1px solid #ccc; padding-bottom: 3pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 8.5pt; page-break-inside: auto; }
+tr { page-break-inside: avoid; } th, td { border: 1px solid #bbb; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #f0f0f0; } code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f4f4f4; padding: 0 2px; }
+pre { background: #f4f4f4; padding: 6pt; font-size: 8.5pt; white-space: pre-wrap; } pre code { background: none; }
+ul, ol { margin: 4pt 0 6pt 18pt; padding: 0; } li { margin: 2pt 0; } hr { border: 0; border-top: 1px solid #ddd; margin: 12pt 0; }
+</style></head><body><h1>Replacing the hosted LLM calls with in-house models</h1>
+<p>A plan for the data science team. It describes where the call-debrief bot uses language models today, which of
+those calls could be replaced by models we train and serve ourselves on GPU, what has to be in place before any
+training, and how a replacement will be judged before it goes live.</p>
+<p>Scope: the debrief core (<code>callbot/debrief/</code>, <code>DIALOGUE_CORE=debrief</code>), the INLEXZO / OS tree. Code paths are relative
+to the repository root.</p>
+<p><strong>Status (2026-09-27).</strong> Revision 4. The approach (section 4): a hybrid - five classifiers for the classification
+readings, one small LLM for the judgement and writing readings, the hosted model as fallback - chosen per reading by a
+benchmark on a gold set labelled by the domain team. The logging replay and the first training data are built (6.1);
+no model is trained until the gold set exists. The plan was reviewed by an independent senior data scientist and by
+the domain team (pharma sales, medical affairs, pharmacovigilance); their findings are folded into sections 4-10.</p>
+<hr />
+<h2>1. Why</h2>
+<ol>
+<li><strong>Domain accuracy.</strong> Today every decision is made by a general-purpose hosted model steered by a prompt (gpt-5.4-mini
+   and -nano in validation; MiniMax-M3 in development, and as the teacher for the training data). The errors the domain team finds are domain-specific: a rep's "sure" read as an answer, "not
+   at the moment" read as a request to pause, "one or two patients in mind" read as an eligible patient. A model
+   trained on this domain's language may make fewer of these errors. This is a hypothesis to test, not a given.</li>
+<li><strong>Latency.</strong> Each hosted call takes about 0.8-1.7 s. A small model on a local GPU answers in milliseconds (an
+   encoder) to about 50-150 ms (a small generative model with short JSON output). How much of that reaches the rep
+   depends on the turn's critical path (section 8), not on the per-call time.</li>
+</ol>
+<hr />
+<h2>2. How the bot works (what the models are for)</h2>
+<p>A rep calls in after visiting a doctor. The bot walks a fixed tree of questions written by the domain team
+(<code>fixtures/jnj/debrief/inlexzo_os_tree.json</code>). The model never writes a question and never picks one from free text.</p>
+<p>For each rep reply, the bot:</p>
+<ol>
+<li><strong>Reads the reply</strong> with several small, separate model calls (<code>callbot/debrief/comprehend.py</code>, method <code>read</code>).
+   Each answers one narrow question: did the reply answer what was asked, did it mention an adverse event, which of
+   the question's answers did it give.</li>
+<li><strong>Updates a structured record</strong> of the visit (<code>callbot/debrief/record.py</code>, <code>VisitRecord</code>).</li>
+<li><strong>Decides the next question</strong> from the tree and the record (<code>callbot/debrief/policy.py</code>). For each candidate
+   question it checks the conversation so far: has the rep already answered it, or ruled it out? This is the "memory
+   reading" (<code>Comprehender.hear</code>).</li>
+<li><strong>Speaks</strong> the domain team's wording, sometimes preceded by a short restatement of what the rep said. The
+   restatement is the only generated text, and it is checked for faithfulness before it is spoken.</li>
+</ol>
+<p>Most model calls are classification or extraction. Several are <strong>second looks</strong>: a separate check that exists because
+the first reading made a measured kind of error (wrong skips fell from 9.6% to 1.1%, invented facts from 6.5 to 0 per
+100 replies, once the second looks were added). Any replacement must keep those checks independent (section 4).</p>
+<hr />
+<h2>3. Where models are used today</h2>
+<p>Every reading goes through <code>Comprehender._call</code> in <code>callbot/debrief/comprehend.py</code> (a prompt, a JSON answer parsed
+into a Pydantic schema from <code>callbot/debrief/record.py</code>). Latencies are medians from <code>python -m
+callbot.apps.latency_profile</code> on gpt-5.4-mini / gpt-5.4-nano.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Method</th>
+<th>What it decides</th>
+<th>Output</th>
+<th>When it runs</th>
+<th>p50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>move</code></td>
+<td>what the reply does: answers, more_info, correction, question, off_topic, stop, resume, will_do; plus "also says more", "mentions a new patient"</td>
+<td>8-way + 2 flags</td>
+<td>every turn</td>
+<td>0.8 s</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>waits</code></td>
+<td>is the rep still asking the bot to wait when the reply ends (today it reads the reply without the question - a known defect)</td>
+<td>yes / no</td>
+<td>every turn</td>
+<td>~0.8 s</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>asks_about</code></td>
+<td>if the rep asked a question: about the question, repeat, what has been recorded, other</td>
+<td>4-way</td>
+<td>when move = question</td>
+<td>~0.8 s</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>events</code></td>
+<td>adverse event, product quality issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue</td>
+<td>multi-label + quote</td>
+<td>every turn</td>
+<td>0.8 s</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>_is_identifier</code>, <code>_is_presence_check</code>, <code>_is_new_occurrence</code></td>
+<td>second looks on an event</td>
+<td>yes / no</td>
+<td>when an event fires</td>
+<td>~0.8 s</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>said</code>, <code>_says_fact</code></td>
+<td>facts stated literally (access issue raised, staff training wanted), and a second look</td>
+<td>multi-label + quote</td>
+<td>most turns</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>answers</code></td>
+<td>did the reply answer the question asked</td>
+<td>ANSWERED / OTHER_SUBJECT</td>
+<td>open questions</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>_route_raw</code></td>
+<td>which later questions the reply already speaks to, with the words</td>
+<td>list of (question, quote)</td>
+<td>when the reply says more</td>
+<td>1.0 s</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>_makes_pointless</code></td>
+<td>second look before a later question is skipped</td>
+<td>TOLD_US / NOT_TOLD</td>
+<td>per routed item</td>
+<td>~0.9 s</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>states_barrier</code></td>
+<td>does the text raise a barrier</td>
+<td>yes / no</td>
+<td>some sweeps</td>
+<td>~0.8 s</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>outcome</code></td>
+<td>which of a question's closed answers the reply states, with the proving words</td>
+<td>the question's own label, or none + quote</td>
+<td>questions with outcomes</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>identity</code></td>
+<td>doctor, last name (incl. spelled), account, city/state, other physicians</td>
+<td>fields</td>
+<td>identity turns; also on heard words (<code>engine.py</code>)</td>
+<td>~0.9 s</td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>match_reply</code></td>
+<td>the reply to the roster match (5 verdicts) + what differs</td>
+<td>5-way + fields</td>
+<td>once per call</td>
+<td>~0.9 s</td>
+</tr>
+<tr>
+<td>14</td>
+<td><code>placement</code></td>
+<td>patients on the pathway (U/B/C/M/D), counts with proof, flags</td>
+<td>cases + counts + flags</td>
+<td>opener, new patients</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>_eligibility_established</code>, <code>_speaks_of_a_patient</code></td>
+<td>second looks on placements</td>
+<td>yes / no</td>
+<td>when placement finds B / U</td>
+<td>~0.8 s</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>_check</code> (faithfulness)</td>
+<td>does a restatement add, change or attribute anything</td>
+<td>FAITHFUL / CHANGES_OR_ADDS</td>
+<td>before every say-back, inside the memory path (<code>_speakable</code>), and the recap</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>reflect</code></td>
+<td>the short spoken restatement</td>
+<td>≤14-word clause</td>
+<td>on a skip or re-ask</td>
+<td>1.7 s</td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>summarise</code></td>
+<td>one-sentence restatement of a long answer for the recap</td>
+<td>≤20-word sentence</td>
+<td>between turns (off the latency path)</td>
+<td>~1 s</td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>hear</code> (memory)</td>
+<td>what the rep already said, anywhere in the call, to one upcoming question</td>
+<td>nothing / part / all + quote + parts + text</td>
+<td>per candidate question</td>
+<td>1.1 s</td>
+</tr>
+<tr>
+<td>20</td>
+<td>premise reading (inside <code>hear</code>)</td>
+<td>has the rep ruled out what the question presumes</td>
+<td>STANDS / RULED_OUT + words</td>
+<td>per candidate question with a premise</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>21</td>
+<td><code>_nothing_left</code>, <code>_rules_out</code></td>
+<td>second looks before a question is taken or dropped</td>
+<td>yes / no</td>
+<td>when the memory proposes a skip</td>
+<td>~0.9 s</td>
+</tr>
+<tr>
+<td>23</td>
+<td><code>about_item</code></td>
+<td>second look before a documented account barrier is passed over on earlier words: are they about THIS item</td>
+<td>ABOUT_THIS_ITEM / ABOUT_SOMETHING_ELSE</td>
+<td>when the memory proposes a barrier skip</td>
+<td>~0.9 s</td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>compliance.detect_adverse_event</code> (<code>callbot/debrief/service.py</code>, the adverse-event backstop)</td>
+<td>fail-open safety net: regex plus a hosted LLM second opinion on every turn</td>
+<td>yes / no</td>
+<td>every turn</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>Row 22 is a safety backstop and <strong>stays hosted and unchanged in every configuration</strong> (section 7.4). The documented
+account-barrier questions (<code>docs/ACCOUNT_BARRIERS.md</code>) use the same readings (rows 1, 4, 11, 19, 23). The large model is
+used only offline (writing test scenarios, judging) and is out of scope.</p>
+<hr />
+<h2>4. The approach: classifiers for classification, one small LLM for judgement and writing</h2>
+<p>Most readings are classification: pick one label from a fixed set. Those go to <strong>classifiers</strong> - fast (milliseconds),
+cheap, always a valid label, calibrated scores for the cascade (7.3). The <strong>small LLM</strong> is kept for what needs it: the
+memory reading (a judgement over the whole conversation), placement (a judgement across several patients with nested
+output) and the restatement (writing text). Keeping classification out of the small LLM is deliberate:</p>
+<ul>
+<li><strong>Focus.</strong> A small model fine-tuned on many classification tasks can lose quality on the judgement and writing jobs
+  (limited capacity). The small LLM is trained and judged only on what it is needed for.</li>
+<li><strong>Accuracy, one task at a time.</strong> Each classifier has its own accuracy target, its own gold-set test and its own
+  improvement loop; improving one never trades off another, and each can be retrained and signed off alone.</li>
+<li><strong>Speed where it matters.</strong> The classification readings run on almost every turn (events and move in 92% of turns,
+  measured); a classifier answers in about 10 ms against about 100 ms for a small LLM.</li>
+<li>Each task needs its own labelled data and test whichever model does it; separate classifiers do not add data work.</li>
+</ul>
+<h3>4.1 The models: five classifiers and one small LLM</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>Type</th>
+<th>Replaces (rows in section 3)</th>
+<th>Output</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Reply act</strong></td>
+<td>encoder classifier</td>
+<td><code>move</code>, <code>waits</code>, <code>asks_about</code> (1-3)</td>
+<td>what the reply does (8 moves incl. will_do), still waiting yes/no, kind of question (4)</td>
+<td>bot's last line, reply, record summary, question topic</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Question matcher</strong></td>
+<td>encoder cross-encoder: the reply paired with a question's <code>asks_for</code>, an outcome's definition or a fact's definition, with a task indicator, plus the span of the rep's words</td>
+<td><code>answers</code>, routing, <code>states_barrier</code>, <code>outcome</code>, <code>said</code> (6-8, 10, 11)</td>
+<td>answered / partly / other subject; which later question the reply covers; which outcome or fact it states; the proving words</td>
+<td>the definition text from the tree, the reply, the task</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Identity</strong></td>
+<td>encoder span tagger + classifier</td>
+<td><code>identity</code>, <code>match_reply</code> (12, 13)</td>
+<td>doctor, last name (incl. spelled), account, location, other physicians; roster verdict (5)</td>
+<td>question and reply; what the roster offered</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Checker</strong></td>
+<td>encoder pair classifier with a task indicator</td>
+<td>the second looks (5, 9, 15, 21, 23) and <code>_check</code> faithfulness (16)</td>
+<td>yes / no per check; faithful / changes (omitting safety content, a barrier or a hedge counts as a change)</td>
+<td>the reading or restatement being checked and the text it is based on</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Safety events</strong></td>
+<td>encoder classifier + span, recall-tuned</td>
+<td><code>events</code> (4)</td>
+<td>adverse event, product issue, patient identifier, hold on, presence check, cut-off reply, AE education, vague process issue, with the rep's words</td>
+<td>reply, earlier rep turns, events already followed up</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Small LLM</strong></td>
+<td>generative, 3-8B, LoRA fine-tuned</td>
+<td>the memory reading and premise (19, 20); <code>placement</code> (14); <code>reflect</code> restatement (17)</td>
+<td>nothing / part / all + missing parts + the rep's words; patients, phases and counts with their words; the short restatement</td>
+<td>the whole conversation and the question with its <code>asks_for</code>, premise and parts; the reply with the patients on record and the previous visit's counts; the rep's words to restate</td>
+</tr>
+<tr>
+<td>-</td>
+<td><em>Hosted, unchanged</em></td>
+<td>gpt-5.4-mini / gpt-5.4</td>
+<td>the adverse-event backstop (22), <code>summarise</code> (18), offline test generation and judging</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>Why each is its own model:</p>
+<ul>
+<li><strong>Question matcher (2)</strong> takes three task families because all three read a reply against a definition taken from the
+  tree. New questions, outcomes and facts are new definition text, not retraining, so sharing one model does not couple
+  their release.</li>
+<li><strong>Checker (4)</strong> must be a different model from the ones it checks; otherwise its mistakes are theirs and the check
+  checks nothing.</li>
+<li><strong>Safety events (5)</strong> needs its own recall-tuned threshold, its own validation and PV sign-off, and may only add to
+  the hosted backstop (combined by OR, never suppressing it).</li>
+<li><strong>Placement stays on the small LLM</strong>: it runs in 8% of turns, its output is nested (several patients, phases, counts),
+  and the teacher is wrong on 29% of patient lists - a judgement, not a label pick.</li>
+</ul>
+<p>All six serve every brand and role, with the tree supplying questions and label definitions as input; expect
+retraining per brand until a second tree shows otherwise (section 8). Rules for the classifiers:</p>
+<ul>
+<li><strong>Tree-specific labels are inputs, not fixed outputs</strong> wherever the tree defines them (question matcher; safety events
+  scores each event definition). Fixed output heads would make every new label a retrain.</li>
+<li><strong>One task indicator per task</strong> in a shared classifier, so different criteria are never pooled into one target.</li>
+<li>Pair models need one pass per pair (routing scores every open question): plan the batching.</li>
+</ul>
+<p>The benchmark compares each model with the hosted gpt-5.4-mini on the gold set (7.1), per task. A task moves only if
+its model is non-inferior on the task's costly classes; otherwise it stays hosted.</p>
+<p><strong>Stays hosted:</strong> the adverse-event backstop (row 22); <code>summarise</code> (row 18), which runs between turns so moving it gains
+no latency; the large model's offline jobs.</p>
+<h3>The restatement (rows 16-17)</h3>
+<p>Before training a restatement writer, test the fallback that already exists: an extractive say-back of the rep's own
+words (a span, not generated text), with the domain team. If a trained writer is kept, the faithfulness checker must be
+trained and evaluated on that writer's actual outputs, and its threshold set for high precision on FAITHFUL (its
+fallback, the rep's own words, is safe).</p>
+<p><strong>Faithfulness must count omission and lost uncertainty as unfaithful</strong> when what is dropped is safety content, a
+barrier or a hedge. In the prototype data the current check accepted a restatement that dropped "put on hold ...
+because of tolerability concerns and an AE-type concern", and one that turned "tentatively looking at the 18th ...
+pending final financial clearance" into "confirmed ... on the 18th"; it rejected harmless paraphrases ("the doctor" for
+"Doctor Miranda"). <strong>Recap lines about adverse events and product complaints are never model-summarised</strong>: they use the
+rep's own words or a fixed template.</p>
+<hr />
+<h2>5. Context and state</h2>
+<p>Each model gets exactly the input the production reading gets; the logging replay (6.1) records it, so nobody
+reconstructs it.</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reply act</td>
+<td>the bot's last line, the reply, a short summary of the record, the question's topic</td>
+</tr>
+<tr>
+<td>events</td>
+<td>the reply, the rep's earlier turns (an adverse event can be split across turns), events already followed up</td>
+</tr>
+<tr>
+<td>question matcher</td>
+<td>the question's wording and <code>asks_for</code> (or an outcome's or fact's definition), the text, the task</td>
+</tr>
+<tr>
+<td>identity</td>
+<td>the question and the reply; for the roster match, what was offered</td>
+</tr>
+<tr>
+<td>checker</td>
+<td>the reading or restatement being checked, and the text it is based on</td>
+</tr>
+<tr>
+<td>small LLM</td>
+<td>memory: the whole conversation, the question, <code>asks_for</code>, premise, parts; placement: the reply, the patients on record, the previous visit's counts; restatement: the rep's words</td>
+</tr>
+</tbody>
+</table>
+<p><strong>No model holds the call.</strong> The engine keeps the state in <code>VisitRecord</code> (the conversation, the rep's words per
+question, what was taken, ruled out or volunteered, the patients, events followed up) and passes each reading the slice
+it needs. A trained model replaces only the reading: for "has the rep already given the barrier?", the model answers
+from the conversation it is given; the engine decides, files the words and says them back. A call is typically 1,500-3,000
+tokens, well within a small LLM's context.</p>
+<hr />
+<h2>6. Data</h2>
+<h3>6.1 Built: the logging replay and the training data (branch <code>ml/training-data</code>)</h3>
+<ul>
+<li><code>Comprehender</code> logs every reading with its full input and output when switched on (off in the service).</li>
+<li><code>callbot/apps/reading_replay.py</code> runs the real engine over the domain scripts with logging on;
+  <code>training/generate_offscript.py</code> adds off-script rep lines (22 behaviours, ~30% as speech-recognition output) and
+  replays them the same way; <code>training/build_datasets.py</code> writes, per model, train / val / report-only splits
+  (deduplicated, split by cluster, provenance on every item) and blind labelling sheets for the domain team.
+  How to rebuild and resume: <code>training/README.md</code>.</li>
+<li>Status 2026-09-27: 2,127 of 2,200 generated lines labelled with MiniMax-M3 as teacher; the 581 scripts to be relabelled
+  with MiniMax-M3 (paused, resumable). The script-only build showed what the scripts cannot give: reply acts 97%
+  "answers", one rep ever asks to wait, every roster match confirmed, adverse events from a few templates. The generated
+  data exists to fill those classes.</li>
+<li>Items where the teacher contradicts the behaviour a line was written for, or reads a patient name the generator
+  never wrote, go to human review, as do all placement and restatement items.</li>
+</ul>
+<h3>6.2 What the sources are worth</h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Worth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Domain scripts: 1,407 calls, all INLEXZO / OS</td>
+<td>2,384 distinct rep replies in 19,945 turns; on-script only; adverse events in 521 calls but 131 distinct replies from a few templates: training only, never to test safety recall</td>
+</tr>
+<tr>
+<td>Generated off-script lines</td>
+<td>fills rare classes; training only, never a test item</td>
+</tr>
+<tr>
+<td>Domain review calls: 11 calls, 101 rep turns</td>
+<td>the only human-grounded material; test only</td>
+</tr>
+<tr>
+<td>Teacher labels</td>
+<td>training material; cannot show a model beating the teacher; placement and restatement need a person</td>
+</tr>
+</tbody>
+</table>
+<h3>6.3 Rules</h3>
+<ul>
+<li>Deduplicate and cluster before splitting; report on replies never seen in training.</li>
+<li>Provenance on every label: <code>domain_reviewer</code> (the only gold), <code>teacher</code>, <code>engineer_seed</code>, <code>rule_structural</code>,
+  <code>third_opinion</code>.</li>
+<li>Generate part of the training data and all generated test data with a model family other than the teacher's.</li>
+<li>Add speech-recognition noise and the reps' real vocabulary (TAR-200, BV / PA, buy-and-bill, J-code, ASC / HOPD, the
+  nurse navigator or office manager instead of the doctor); retrain once real recognizer output exists.</li>
+<li>Generated safety data is realistic: no patient names attached to every adverse event, no chart details a rep does
+  not have.</li>
+</ul>
+<h3>6.4 Never used for training</h3>
+<p>The sealed halves of every test bank, the <code>deviation_eval</code> cases, <code>docs/nbq/scripts/domain*.txt</code>, the live-gate dev
+file, the domain review calls. The corpus dev split was used to tune the prompts: reported, never used to decide.</p>
+<hr />
+<h2>7. How a replacement is judged</h2>
+<h3>7.1 The gold set</h3>
+<p>Labelled by the domain team (and pharmacovigilance for safety), independent of the teacher and the candidate. Before
+labelling: a written guide with the domain's rulings on cases the tree's definitions do not decide; 20% double-labelled
+with an agreement target. Safety positives come from PV's de-identified field adverse-event narratives, not from rep
+calls (11 review calls held 1 adverse event).</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>First pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A reply acts (hold, resume, will-answer, stop, questions back, cut-off)</td>
+<td>150</td>
+</tr>
+<tr>
+<td>B identity and roster verdicts</td>
+<td>120</td>
+</tr>
+<tr>
+<td>C placement and counts</td>
+<td>250</td>
+</tr>
+<tr>
+<td>D decisions and outcomes</td>
+<td>150</td>
+</tr>
+<tr>
+<td>E access and logistics facts</td>
+<td>120</td>
+</tr>
+<tr>
+<td>F adverse events, PV-labelled, with hard negatives</td>
+<td>250</td>
+</tr>
+<tr>
+<td>G product quality</td>
+<td>80</td>
+</tr>
+<tr>
+<td>H patient identifiers, with negatives</td>
+<td>160</td>
+</tr>
+<tr>
+<td>I compliance (off-label, medical-information requests, competitor mentions)</td>
+<td>80</td>
+</tr>
+<tr>
+<td>J memory positions in whole calls</td>
+<td>200</td>
+</tr>
+<tr>
+<td>K restatements and recaps</td>
+<td>100</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>~1,900</strong> (60-80 domain hours, 15-25 PV hours)</td>
+</tr>
+</tbody>
+</table>
+<p>About 300 items per costly class measure a ~5% error rate to ±2.5%; showing a miss rate under 1% on adverse events
+needs about 300 real positives. Until the gold set exists, the only claim is "agrees with the teacher X% of the time".</p>
+<h3>7.2 Decision rule</h3>
+<p>Paired comparison on the same items (McNemar, bootstrap by call), pre-registered non-inferiority margins per costly
+class, a minimum number of positives per class, calibrated scores. Costly classes, most costly first: a safety item
+missed or misattributed; a wrong "reported" status; a patient identifier kept; an off-label record; the wrong doctor; an
+invented outcome or double-counted patients; a wrong skip; an extra question.</p>
+<h3>7.3 Rollout</h3>
+<p>Thresholds from a cost matrix; a cascade that sends uncertain answers to the hosted model; shadow mode on real calls
+with disagreements adjudicated; switch only after shadow mode, keeping a 5% hosted sample as a drift monitor.</p>
+<h3>7.4 Safety</h3>
+<p>The hosted adverse-event backstop stays, unchanged, on every turn. A trained events model may only add positives (OR
+with the backstop) and does not become the deciding detector until real PV positives exist. The backstop itself is
+measured on the PV set. In shadow mode every safety or identifier disagreement goes to PV.</p>
+<h3>7.5 System gates after any swap</h3>
+<p><code>replay_eval --system policy --split dev</code>, <code>deviation_eval --repeats 3</code>, <code>live_judge_eval --set sealed</code> (at least four
+runs), <code>nbq run docs/nbq/scripts/domain6_*.txt</code>, <code>barrier_check</code>, a safety gate on the PV set, <code>latency_profile</code> and
+<code>load_check</code>.</p>
+<hr />
+<h2>8. Latency, serving and scale</h2>
+<ul>
+<li><strong>The critical path decides the turn, not the per-call time.</strong> The memory is a chain (heard ~1.1 s, then the second
+  look ~0.9 s, then a faithfulness check ~0.9 s); the restatement and its check (1.7 s + 1.0 s) are the longest chain in
+  a reply's reading. Measure the critical path per turn type with fast fake models (<code>latency_profile</code>, <code>load_check</code>)
+  before training anything. End-of-speech detection in the voice loop will add 300-700 ms.</li>
+<li><strong>Serving.</strong> Each model sits behind the <code>Comprehender</code> method it replaces, same return type; a setting per reading
+  chooses hosted, in-house or cascade. GPU for the encoders and a 3-8B small LLM with LoRA adapters.</li>
+<li><strong>Scale.</strong> Models hold no call state, so they replicate behind a load balancer and batch. The number of models does
+  not grow with brands and roles when the tree's labels and definitions are inputs, but all data is INLEXZO / OS:
+  expect retraining per (brand, role) until a second tree shows otherwise. The service itself keeps call state in one
+  process; several instances need shared storage (a deployment task).</li>
+</ul>
+<hr />
+<h2>9. Phases</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Work</th>
+<th>Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0a</td>
+<td>Logging replay and training data</td>
+<td>done (6.1); relabelling on MiniMax-M3 in progress</td>
+</tr>
+<tr>
+<td>0b</td>
+<td>Gold set with the domain team and PV</td>
+<td>guide agreed; agreement target met; per-class sizes reached</td>
+</tr>
+<tr>
+<td>0c</td>
+<td>Critical-path latency with fast fake models</td>
+<td>per-turn-type critical path known</td>
+</tr>
+<tr>
+<td>0d</td>
+<td>Governance (section 10)</td>
+<td>data use, redaction, retention, validation route agreed</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Per reading: classifier vs small LLM vs hosted, on the gold set</td>
+<td>a decision per reading, paired results per costly class</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Build what passes; cascade and shadow mode</td>
+<td>non-inferior per class; system gates unchanged</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The memory reading on the small LLM, out of the cascade</td>
+<td>beats the hosted reader on the gold set's memory items</td>
+</tr>
+</tbody>
+</table>
+<p>Move a reading only after its labels have been stable for an agreed period (e.g. four weeks without new moves, events
+or outcomes); readings that still change stay on the small LLM or hosted, where the prompt stays editable.</p>
+<hr />
+<h2>10. Governance</h2>
+<ul>
+<li><strong>Data:</strong> logs hold rep speech, adverse events and possibly patient information: redaction before storage,
+  retention and access rules, and permission to train on production calls.</li>
+<li><strong>Validation:</strong> a model that influences adverse-event routing may fall under computerised-system validation; ask
+  QA / regulatory before phase 2.</li>
+<li><strong>Versioning:</strong> each model version tied to the tree version and the data build, and written into each logged call.</li>
+<li><strong>People and cost:</strong> labelling time and turnaround; GPU against current hosted spend.</li>
+</ul>
+<hr />
+<h2>11. Open questions for the DS team</h2>
+<ol>
+<li>Base model and size for the small LLM on the available GPU, and its latency with batching.</li>
+<li>Encoder family for the classifiers; whether the paired (definition + text) design holds for events and outcomes.</li>
+<li>Getting the gold set with the least domain effort (e.g. active learning on candidate-teacher disagreements).</li>
+<li>How a tree change maps to retraining and re-evaluation.</li>
+<li>Production monitoring: what to log, how drift is reviewed.</li>
+<li>Which recognizer will be used, so the noise channel matches it.</li>
+</ol></body></html>

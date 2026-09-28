@@ -1,0 +1,30 @@
+{
+ "items": 6566,
+ "splits": {
+  "train": 5415,
+  "val": 696,
+  "report_only": 455
+ },
+ "tasks": {
+  "events": 6566
+ },
+ "needs_human": 39,
+ "clusters": 4980,
+ "labels": {
+  "events": {
+   "(none)": 5926,
+   "fragment": 6,
+   "presence_check": 94,
+   "adverse_event+patient_identifier": 12,
+   "vague_process_issue": 70,
+   "ae_education": 92,
+   "patient_identifier": 94,
+   "adverse_event": 155,
+   "product_quality": 110,
+   "adverse_event+ae_education+product_quality": 2,
+   "patient_identifier+product_quality": 1,
+   "adverse_event+product_quality": 3,
+   "patient_identifier+patient_identifier": 1
+  }
+ }
+}

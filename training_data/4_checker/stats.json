@@ -1,0 +1,72 @@
+{
+ "items": 10416,
+ "splits": {
+  "train": 8555,
+  "val": 988,
+  "report_only": 873
+ },
+ "tasks": {
+  "_check": 6988,
+  "_is_presence_check": 92,
+  "_nothing_left": 589,
+  "_makes_pointless": 1374,
+  "_says_fact": 600,
+  "_eligibility_established": 188,
+  "_is_identifier": 72,
+  "_speaks_of_a_patient": 233,
+  "_rules_out": 53,
+  "_is_new_occurrence": 25,
+  "about_item": 202
+ },
+ "needs_human": 0,
+ "clusters": 6865,
+ "labels": {
+  "_check": {
+   "CHANGES_OR_ADDS": 2576,
+   "FAITHFUL": 4411,
+   "CHANGES_OR_ADD": 1
+  },
+  "_is_presence_check": {
+   "no": 31,
+   "PRESENCE_CHECK": 15,
+   "NO_RESPONSE": 1
+  },
+  "_nothing_left": {
+   "NOTHING_NEW": 553,
+   "SOMETHING_NEW": 36
+  },
+  "_makes_pointless": {
+   "NOT_TOLD": 1004,
+   "TOLD_US": 370
+  },
+  "_says_fact": {
+   "SAYS_IT": 477,
+   "DOES_NOT_SAY_IT": 122
+  },
+  "_eligibility_established": {
+   "ESTABLISHED": 83,
+   "NOT_ESTABLISHED": 102,
+   "NOTESTABLISHED": 1
+  },
+  "_is_identifier": {
+   "NOT_IDENTIFIER": 39,
+   "IDENTIFIER": 33
+  },
+  "_speaks_of_a_patient": {
+   "NOBODY_IN_PARTICULAR": 80,
+   "A_PATIENT": 153
+  },
+  "_rules_out": {
+   "NOT_THE_CASE": 44,
+   "STILL_POSSIBLE": 9
+  },
+  "_is_new_occurrence": {
+   "SAME_AGAIN": 15,
+   "NEW_ONE": 10
+  },
+  "about_item": {
+   "ABOUT_THIS_ITEM": 140,
+   "ABOUT_SOMETHING_ELSE": 62
+  }
+ }
+}

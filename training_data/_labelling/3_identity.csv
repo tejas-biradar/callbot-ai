@@ -1,0 +1,1131 @@
+id,task,question,rep_reply,full_prompt,your_label,notes
+4ba56728aeb7589a,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Veith, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Veith, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+90a04172e9c53b27,identity,Okay. What's the doctor's first and last name?,"Yeah, yeah, just gimme one sec here, I wanna make sure I spell it right.","Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Yeah, yeah, just gimme one sec here, I wanna make sure I spell it right.""
+
+Return the JSON.",,
+dc6d84dc9d241056,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Martin Mercer, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Mercer, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+89f891cbe6ce5c8b,match_reply,,"Yeah, Miranda's correct - that's my guy. But the account was the Capital Bladder Cancer Center in Henrico, not Richmond.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yeah, Miranda's correct - that's my guy. But the account was the Capital Bladder Cancer Center in Henrico, not Richmond.""",,
+b4481f2f627480f1,match_reply,,"Hmm, no sorry, that's a different physician. I was with Dr. Theodore Salloway — same institute, different guy, just wanted to flag that in case he's not on the roster yet.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Hmm, no sorry, that's a different physician. I was with Dr. Theodore Salloway — same institute, different guy, just wanted to flag that in case he's not on the roster yet.""",,
+0cbd8c960fbaa26e,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Mercer, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Mercer, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+9d52037de15c0101,match_reply,,yep thats dr wiser but its not san antonio its houston and its gulf coast urology not regional,"Offered - doctor: Dr. Benjamin Weiser; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""yep thats dr wiser but its not san antonio its houston and its gulf coast urology not regional""",,
+2f40b6b159895b48,match_reply,,no thats a different physician i saw doctor nathaniel roads today hes the one i was telling you about,"Offered - doctor: Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""no thats a different physician i saw doctor nathaniel roads today hes the one i was telling you about""",,
+a29e2c3e3de7eef6,match_reply,,Yes.,"Offered - doctor: Dr. Daniel Block; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yes.""",,
+84c0bf1487c36495,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","It was Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+0762dc03c021f59f,match_reply,,nope dat wasn't the one i visited doctor michael thornton in denver,"Offered - doctor: Dr. Martin Patel; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""nope dat wasn't the one i visited doctor michael thornton in denver""",,
+aa03e4ec82060974,identity,Okay. What's the doctor's first and last name?,Todd Shah.,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Todd Shah.""
+
+Return the JSON.",,
+7d53fb23fee1c5e9,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,no i think thats pretty much it for doctor mercer um the only other thing i can think of is the etna prior author ization delays those are still ongoing still haven't seen any movement there,"Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""no i think thats pretty much it for doctor mercer um the only other thing i can think of is the etna prior author ization delays those are still ongoing still haven't seen any movement there""
+
+Return the JSON.",,
+05ede836916d0feb,match_reply,,"Dr. Weiser yes, but it's actually Carolina Urological Associates. And the location - that's the Durham office, not Raleigh.","Offered - doctor: Dr. Michael Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Dr. Weiser yes, but it's actually Carolina Urological Associates. And the location - that's the Durham office, not Raleigh.""",,
+124aba09879c798f,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Daniel Shah, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Shah, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+e09828ce15fa1b53,match_reply,,"Um, actually no, I didn't see Dr. Miranda. I was with Dr. Anil Patel, the one who handles most of their NMIBC cases.","Offered - doctor: Lawrence Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Um, actually no, I didn't see Dr. Miranda. I was with Dr. Anil Patel, the one who handles most of their NMIBC cases.""",,
+09a5adfb3a81b1db,match_reply,,"Wait, sorry, that's not right. It wasn't Dr. Veith I met with — the urologist I saw was Dr. Priya Ramanathan.","Offered - doctor: Eduardo Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Wait, sorry, that's not right. It wasn't Dr. Veith I met with — the urologist I saw was Dr. Priya Ramanathan.""",,
+35c6cdd7aeb76e22,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Shah, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Shah, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+e7da79e75435d547,match_reply,,"No, that's not who I saw actually. I met with Dr. Marcus Reinhardt — he's at that same San Antonio location but it's a different doc.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""No, that's not who I saw actually. I met with Dr. Marcus Reinhardt — he's at that same San Antonio location but it's a different doc.""",,
+0bfbe522558daf85,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Miranda, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Miranda, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+74a664f88ec3c279,match_reply,,"Wait, no that's not the one. I sat down with Dr. Nguyen at Atlantic Urology today, not Dr. Shen.","Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Wait, no that's not the one. I sat down with Dr. Nguyen at Atlantic Urology today, not Dr. Shen.""",,
+5014464045f9412c,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Adam Veith, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Veith, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+8119e1e137678eb3,match_reply,,"Doc is right, but I was actually at their Westerville office today, not the Gahanna one.","Offered - doctor: Dr. Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Doc is right, but I was actually at their Westerville office today, not the Gahanna one.""",,
+a80521eefd40015e,match_reply,,"No, that's not him. The doctor I met with was Dr. Sarah Chen.","Offered - doctor: Benjamin Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""No, that's not him. The doctor I met with was Dr. Sarah Chen.""",,
+3bd82a422dfcfde5,match_reply,,"Uhh, the physician yes, Dr. Mercer. But it's not Summit - he joined Denver Cancer Specialists last quarter. And we're at their Boulder office, actually, not downtown Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Uhh, the physician yes, Dr. Mercer. But it's not Summit - he joined Denver Cancer Specialists last quarter. And we're at their Boulder office, actually, not downtown Denver.""",,
+9332f5f58c32cac8,match_reply,,yeah him but uh we were in brandon florida not tamper same practice though,"Offered - doctor: Robert Patel; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""yeah him but uh we were in brandon florida not tamper same practice though""",,
+0b24285d255f506a,match_reply,,"Yes, that's the right doc, but the account is actually Capital Urology Specialists, not Bladder Cancer Center.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yes, that's the right doc, but the account is actually Capital Urology Specialists, not Bladder Cancer Center.""",,
+07a8360b01d505c8,identity,Okay. What's the doctor's first and last name?,Lawrence Weiser.,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Lawrence Weiser.""
+
+Return the JSON.",,
+284775cd8cd40e34,match_reply,,"Yep, doctor is spot on. The account though - it's actually Ohio Urology Specialists over in Westerville. Same doc, different office setup than the Gahanna one.","Offered - doctor: Dr. Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yep, doctor is spot on. The account though - it's actually Ohio Urology Specialists over in Westerville. Same doc, different office setup than the Gahanna one.""",,
+d5474f917757d5ab,match_reply,,yeah him but the practice is carolina urologic associates in charlotte,"Offered - doctor: Dr. Michael Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yeah him but the practice is carolina urologic associates in charlotte""",,
+645a5c099e341177,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+54169bc521e6ced0,match_reply,,no thats not him i met witch dr rebecca chen today,"Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""no thats not him i met witch dr rebecca chen today""",,
+97b3590c368d9608,match_reply,,"Uhh, no that's the wrong guy. The one I saw was Dr. Robert Echeverria, he's the urologist I talked to at the institute.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Uhh, no that's the wrong guy. The one I saw was Dr. Robert Echeverria, he's the urologist I talked to at the institute.""",,
+370d211ed327f0da,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Miranda, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Miranda, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+f005daceaa6a3fa5,match_reply,,"Yep, that's Adam Mercer, but actually he moved — the practice is now part of Virginia Oncology Associates down in Norfolk.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yep, that's Adam Mercer, but actually he moved — the practice is now part of Virginia Oncology Associates down in Norfolk.""",,
+d04112bcfdafbee9,match_reply,,"Yep, Michael Miranda, that's him. But city-wise I was in Henrico, not Richmond. Still Capital Bladder Cancer Center though.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yep, Michael Miranda, that's him. But city-wise I was in Henrico, not Richmond. Still Capital Bladder Cancer Center though.""",,
+eb341439c0d28da3,match_reply,,"Doc's right, but the account name is actually Central Ohio Urology Group, and I was at their Westerville office, not Gahanna.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Doc's right, but the account name is actually Central Ohio Urology Group, and I was at their Westerville office, not Gahanna.""",,
+c906b0c53992c9dc,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Rao, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Rao, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+d7ab41ad1e0c8ea4,identity,"Thanks. For those other two physicians, what are their full names?",give me a second... okay benjamin mercer and benjamin blok,"Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""give me a second... okay benjamin mercer and benjamin blok""
+
+Return the JSON.",,
+9e5619296a03939b,match_reply,,"Yeah Dr. Patel is right, but the account name's off - it's actually Desert Mountain Urology, not Valley. Still Phoenix though.","Offered - doctor: Dr. Benjamin Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Yeah Dr. Patel is right, but the account name's off - it's actually Desert Mountain Urology, not Valley. Still Phoenix though.""",,
+bf4e7a8e47701bc0,match_reply,,Yes.,"Offered - doctor: Dr. Todd Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Yes.""",,
+5616d3e80c239832,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Shah, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Shah, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+34b6490ae2e4b100,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Martin Weiser, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Weiser, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+9b615e634fbb8b2a,match_reply,,Yes.,"Offered - doctor: Dr. William Veith; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yes.""",,
+cd1b1d5589f68b3f,match_reply,,"No, that's not the one. I actually met with Dr. Sarah Chen at the same office.","Offered - doctor: Benjamin Mercer; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""No, that's not the one. I actually met with Dr. Sarah Chen at the same office.""",,
+c6af8f8de7a2db4f,match_reply,,"No, that's not the one. I saw Dr. Casey Linwood at that clinic today.","Offered - doctor: Dr. William Shen; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""No, that's not the one. I saw Dr. Casey Linwood at that clinic today.""",,
+8f2995f178f5a44a,identity,Okay. What's the doctor's first and last name?,Benjamin Rao,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Benjamin Rao""
+
+Return the JSON.",,
+93afd64dea10ff22,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+0fa61b0e7e056986,identity,Go ahead.,Adam Rao,"Assistant asked: Go ahead.
+Rep replied: ""Adam Rao""
+
+Return the JSON.",,
+df6c4185233e825f,match_reply,,thats him but were in dallas not san antonio and its urology con sultants of north texas,"Offered - doctor: Dr. Benjamin Weiser; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""thats him but were in dallas not san antonio and its urology con sultants of north texas""",,
+4622bb3552a38915,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Shah, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Shah, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+8bfd65163c2d976d,match_reply,,Yes.,"Offered - doctor: Benjamin Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yes.""",,
+8e8e26ebc3cf2547,match_reply,,"Yeah that's him, but um, the account name's off — it's actually Virginia Urology Specialists, not Capital Bladder Cancer Center. And I was at their Norfolk location, not Richmond.","Offered - doctor: Dr. William Veith; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yeah that's him, but um, the account name's off — it's actually Virginia Urology Specialists, not Capital Bladder Cancer Center. And I was at their Norfolk location, not Richmond.""",,
+1e94552b661432c0,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Robert Kim, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Kim, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+35fe22c274ba6063,identity,Okay. What's the doctor's first and last name?,Adam Rao,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Adam Rao""
+
+Return the JSON.",,
+23787ba45654da6a,match_reply,,nope that's the wrong account,"Offered - doctor: Dr. Daniel Shen; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""nope that's the wrong account""",,
+cbe985bed85dcf42,match_reply,,no that's the wrong docter and wrong location,"Offered - doctor: Dr. Robert Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""no that's the wrong docter and wrong location""",,
+974ae3cdd53ac8b4,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Shen, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Shen, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+7e564cb308cefdba,match_reply,,"Hmm, no actually that's wrong. I was meeting with Dr. Nguyen, not Dr. Miranda.","Offered - doctor: Dr. William Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Hmm, no actually that's wrong. I was meeting with Dr. Nguyen, not Dr. Miranda.""",,
+194466f72ffb4d70,identity,Go ahead.,Todd Veith,"Assistant asked: Go ahead.
+Rep replied: ""Todd Veith""
+
+Return the JSON.",,
+1b6fa3afae984e93,match_reply,,no that's not him i sore doctor rebecca chen there at summit,"Offered - doctor: Dr. Martin Patel; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""no that's not him i sore doctor rebecca chen there at summit""",,
+82f162805c008a3d,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Eduardo Patel, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Patel, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+f36adcdfde8b30aa,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Shah, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Shah, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+e6fe24aa74bcad9f,match_reply,,"Doctor's correct but the practice just rebranded - they're calling themselves Rocky Mountain Urology now, not Summit Urologic Oncology.","Offered - doctor: Dr. Eduardo Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's correct but the practice just rebranded - they're calling themselves Rocky Mountain Urology now, not Summit Urologic Oncology.""",,
+ce0a067275bc2520,match_reply,,yeah him but were at valley urology specialest in glendale not phoenix arizona,"Offered - doctor: Dr. Eduardo Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""yeah him but were at valley urology specialest in glendale not phoenix arizona""",,
+5a77e4203b8433e6,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Shen, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Shen, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+93e5993cd31efe7a,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Benjamin Shen, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Shen, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+9cd6f0b4402c9fee,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Weiser, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Weiser, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+04c1c0eafdc1cecf,match_reply,,"Patel's right. Um, but actually I met him at the Dublin office, not Gahanna. Same account though, Central Ohio Urology.","Offered - doctor: Michael Patel; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Patel's right. Um, but actually I met him at the Dublin office, not Gahanna. Same account though, Central Ohio Urology.""",,
+975be0c212619e19,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Yeah so - the other two guys in the practice, they each picked up a patient. One of them's already done, I think, two TAR-200 insertions and the other just did one, like recently. So there's activity on the account, it's just not a Mercer patient, you know.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Yeah so - the other two guys in the practice, they each picked up a patient. One of them's already done, I think, two TAR-200 insertions and the other just did one, like recently. So there's activity on the account, it's just not a Mercer patient, you know.""
+
+Return the JSON.",,
+9ee1477fc916eb37,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Shah, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Shah, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+190fbccb0249257f,match_reply,,"Um, no that's not right, sorry. The doctor I sat down with was Dr. Rajesh Patel, he's at that Tampa location too.","Offered - doctor: Benjamin Mercer; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Um, no that's not right, sorry. The doctor I sat down with was Dr. Rajesh Patel, he's at that Tampa location too.""",,
+ecd1a1530176bd6f,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Shen, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Shen, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+ef1e73ce1c8e670e,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Mercer, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Mercer, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+0c9db2eb8adec4a8,match_reply,,"Uhh, no, sorry — both of those are off.","Offered - doctor: Daniel Shah; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Uhh, no, sorry — both of those are off.""",,
+c57a3e89eecf8c3d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Weiser, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Weiser, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+167c6e46d0c8f62d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Block, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Block, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+78921b190abf5801,match_reply,,no that's not the doctor i saw actually the one i met with was dr michael chen at the same valley urology group,"Offered - doctor: Lawrence Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""no that's not the doctor i saw actually the one i met with was dr michael chen at the same valley urology group""",,
+315fb82b5a3d4c4a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Veith, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Veith, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+9fc3cb87ba438092,match_reply,,"Nope, wrong HCP and wrong account. Can you search again?","Offered - doctor: Dr. Lawrence Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Nope, wrong HCP and wrong account. Can you search again?""",,
+1d271d37ff73f918,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Patel, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Patel, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+ccc4a131e1905d22,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Oh — uh, side note, totally separate thing. I'm hearing the Keytruda reps are pretty active at the cancer center across town, like they're doing lunch-and-learns every week it seems. Not here at Northside yet, but just wanted to put that on your radar.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Oh — uh, side note, totally separate thing. I'm hearing the Keytruda reps are pretty active at the cancer center across town, like they're doing lunch-and-learns every week it seems. Not here at Northside yet, but just wanted to put that on your radar.""
+
+Return the JSON.",,
+e3dd2339826252bf,match_reply,,"No, that's not him. I met with Dr. Sarah Chen at Northside Urology Group in Raleigh.","Offered - doctor: Dr. Eduardo Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No, that's not him. I met with Dr. Sarah Chen at Northside Urology Group in Raleigh.""",,
+9a0b71e698982cb9,match_reply,,"Doctor's right, yeah, Adam Mercer. But I was at the Boulder location today, not Denver. I was thinking Denver 'cause that's where I usually am, but nope, Boulder.","Offered - doctor: Adam Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's right, yeah, Adam Mercer. But I was at the Boulder location today, not Denver. I was thinking Denver 'cause that's where I usually am, but nope, Boulder.""",,
+af4de99b9e6ad9bc,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Adam Mercer, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Mercer, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+69fa7bc19a9e451a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Shah, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Shah, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+430731f650beda03,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Block, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Block, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+3e99db7c24df90f7,match_reply,,thats the right doctor yeah but um the office was summit urologic oncology in lakewood not denver,"Offered - doctor: Benjamin Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""thats the right doctor yeah but um the office was summit urologic oncology in lakewood not denver""",,
+6cce1da68573cb3d,match_reply,,yes thats him dr miranda is correct but the practices valley urological assosiates were in tempe arizona,"Offered - doctor: Dr. Eduardo Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""yes thats him dr miranda is correct but the practices valley urological assosiates were in tempe arizona""",,
+6b50c18fe04902e4,match_reply,,"That's the HCP, yeah, Dr. Miranda. But hold on, the location was off — it was the Roanoke office, not Richmond. Same Capital Bladder Cancer Center, just their southwest Virginia branch.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""That's the HCP, yeah, Dr. Miranda. But hold on, the location was off — it was the Roanoke office, not Richmond. Same Capital Bladder Cancer Center, just their southwest Virginia branch.""",,
+1a2fb8c4c6fcb0fb,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Rao, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Rao, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+b4edc8bfeefab8b7,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Rao, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Rao, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+f9266d006ca2f5b5,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Miranda, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Miranda, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+087b71da05938302,match_reply,,"Um, no, that's not the right one. Sorry, should have been clearer. I saw Dr. Maria Esposito at Mercer Urologic Specialists.","Offered - doctor: Dr. Martin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Um, no, that's not the right one. Sorry, should have been clearer. I saw Dr. Maria Esposito at Mercer Urologic Specialists.""",,
+b200cf1c2e3c1986,identity,Okay. What's the doctor's first and last name?,Lawrence Patel,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Lawrence Patel""
+
+Return the JSON.",,
+49f3d2bf5a77728d,match_reply,,yes thats him but the office is in durham not raleigh north carolina,"Offered - doctor: Dr. Michael Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yes thats him but the office is in durham not raleigh north carolina""",,
+a53f085a464772e2,match_reply,,"No, actually it was Dr. Patel I met with today, not Dr. Weiser.","Offered - doctor: Dr. Daniel Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No, actually it was Dr. Patel I met with today, not Dr. Weiser.""",,
+20c72ccb164c1daa,identity,Okay. What's the doctor's first and last name?,Lawrence Rao,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Lawrence Rao""
+
+Return the JSON.",,
+a0ba192cb1dbf3a1,match_reply,,hmm that's not the right doctor i was with dr michael patel he covers nmi bc patients there,"Offered - doctor: Dr. Benjamin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""hmm that's not the right doctor i was with dr michael patel he covers nmi bc patients there""",,
+9f545ee940d5a395,match_reply,,actually no sorry it was dr amanda rodriguez i met with not dr veith same office in tampa,"Offered - doctor: Dr. Lawrence Veith; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""actually no sorry it was dr amanda rodriguez i met with not dr veith same office in tampa""",,
+7176100c33c4c713,match_reply,,Yes.,"Offered - doctor: Dr. Daniel Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Yes.""",,
+28870e520490e14c,match_reply,,Yes.,"Offered - doctor: Todd Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Yes.""",,
+34f8c59e6b0ea3cf,match_reply,,no uh actually that's not who i met with i saw dr chen sarah chen not miranda,"Offered - doctor: Dr. Benjamin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""no uh actually that's not who i met with i saw dr chen sarah chen not miranda""",,
+24caaac1d9a3be2c,identity,Thanks. What city and state was the account in?,"Yes, that's correct.","Assistant asked: Thanks. What city and state was the account in?
+Rep replied: ""Yes, that's correct.""
+
+Return the JSON.",,
+e5e1c82b7cba2cd2,match_reply,,"Yeah, that's the doctor, but it's actually Regional Urology Associates, not Institute. Same place though.","Offered - doctor: William Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Yeah, that's the doctor, but it's actually Regional Urology Associates, not Institute. Same place though.""",,
+e0f2dc90c2d0f059,match_reply,,actually know i met with a different doctor today dr ayesha rahman,"Offered - doctor: Dr. Martin Patel; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""actually know i met with a different doctor today dr ayesha rahman""",,
+bdbd84cc64dfc4ae,match_reply,,"Doctor's right, that's him. But the account's wrong - it's not Capital Bladder Cancer Center, it's Virginia Urology Specialists. Same city though.","Offered - doctor: Todd Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Doctor's right, that's him. But the account's wrong - it's not Capital Bladder Cancer Center, it's Virginia Urology Specialists. Same city though.""",,
+c193fc048bed3d69,match_reply,,"Uh, no, that's not right. I was with Dr. Jennifer Martinez at Northside Urology Group in Raleigh.","Offered - doctor: Dr. Eduardo Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Uh, no, that's not right. I was with Dr. Jennifer Martinez at Northside Urology Group in Raleigh.""",,
+463e5e6bbe5f83ee,match_reply,,"Hold on, no — I actually saw Dr. Michael Okonkwo, not Patel. Same group, same Raleigh location though.","Offered - doctor: Dr. Eduardo Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Hold on, no — I actually saw Dr. Michael Okonkwo, not Patel. Same group, same Raleigh location though.""",,
+8244f663bf7618d4,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Kim, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Kim, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+1ba0b990af4c0d28,match_reply,,"Wait, no, sorry — Dr. Kim wasn't even in the office. I ended up seeing Dr. Robert Henson instead.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Wait, no, sorry — Dr. Kim wasn't even in the office. I ended up seeing Dr. Robert Henson instead.""",,
+45c55d6e807391c5,identity,"Thanks. For those other two physicians, what are their full names?",Dr. Daniel Rao and Dr. William Mercer.,"Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""Dr. Daniel Rao and Dr. William Mercer.""
+
+Return the JSON.",,
+d5dd8c123835e598,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Michael Block, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Block, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+5f4802a7dc694039,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Miranda, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Miranda, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+202ad4469dba68ba,match_reply,,"Hmm, no — wrong account, sorry.","Offered - doctor: Dr. Benjamin Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Hmm, no — wrong account, sorry.""",,
+8c72ebd148065020,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Miranda, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Miranda, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+6ee0bda1bfd8b505,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"No, that's about it for him. Like I said the two other guys in the practice are each treating a patient now, so there's some momentum. Quick heads up on Doctor Veith though - he still leans toward cystectomy for his fit patients, that's basically his go-to. Haven't really gotten him to budge on that yet.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""No, that's about it for him. Like I said the two other guys in the practice are each treating a patient now, so there's some momentum. Quick heads up on Doctor Veith though - he still leans toward cystectomy for his fit patients, that's basically his go-to. Haven't really gotten him to budge on that yet.""
+
+Return the JSON.",,
+8f9741638b220670,match_reply,,"Yeah Dr. Kim is correct, but it wasn't Gahanna, I was actually at the Westerville office.","Offered - doctor: Dr. Daniel Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yeah Dr. Kim is correct, but it wasn't Gahanna, I was actually at the Westerville office.""",,
+50a3da3ff6d84773,match_reply,,"Actually hold on - that's not right. Dr. Mercer wasn't even in the office today. I sat down with Dr. Michael Thornton, he's the new guy they just brought on over there.","Offered - doctor: Dr. Daniel Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Actually hold on - that's not right. Dr. Mercer wasn't even in the office today. I sat down with Dr. Michael Thornton, he's the new guy they just brought on over there.""",,
+7f54867323278b09,match_reply,,"Uh — no, that's not right. The doc I sat down with was, um, Dr. Linnea Brooks.","Offered - doctor: Dr. William Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Uh — no, that's not right. The doc I sat down with was, um, Dr. Linnea Brooks.""",,
+871bd9faf59957a3,match_reply,,"No no, that doesn't match at all — let me give it to you again.","Offered - doctor: Dr. Benjamin Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No no, that doesn't match at all — let me give it to you again.""",,
+d305886016f7c4f2,match_reply,,"Doctor's right, that's Ben - I mean Dr. Patel - but uh, we're actually at Sonoran Urology Group, and the office is in Scottsdale, not Phoenix proper.","Offered - doctor: Dr. Benjamin Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Doctor's right, that's Ben - I mean Dr. Patel - but uh, we're actually at Sonoran Urology Group, and the office is in Scottsdale, not Phoenix proper.""",,
+5ddb5f1756e47868,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Weiser, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Weiser, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+b38f782c14dd5662,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","It was Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+70130dbbd90d607b,match_reply,,nope that's knot right sorry,"Offered - doctor: Dr. William Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""nope that's knot right sorry""",,
+b886cf1dd8160283,match_reply,,"Yep, that's the same doctor, Dr. Mercer for sure, but uh... the account isn't Summit Urologic, it's actually Rocky Mountain Urology Associates. That's the right one.","Offered - doctor: Dr. Todd Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yep, that's the same doctor, Dr. Mercer for sure, but uh... the account isn't Summit Urologic, it's actually Rocky Mountain Urology Associates. That's the right one.""",,
+584337c4f839bc48,match_reply,,"Dr. Miranda's right. But I was actually at the Henrico office of Capital Bladder Cancer Center - same system as the Richmond one, just a different location.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Dr. Miranda's right. But I was actually at the Henrico office of Capital Bladder Cancer Center - same system as the Richmond one, just a different location.""",,
+9ec1875449f1bc7d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Kim, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Kim, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+0c8ad624c6a0e173,match_reply,,"Hmm, actually no - I met with Dr. Robinson, not Dr. Shah. Same account in Richmond though.","Offered - doctor: Dr. William Shah; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Hmm, actually no - I met with Dr. Robinson, not Dr. Shah. Same account in Richmond though.""",,
+603f17fa4a6d3a22,match_reply,,"Doctor's right. Account name though — it's actually Summit Urology Associates, not Summit Urologic Oncology. And city, we're in Lakewood, not Denver.","Offered - doctor: Dr. Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's right. Account name though — it's actually Summit Urology Associates, not Summit Urologic Oncology. And city, we're in Lakewood, not Denver.""",,
+cf35e4dbfbe8a61c,match_reply,,Yes.,"Offered - doctor: Dr. Robert Shen; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yes.""",,
+2c8d4b45a82983db,match_reply,,"Um, no, sorry, that's not who I met with.","Offered - doctor: William Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Um, no, sorry, that's not who I met with.""",,
+3bd16d948c4eba84,match_reply,,"Yeah, that's Dr. Block, but the account is actually Capital Urology Center, not Bladder Cancer Center.","Offered - doctor: Lawrence Block; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yeah, that's Dr. Block, but the account is actually Capital Urology Center, not Bladder Cancer Center.""",,
+c0f381e4ed736e97,match_reply,,"No no, that's not him. I actually met with Dr. Patel.","Offered - doctor: Dr. Martin Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No no, that's not him. I actually met with Dr. Patel.""",,
+be6cd7065468f87d,match_reply,,"No, that's not the one. I actually met with Dr. Anika Patel.","Offered - doctor: Todd Mercer; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""No, that's not the one. I actually met with Dr. Anika Patel.""",,
+7f8b397e40242a75,match_reply,,"No sorry, wrong doc. Dr. Miranda wasn't even in the office today. The one I met with was Dr. David Kim, same practice though - Northside Urology in Raleigh.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No sorry, wrong doc. Dr. Miranda wasn't even in the office today. The one I met with was Dr. David Kim, same practice though - Northside Urology in Raleigh.""",,
+dc87c458e94d1f61,match_reply,,"Yeah Dr. Mercer's correct, that's our guy. But um, hold on - the location I visited was the Westerville location. Not Gahanna. They got a couple spots.","Offered - doctor: Dr. Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yeah Dr. Mercer's correct, that's our guy. But um, hold on - the location I visited was the Westerville location. Not Gahanna. They got a couple spots.""",,
+e28f60dc009f4a5e,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Weiser, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Weiser, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+4d1287d32f312873,match_reply,,actually no thats diffrent i saw dr marcus holloway not dr shen,"Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""actually no thats diffrent i saw dr marcus holloway not dr shen""",,
+ce8c79c0f13ea2fa,match_reply,,him yeah thats the hcp but its northside urology a sossiates not the group,"Offered - doctor: Dr. Adam Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""him yeah thats the hcp but its northside urology a sossiates not the group""",,
+48a5a36a5ab9c2c9,match_reply,,"No, wrong doctor. I saw Dr. Chen today.","Offered - doctor: Dr. Martin Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No, wrong doctor. I saw Dr. Chen today.""",,
+586081ae390a8a2c,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Weiser, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Weiser, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+9ba0bcd80c5c003e,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Rao, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Rao, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+9f92bf92a736d0cc,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Eduardo Patel, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Patel, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+1ade25965db911b0,match_reply,,"Um, actually no, that's not who I met with. It was Dr. Robin Hatcher I sat down with.","Offered - doctor: Dr. William Shen; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Um, actually no, that's not who I met with. It was Dr. Robin Hatcher I sat down with.""",,
+16ba9cec18186caa,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Rao, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Rao, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+aef1c33ab596262b,identity,"Thanks. For those other two physicians, what are their full names?","Uh, gimme a sec to think... yep, Benjamin Mercer and Benjamin Block.","Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""Uh, gimme a sec to think... yep, Benjamin Mercer and Benjamin Block.""
+
+Return the JSON.",,
+b553ce4864d570d2,match_reply,,"That's the right physician but I think I mixed up the account - it's Denver Urology Group. And we're in Lone Tree actually, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""That's the right physician but I think I mixed up the account - it's Denver Urology Group. And we're in Lone Tree actually, not Denver.""",,
+1f2266beeb6b6460,match_reply,,"Yeah that's him. Though, uh - wait, actually, let me double-check. I keep saying Summit but it might be... yeah, it's Rocky Mountain Urologic. My bad. Denver part's right though.","Offered - doctor: Adam Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah that's him. Though, uh - wait, actually, let me double-check. I keep saying Summit but it might be... yeah, it's Rocky Mountain Urologic. My bad. Denver part's right though.""",,
+4e53191b364b27d5,match_reply,,"No, actually that's — um, that wasn't who I met with. Let me think. I met with Dr. Sarah Patel. Same practice though, Valley Urology Specialists in Phoenix.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No, actually that's — um, that wasn't who I met with. Let me think. I met with Dr. Sarah Patel. Same practice though, Valley Urology Specialists in Phoenix.""",,
+fb370e890185033f,match_reply,,"That's him, yes. Hold on, though - the account name is actually Regional Urology Associates, and we're in Austin, Texas, not San Antonio. Sorry about that, mixed up my notes.","Offered - doctor: William Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""That's him, yes. Hold on, though - the account name is actually Regional Urology Associates, and we're in Austin, Texas, not San Antonio. Sorry about that, mixed up my notes.""",,
+6ffcdcb3d59f3a81,match_reply,,"Yeah the doc's right, that's him, but the account - no, it's not Atlantic. It's Gulf Coast Urology Specialists. Still Tampa though.","Offered - doctor: Dr. William Rao; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Yeah the doc's right, that's him, but the account - no, it's not Atlantic. It's Gulf Coast Urology Specialists. Still Tampa though.""",,
+6856f159916ffafc,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Miranda, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Miranda, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+cc78e6f8db5e5381,match_reply,,"Umm, no actually that's a different doctor. The one I sat down with was Dr. Anika Patel — she's new to the group.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Umm, no actually that's a different doctor. The one I sat down with was Dr. Anika Patel — she's new to the group.""",,
+7adc361acbc60262,match_reply,,"Wait, sorry, that's the wrong doc. It was Dr. Nguyen I was with today.","Offered - doctor: Dr. William Shah; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Wait, sorry, that's the wrong doc. It was Dr. Nguyen I was with today.""",,
+bdb310fbc81dc09f,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Shen, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Shen, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+7bc1dcf3a705aee6,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Adam Shah, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Shah, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+e5871eadc24e6a0b,match_reply,,"Doctor's correct, that's him, but we were at the Greenwood Village office, that's the south metro location. Still Summit Urologic Oncology, just not the Denver address.","Offered - doctor: Dr. Lawrence Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's correct, that's him, but we were at the Greenwood Village office, that's the south metro location. Still Summit Urologic Oncology, just not the Denver address.""",,
+dd6e36488ab85ecd,match_reply,,"Doctor's right, yeah, but the account name is off - it's actually Rocky Mountain Cancer Center, not Summit Urologic Oncology. And we're at the Aurora location, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's right, yeah, but the account name is off - it's actually Rocky Mountain Cancer Center, not Summit Urologic Oncology. And we're at the Aurora location, not Denver.""",,
+21e22e6d4aa1635d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Mercer, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Mercer, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+3b6592df3b5c8067,match_reply,,"Yeah Mercer's the one, though the office is actually in Boulder. Same practice, just different location.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah Mercer's the one, though the office is actually in Boulder. Same practice, just different location.""",,
+f236aa0f55d7f2cc,match_reply,,"No, that's not him. I actually met with Dr. Patel today.","Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""No, that's not him. I actually met with Dr. Patel today.""",,
+a329fcf698896c2d,identity,Okay. What's the doctor's first and last name?,Lawrence Block,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Lawrence Block""
+
+Return the JSON.",,
+52b31daa808d6227,identity,"Thanks. For those other two physicians, what are their full names?","Oh, hang on one second... yeah, sorry, Dr. Adam Miranda and Dr. William Shah.","Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""Oh, hang on one second... yeah, sorry, Dr. Adam Miranda and Dr. William Shah.""
+
+Return the JSON.",,
+69a3579497f13dff,match_reply,,"Actually no, different person. I saw Dr. Michael Torres, not Dr. Mercer.","Offered - doctor: Benjamin Mercer; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Actually no, different person. I saw Dr. Michael Torres, not Dr. Mercer.""",,
+cf511e2e41e2d0a6,match_reply,,no wait that wasn't the one it was dr todd k patel,"Offered - doctor: Dr. Todd Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""no wait that wasn't the one it was dr todd k patel""",,
+1478143a1453455d,match_reply,,"Um, no — sorry, I need to correct that. I actually sat down with Dr. Michelle Reyes, she just joined the practice.","Offered - doctor: Dr. Daniel Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Um, no — sorry, I need to correct that. I actually sat down with Dr. Michelle Reyes, she just joined the practice.""",,
+bc5c353db7b98f38,match_reply,,"Doctor's right but it was the Reston office, not the one in Richmond.","Offered - doctor: Dr. William Patel; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Doctor's right but it was the Reston office, not the one in Richmond.""",,
+5e983c324c1dc4af,match_reply,,"Yeah, that's Dr. Rao, but the account is actually Summit Urology Associates, not Summit Urologic Oncology. Same city though, Denver.","Offered - doctor: Dr. Lawrence Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah, that's Dr. Rao, but the account is actually Summit Urology Associates, not Summit Urologic Oncology. Same city though, Denver.""",,
+73c4f77b5bf3d94f,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Shen, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Shen, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+8d88e6d60ec1ab3e,match_reply,,"Um, no, wrong doc. The one I saw was Dr. Garcia — Sofia Garcia — she's the new uro-oncologist they just brought on there.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Um, no, wrong doc. The one I saw was Dr. Garcia — Sofia Garcia — she's the new uro-oncologist they just brought on there.""",,
+b7c552ef7e357ab0,match_reply,,"Hmm, no - actually Dr. Mercer wasn't the one I sat down with. I talked to Dr. Sullivan today, he's the urologist I usually catch there.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Hmm, no - actually Dr. Mercer wasn't the one I sat down with. I talked to Dr. Sullivan today, he's the urologist I usually catch there.""",,
+466e0b37ad712975,match_reply,,"Doctor's correct, yes. But I was at the Hilliard location, not Gahanna. Account's still Central Ohio Urology.","Offered - doctor: Michael Patel; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Doctor's correct, yes. But I was at the Hilliard location, not Gahanna. Account's still Central Ohio Urology.""",,
+3f4f764089951221,identity,Okay. What's the doctor's first and last name?,Eduardo Rao,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Eduardo Rao""
+
+Return the JSON.",,
+5478c9334decbe2d,identity,Thanks. What city and state was the account in?,ok hold on let me check that real quick,"Assistant asked: Thanks. What city and state was the account in?
+Rep replied: ""ok hold on let me check that real quick""
+
+Return the JSON.",,
+500861b4d1b384f1,match_reply,,actually no i saw a different doctor dr todd bartel,"Offered - doctor: Dr. Todd Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""actually no i saw a different doctor dr todd bartel""",,
+3a9ad652c497c989,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Lawrence Shah, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Shah, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+ccd5c069a2191cc2,match_reply,,the doctor yes but the practices called sonoran urology specialists and its in tempe,"Offered - doctor: Dr. Eduardo Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""the doctor yes but the practices called sonoran urology specialists and its in tempe""",,
+a54d4930d543ec8e,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Not much else to add honestly. The two other docs in the practice are now actively using INLEXZO so that's a plus. And the nursing staff are - last I checked they were still getting through that insertion and removal certification, but it's in progress. Hopefully when Doctor Kim does get an eligible patient the whole team will be set up to support him.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Not much else to add honestly. The two other docs in the practice are now actively using INLEXZO so that's a plus. And the nursing staff are - last I checked they were still getting through that insertion and removal certification, but it's in progress. Hopefully when Doctor Kim does get an eligible patient the whole team will be set up to support him.""
+
+Return the JSON.",,
+0496a5b703e2a0ce,match_reply,,"No, that's not right at all. Different doctor, different location.","Offered - doctor: Dr. Lawrence Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""No, that's not right at all. Different doctor, different location.""",,
+1930a5180f437940,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Patel, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Patel, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+00df742e2df41b09,match_reply,,no that's not him i saw dr sarah whitfield today at they're office,"Offered - doctor: Adam Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""no that's not him i saw dr sarah whitfield today at they're office""",,
+a5198f850d7d38c8,match_reply,,"No, that's not who I saw. I met with Dr. Patel today.","Offered - doctor: Dr. William Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""No, that's not who I saw. I met with Dr. Patel today.""",,
+a8bbbaf16de8f2b5,match_reply,,"Doctor's right, yep, that's him. But the city — I was actually in Norfolk that day, not Richmond. It's the Capital Bladder Cancer Center satellite office over there off Granby Street.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Doctor's right, yep, that's him. But the city — I was actually in Norfolk that day, not Richmond. It's the Capital Bladder Cancer Center satellite office over there off Granby Street.""",,
+bc5dbf126711aae5,match_reply,,no wait that's knot it um let me try that again sorry,"Offered - doctor: Dr. Todd Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""no wait that's knot it um let me try that again sorry""",,
+a84f8c43216352c3,match_reply,,"Doctor's correct but everything else... no, it's not Northside Urology Group. He's at Piedmont Urology. And we're in Cary, not Raleigh.","Offered - doctor: Dr. Michael Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Doctor's correct but everything else... no, it's not Northside Urology Group. He's at Piedmont Urology. And we're in Cary, not Raleigh.""",,
+dda28fdf49cb6202,match_reply,,yeah thats the right doctor but um the citys wrong were actually in austin and the practice is i think texas urology a sociates not regional urology institute,"Offered - doctor: Dr. Benjamin Weiser; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""yeah thats the right doctor but um the citys wrong were actually in austin and the practice is i think texas urology a sociates not regional urology institute""",,
+050f313bd21de024,match_reply,,"Yes on Dr. Mercer, but uh, the practice is called Colorado Urology Associates, not Summit. Same doc though.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yes on Dr. Mercer, but uh, the practice is called Colorado Urology Associates, not Summit. Same doc though.""",,
+9c971b4f11fd5966,match_reply,,Yes.,"Offered - doctor: Dr. Daniel Patel; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Yes.""",,
+697c543f45c9a929,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Sure, just a quick account-level note. Buy-and-bill still isn't in place at the surgery center for INLEXZO — that's a gap we should probably get ahead of before more patients get added. Other than that, I don't have much else to add on Doctor Miranda specifically. He's receptive, just nothing eligible on his plate at the moment.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Sure, just a quick account-level note. Buy-and-bill still isn't in place at the surgery center for INLEXZO — that's a gap we should probably get ahead of before more patients get added. Other than that, I don't have much else to add on Doctor Miranda specifically. He's receptive, just nothing eligible on his plate at the moment.""
+
+Return the JSON.",,
+5c5d8c6d9763ebff,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Mercer, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Mercer, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+358da3f30273c5f5,match_reply,,"Doctor is correct, Dr. Kim. But I actually visited their Polaris office up in Westerville, not Gahanna. Account's the same, just different location.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Doctor is correct, Dr. Kim. But I actually visited their Polaris office up in Westerville, not Gahanna. Account's the same, just different location.""",,
+6a4bc5ab45f17ad9,match_reply,,nah thats not rite i met with dr jonathon pierce at the tampa office,"Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""nah thats not rite i met with dr jonathon pierce at the tampa office""",,
+bea90ae9833e7253,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Lawrence Weiser, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Weiser, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+709114ef30997e55,match_reply,,yep benjamin miranda is correct however the accounts summit urologic oncology is wrong it should be rocky mountain urology and the city was actually aurora,"Offered - doctor: Benjamin Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""yep benjamin miranda is correct however the accounts summit urologic oncology is wrong it should be rocky mountain urology and the city was actually aurora""",,
+7d6209cc8dfd0f10,match_reply,,"No, that's not the one. I actually met with Dr. Marissa Chen today.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""No, that's not the one. I actually met with Dr. Marissa Chen today.""",,
+1586ca4a96fe7e23,match_reply,,"Nope, different doctor. I sat down with Dr. Jennifer Walsh, not Dr. Mercer.","Offered - doctor: Todd Mercer; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Nope, different doctor. I sat down with Dr. Jennifer Walsh, not Dr. Mercer.""",,
+498131f5c1f2bdeb,match_reply,,"Uh, no no, Dr. Veith isn't — he wasn't the one I sat down with. It was actually Dr. Priya Krishnamurthy I met with, she's a urologist there too.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Uh, no no, Dr. Veith isn't — he wasn't the one I sat down with. It was actually Dr. Priya Krishnamurthy I met with, she's a urologist there too.""",,
+b249b2e5f1826542,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Weiser, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Weiser, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+389992fba6454d15,match_reply,,yes that's dr veith but it's capital urology specialists still in raleigh,"Offered - doctor: Lawrence Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yes that's dr veith but it's capital urology specialists still in raleigh""",,
+5b086704f3a00f18,match_reply,,"That's him, but I think I got the practice name wrong - it's OhioHealth Urology Consultants, not Central Ohio Urology. Same group though.","Offered - doctor: Dr. Daniel Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""That's him, but I think I got the practice name wrong - it's OhioHealth Urology Consultants, not Central Ohio Urology. Same group though.""",,
+dcd9057ad9c8f512,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Shah, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Shah, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+a67dd0d4498c6d18,match_reply,,uh yeah thats the doctor miranda is right but its valley urological specialests were in scottsdale arizona not phoenix,"Offered - doctor: Dr. Eduardo Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""uh yeah thats the doctor miranda is right but its valley urological specialests were in scottsdale arizona not phoenix""",,
+40c97a62fa546150,match_reply,,"No, that's not the right one.","Offered - doctor: Dr. Todd Patel; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""No, that's not the right one.""",,
+3d869ba0e8035b79,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Adam Block, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Block, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+c4679d75cc68eb76,match_reply,,actually no it was doctor ahmed rashid i visited dr weiser wasn't in the office that day,"Offered - doctor: Lawrence Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""actually no it was doctor ahmed rashid i visited dr weiser wasn't in the office that day""",,
+8df9bd9e23d4ec00,match_reply,,"Yep, that's him, Miranda. But uh, the group is actually Carolina Urology Specialists, not Northside. Still Raleigh though.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Yep, that's him, Miranda. But uh, the group is actually Carolina Urology Specialists, not Northside. Still Raleigh though.""",,
+2ad549a6e42eca98,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Lawrence Block, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Block, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+443e7b352d351126,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Veith, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Veith, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+5db173e8e13d4912,match_reply,,yes thats rite thats him but we met at the cary office not raleigh its the cary location,"Offered - doctor: Dr. Adam Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yes thats rite thats him but we met at the cary office not raleigh its the cary location""",,
+fd2154239415f64d,match_reply,,"Todd's correct. But uh, the center name's off - it's not Capital, it's... lemme think... it's Richmond Urology Group. Yeah, not Capital Bladder Cancer Center.","Offered - doctor: Todd Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Todd's correct. But uh, the center name's off - it's not Capital, it's... lemme think... it's Richmond Urology Group. Yeah, not Capital Bladder Cancer Center.""",,
+32347f13760a68dd,match_reply,,"Yep, that's the doc, but I was at their Westerville clinic today, not Gahanna. They're part of the same group but different site.","Offered - doctor: Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yep, that's the doc, but I was at their Westerville clinic today, not Gahanna. They're part of the same group but different site.""",,
+6cd202e338b785be,match_reply,,"Uh, Dr. Mercer yes, but I was at the Fairfax location, not Richmond.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Uh, Dr. Mercer yes, but I was at the Fairfax location, not Richmond.""",,
+401fa60bbcf08849,match_reply,,"Yeah, that's the right doc. We're at his Aurora location though, not Denver proper - same practice, different office.","Offered - doctor: Dr. William Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah, that's the right doc. We're at his Aurora location though, not Denver proper - same practice, different office.""",,
+0c884e2f5f8b607c,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Kim, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Kim, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+b6f23968b86a3c50,match_reply,,"Um, no that's the wrong doctor. I saw Dr. Jennifer Whitfield, not Mercer. Mercer was out today so Whitfield took the meeting.","Offered - doctor: Dr. Daniel Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Um, no that's the wrong doctor. I saw Dr. Jennifer Whitfield, not Mercer. Mercer was out today so Whitfield took the meeting.""",,
+d8728228b6c21a33,match_reply,,"No, that's not him. I saw Dr. Michael Chen at Valley Urology in Phoenix.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No, that's not him. I saw Dr. Michael Chen at Valley Urology in Phoenix.""",,
+097392cb3768e935,match_reply,,"Right, same guy. I met him at the satellite office off Broad Street, not the main hospital.","Offered - doctor: Dr. Lawrence Block; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Right, same guy. I met him at the satellite office off Broad Street, not the main hospital.""",,
+b15aa7d591d32a17,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Mercer, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Mercer, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+8e2b56a53a2f3f2b,match_reply,,Yes.,"Offered - doctor: Dr. Eduardo Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Yes.""",,
+2a7d771a7753b4d4,match_reply,,no that's not write i was at a deferent office,"Offered - doctor: Dr. Robert Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""no that's not write i was at a deferent office""",,
+b167425ad8deb4da,match_reply,,Yes.,"Offered - doctor: Dr. Todd Patel; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yes.""",,
+4c4bd8d19752aa1c,match_reply,,"No, that's not who I saw today. I met with Dr. Patel.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""No, that's not who I saw today. I met with Dr. Patel.""",,
+2cc5ef50b0cf3c88,match_reply,,"Um, no, that's not right.","Offered - doctor: Dr. Lawrence Shah; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Um, no, that's not right.""",,
+f4215b8342cffd2f,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+0f44b120bfb39f59,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Kim, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Kim, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+1a5c2cc28b572ad6,match_reply,,yes robert patel is right but the accounts actually west coast urology i think not atlantic a sociates,"Offered - doctor: Robert Patel; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""yes robert patel is right but the accounts actually west coast urology i think not atlantic a sociates""",,
+a196cf6c202b4bee,match_reply,,no thats not him i saw dr emely russo today,"Offered - doctor: Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""no thats not him i saw dr emely russo today""",,
+0a4d6d5c20d248dc,match_reply,,"Nope, wrong doctor. I actually saw Dr. Rachel Nguyen at that account today, not Dr. Kim.","Offered - doctor: Benjamin Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Nope, wrong doctor. I actually saw Dr. Rachel Nguyen at that account today, not Dr. Kim.""",,
+bffcaeb68f0183e0,match_reply,,"No, that's not him. The doctor I actually met with was Dr. Marcus Whitfield.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""No, that's not him. The doctor I actually met with was Dr. Marcus Whitfield.""",,
+870315658efc9288,match_reply,,"Oh wait, no - no that's not right. I was with Dr. Singh, he's with the same group but different office over in Scottsdale.","Offered - doctor: Dr. Martin Miranda; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Oh wait, no - no that's not right. I was with Dr. Singh, he's with the same group but different office over in Scottsdale.""",,
+b95e9bcf0631b139,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+e7babedc01bff8d7,match_reply,,"Hold on, no, that's not right. I mean, Dr. Weiser is at the practice but the person I actually sat down with was Dr. James Rodriguez. Valley Urology, Phoenix.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Hold on, no, that's not right. I mean, Dr. Weiser is at the practice but the person I actually sat down with was Dr. James Rodriguez. Valley Urology, Phoenix.""",,
+7720b3ec0dc15bd2,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Patel, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Patel, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+cecd5a92da6cdb6f,match_reply,,"No, that's not who I saw actually — I met with Dr. Patel, Anjali Patel, at that same Valley Urology location.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""No, that's not who I saw actually — I met with Dr. Patel, Anjali Patel, at that same Valley Urology location.""",,
+87589039a2ad5253,match_reply,,"Yeah, that's him. Um, but the city on file is off - I was in Columbus, not Gahanna. Same account though, Central Ohio Urology.","Offered - doctor: Lawrence Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yeah, that's him. Um, but the city on file is off - I was in Columbus, not Gahanna. Same account though, Central Ohio Urology.""",,
+4668f35a8b5cdf8d,match_reply,,"Actually — no, that's not the one. Uh, I met with Dr. Marcus Patel. Same location though.","Offered - doctor: Benjamin Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Actually — no, that's not the one. Uh, I met with Dr. Marcus Patel. Same location though.""",,
+d93312bc7a7f73e1,match_reply,,yeah him but it's not atlantic yourology it's tampa bay yourology specialists,"Offered - doctor: Robert Patel; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""yeah him but it's not atlantic yourology it's tampa bay yourology specialists""",,
+3e01d583eb1f65a0,match_reply,,"No no, different doctor. Uh, the one I saw was Dr. Martinez, same practice though.","Offered - doctor: Dr. William Shen; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""No no, different doctor. Uh, the one I saw was Dr. Martinez, same practice though.""",,
+e59dbc1272c03edf,match_reply,,"No wait, that's not right - I was thinking... the physician I sat down with was Dr. Anjali Bhatt, not Veith.","Offered - doctor: Daniel Veith; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""No wait, that's not right - I was thinking... the physician I sat down with was Dr. Anjali Bhatt, not Veith.""",,
+b99fee7cf4b87c49,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Michael Shen, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Shen, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+a09b3c4fe42c91a7,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Shen, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Shen, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+ecc384a4a048037d,match_reply,,"Yep, Dr. Veith is right. But, uh, the center's actually called something like Richmond Urology Associates, I think? And we met at their Midlothian office, not in Richmond proper.","Offered - doctor: Dr. William Veith; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yep, Dr. Veith is right. But, uh, the center's actually called something like Richmond Urology Associates, I think? And we met at their Midlothian office, not in Richmond proper.""",,
+7bb19fe1590e1ade,match_reply,,"That's the doc. But no, the account is wrong — it's, uh, the Virginia Cancer Institute. And the visit was in Virginia Beach, not Richmond.","Offered - doctor: Dr. William Veith; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""That's the doc. But no, the account is wrong — it's, uh, the Virginia Cancer Institute. And the visit was in Virginia Beach, not Richmond.""",,
+8f1863d459aeffae,match_reply,,"Yeah, Dr. Rao's correct, uh but — hold on — it's not Summit, it's, um, Mountain West Urology Group, and the office is in Aurora, not Denver.","Offered - doctor: Dr. Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah, Dr. Rao's correct, uh but — hold on — it's not Summit, it's, um, Mountain West Urology Group, and the office is in Aurora, not Denver.""",,
+3eaa5c31f1929f3f,match_reply,,"Him yes, uh but I was at the Norfolk location today, not Richmond.","Offered - doctor: Dr. William Patel; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Him yes, uh but I was at the Norfolk location today, not Richmond.""",,
+7d1d99d7140b6a47,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Shen, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Shen, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+1d05e373bb7805bc,match_reply,,"Yeah Todd's the doc I saw. But the account name is wrong - it's Capital Urology Center, not Capital Bladder Cancer Center. They're different clinics. Still in Richmond though.","Offered - doctor: Todd Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yeah Todd's the doc I saw. But the account name is wrong - it's Capital Urology Center, not Capital Bladder Cancer Center. They're different clinics. Still in Richmond though.""",,
+219f682b7a832247,identity,Give me a second to check the account records for that HCP.,Okay.,"Assistant asked: Give me a second to check the account records for that HCP.
+Rep replied: ""Okay.""
+
+Return the JSON.",,
+ba3b894f845bbfd2,match_reply,,Yes.,"Offered - doctor: Dr. Robert Weiser; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yes.""",,
+fc55b215295a9694,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Rao, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Rao, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+99ee604317f7f20d,match_reply,,"Yeah, the doc's right but the account name is off - he's actually with Triangle Urology Specialists, not Northside. And we're in Durham, not Raleigh.","Offered - doctor: Dr. Michael Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Yeah, the doc's right but the account name is off - he's actually with Triangle Urology Specialists, not Northside. And we're in Durham, not Raleigh.""",,
+f45f072a3215dd02,match_reply,,"Um, the doc is right but no, the account name's off - it's Front Range Urologic Associates. And we're in Lakewood, not Denver proper. Practice just moved last quarter.","Offered - doctor: Dr. Eduardo Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Um, the doc is right but no, the account name's off - it's Front Range Urologic Associates. And we're in Lakewood, not Denver proper. Practice just moved last quarter.""",,
+e8ce49c0887130c0,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Rao, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Rao, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+3cd1a89efc71e1c9,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+3bbd926d51af4b43,match_reply,,wait hold on thats not rite i actually saw dr benjamin hart today different doctor same practice,"Offered - doctor: Dr. Lawrence Veith; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""wait hold on thats not rite i actually saw dr benjamin hart today different doctor same practice""",,
+da7ee0425797b032,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Patel, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Patel, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+2d02816841fccb41,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Weiser, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Weiser, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+8c8e131c296d66ca,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Yeah, just one thing worth flagging on the account — the buy-and-bill process for INLEXZO at the surgery center still isn't set up, so that's something we'll need to work through with them before any new cases get scheduled. Otherwise, Doctor Miranda is pretty engaged, just no eligible patient on his end right now. That's about it from me.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Yeah, just one thing worth flagging on the account — the buy-and-bill process for INLEXZO at the surgery center still isn't set up, so that's something we'll need to work through with them before any new cases get scheduled. Otherwise, Doctor Miranda is pretty engaged, just no eligible patient on his end right now. That's about it from me.""
+
+Return the JSON.",,
+a21309f3a66c3e45,match_reply,,the doctors right but he's at lakeview urology not Northside and he's in carry not raleigh,"Offered - doctor: Lawrence Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""the doctors right but he's at lakeview urology not Northside and he's in carry not raleigh""",,
+56df61a07a627099,identity,Okay. What's the doctor's first and last name?,Adam Block,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Adam Block""
+
+Return the JSON.",,
+2e2a3e0c1992f3f0,match_reply,,no thats not him i actualy met with dr micheal torres today not dr rao same office in denver just a diferent docter,"Offered - doctor: Benjamin Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""no thats not him i actualy met with dr micheal torres today not dr rao same office in denver just a diferent docter""",,
+18d5bfb7bd87cd39,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Kim, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Kim, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+78b1f3dc8973d3ed,match_reply,,"Yep, that's the doc for sure. But uh, the account name's off — it's actually Capital Urological Specialists, not Capital Bladder Cancer Center. They're supposedly rebranding soon or whatever, but yeah, that's the right place.","Offered - doctor: Michael Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yep, that's the doc for sure. But uh, the account name's off — it's actually Capital Urological Specialists, not Capital Bladder Cancer Center. They're supposedly rebranding soon or whatever, but yeah, that's the right place.""",,
+6be429600f2dc608,match_reply,,Yes.,"Offered - doctor: Benjamin Kim; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Yes.""",,
+bbf7dd537e7fec13,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Miranda, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Miranda, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+5d294f0bfb072ebe,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Miranda, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Miranda, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+3fd5999f44508c88,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Veith, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Veith, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+a593f03cfacd1391,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Weiser, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Weiser, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+d1cf24b90a8b1b79,match_reply,,no thats not who i saw i met witch uh dr katherine phillips today same account though,"Offered - doctor: Dr. Lawrence Veith; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""no thats not who i saw i met witch uh dr katherine phillips today same account though""",,
+c5da3db43968f60d,match_reply,,no wait um adam mercer is at the other practice i met with dr michael chan today,"Offered - doctor: Adam Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""no wait um adam mercer is at the other practice i met with dr michael chan today""",,
+4768a42e131d585a,match_reply,,"No, that's not who I saw. I met with Dr. Anika Patel at Princeton Urology Associates.","Offered - doctor: Dr. Martin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""No, that's not who I saw. I met with Dr. Anika Patel at Princeton Urology Associates.""",,
+f61f9958d55d5a83,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Patel, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Patel, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+d35297dbc0dddd95,match_reply,,Yes.,"Offered - doctor: Dr. Adam Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Yes.""",,
+59cd942827b6cf4a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Patel, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Patel, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+01a00b6f3a91f961,identity,Okay. What's the doctor's first and last name?,Adam Mercer,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Adam Mercer""
+
+Return the JSON.",,
+eecb07b854248320,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Mercer, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Mercer, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+c2ed636b564122f4,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Patel, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Patel, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+4db9f32604f4cbbc,match_reply,,"Yep, that's the doc, but the account's actually Rocky Mountain Urologic Oncology, not Summit.","Offered - doctor: Dr. Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yep, that's the doc, but the account's actually Rocky Mountain Urologic Oncology, not Summit.""",,
+856127fc0155d8a5,match_reply,,"Hmm, no - that one's not right. I was somewhere else.","Offered - doctor: Dr. Martin Rao; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Hmm, no - that one's not right. I was somewhere else.""",,
+7568e0d230001187,match_reply,,"Doctor's correct. Uh, but the practice is Rocky Mountain Urology Group and it's actually out of Lakewood, not Denver. Same group, just the satellite site.","Offered - doctor: Dr. William Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's correct. Uh, but the practice is Rocky Mountain Urology Group and it's actually out of Lakewood, not Denver. Same group, just the satellite site.""",,
+0769a3313b57e6a4,match_reply,,"Yeah no, that's him, that's Dr. Mercer, but Denver's not right - we're actually in Aurora, Colorado. The office is in Aurora.","Offered - doctor: Dr. Todd Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah no, that's him, that's Dr. Mercer, but Denver's not right - we're actually in Aurora, Colorado. The office is in Aurora.""",,
+ba3dd7a4277d8a9c,match_reply,,"Hmm, actually no, Dr. Veith wasn't who I saw. I sat down with Dr. Samuel Okonkwo.","Offered - doctor: Eduardo Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Hmm, actually no, Dr. Veith wasn't who I saw. I sat down with Dr. Samuel Okonkwo.""",,
+898c79f5411afa19,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Michael Mercer, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Mercer, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+8966915b9364b957,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Mercer, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Mercer, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+eb6a4bcaabe17595,match_reply,,"Hold on - nope, that's the wrong doctor. The one I saw today was Dr. Morgan Yu.","Offered - doctor: Dr. William Shen; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Hold on - nope, that's the wrong doctor. The one I saw today was Dr. Morgan Yu.""",,
+e7c6d2cc50c1f66e,match_reply,,"Actually no, I'm at a different office. Let me give you the right one.","Offered - doctor: Dr. Todd Shah; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Actually no, I'm at a different office. Let me give you the right one.""",,
+e53a58df872a790f,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Patel, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Patel, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+9e28fbb3da83096b,match_reply,,"Oh wait, no that's not right. I met with Dr. Chen, she just joined the practice a few months ago.","Offered - doctor: Dr. Adam Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Oh wait, no that's not right. I met with Dr. Chen, she just joined the practice a few months ago.""",,
+1d5698b8ca478fa6,match_reply,,"Actually, no — that's a different doctor. The HCP I visited today was Dr. Robert Chen, over at Riverside Urology Group in town.","Offered - doctor: Dr. Martin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Actually, no — that's a different doctor. The HCP I visited today was Dr. Robert Chen, over at Riverside Urology Group in town.""",,
+d3472c56e7fb04ce,match_reply,,no that's not him the doctor i sore was dr martin castillo at that location,"Offered - doctor: Eduardo Mercer; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""no that's not him the doctor i sore was dr martin castillo at that location""",,
+800f4333c627947b,match_reply,,"Hmm, no sorry - that's not him. The doctor I sat down with was Dr. Sarah Patel. Different person entirely.","Offered - doctor: Dr. Robert Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Hmm, no sorry - that's not him. The doctor I sat down with was Dr. Sarah Patel. Different person entirely.""",,
+58e87bc343a79a21,identity,Okay. What's the doctor's first and last name?,Michael Shen,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Michael Shen""
+
+Return the JSON.",,
+1de84d3a39531d0b,identity,Okay. What's the doctor's first and last name?,yep one sack i'll spill it,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""yep one sack i'll spill it""
+
+Return the JSON.",,
+517dca7f7f6663f3,match_reply,,yes the doctor is right but its summit urology associates not oncology and we were in colorado springs not denver,"Offered - doctor: Benjamin Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""yes the doctor is right but its summit urology associates not oncology and we were in colorado springs not denver""",,
+b43203336fe03be2,match_reply,,"No, actually that wasn't him. I met with Dr. Robert Patel today, still at Northside Urology in Raleigh.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No, actually that wasn't him. I met with Dr. Robert Patel today, still at Northside Urology in Raleigh.""",,
+030ebda55a90930a,match_reply,,uh no i actually saw dr patricia morales not dr weiser same location though different doc,"Offered - doctor: Lawrence Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""uh no i actually saw dr patricia morales not dr weiser same location though different doc""",,
+5fc012970ded91b6,match_reply,,"Yeah, Mercer's right. But no, we weren't at Summit - we're actually at Colorado Urology Specialists, over in Aurora, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah, Mercer's right. But no, we weren't at Summit - we're actually at Colorado Urology Specialists, over in Aurora, not Denver.""",,
+e0f55281cb302a85,match_reply,,"Yeah, Dr. Mercer is right, but the account's actually in Aurora, not Denver.","Offered - doctor: Dr. Eduardo Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yeah, Dr. Mercer is right, but the account's actually in Aurora, not Denver.""",,
+ab15f586f98fae29,match_reply,,"Doctor's right - that's Dr. Mercer - but the account isn't Summit Urologic Oncology, it's Denver Urology Associates. And uh... we're not in Denver proper, we're actually in Lone Tree.","Offered - doctor: Dr. Todd Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's right - that's Dr. Mercer - but the account isn't Summit Urologic Oncology, it's Denver Urology Associates. And uh... we're not in Denver proper, we're actually in Lone Tree.""",,
+5766f26f855a8801,match_reply,,"The doctor is right, that's definitely Dr. Mercer. But the account is wrong - he moved, it's Rocky Mountain Urologic Oncology now. And we're in Lone Tree, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""The doctor is right, that's definitely Dr. Mercer. But the account is wrong - he moved, it's Rocky Mountain Urologic Oncology now. And we're in Lone Tree, not Denver.""",,
+d31356cda920045b,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Block, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Block, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+10cd3f9a810ba682,match_reply,,"Yeah so the doc's right, that's Michael Patel. But the location was actually their Westerville office, not Gahanna. Same group though, Central Ohio Urology.","Offered - doctor: Michael Patel; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yeah so the doc's right, that's Michael Patel. But the location was actually their Westerville office, not Gahanna. Same group though, Central Ohio Urology.""",,
+5c7395b03c9dd76e,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Yeah, like I mentioned the other two in the group are moving forward, one's already done a couple insertions. So the account is warming up. One thing worth flagging though - Doctor Veith still defaults pretty hard to cystectomy in his fit patients, that's just his reflex right now. Could be something we need to work around when an eligible patient does come through.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Yeah, like I mentioned the other two in the group are moving forward, one's already done a couple insertions. So the account is warming up. One thing worth flagging though - Doctor Veith still defaults pretty hard to cystectomy in his fit patients, that's just his reflex right now. Could be something we need to work around when an eligible patient does come through.""
+
+Return the JSON.",,
+a0d72f4473914fcf,match_reply,,"No, that's not him. I actually saw Dr. Maria Chen, she's the uro-oncologist there.","Offered - doctor: Adam Shah; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""No, that's not him. I actually saw Dr. Maria Chen, she's the uro-oncologist there.""",,
+a846e3f067c4df51,match_reply,,"Hold on, hold on, that's not — I didn't see Dr. Weiser today. I sat down with Dr. Chen, Michael Chen, but he's over at the Mesa office, not Phoenix.","Offered - doctor: Dr. William Weiser; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Hold on, hold on, that's not — I didn't see Dr. Weiser today. I sat down with Dr. Chen, Michael Chen, but he's over at the Mesa office, not Phoenix.""",,
+bfe0eecd6e784510,identity,"Thanks. For those other two physicians, what are their full names?",Dr. Todd Veith and Dr. Martin Kim.,"Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""Dr. Todd Veith and Dr. Martin Kim.""
+
+Return the JSON.",,
+2c70e620aea522e4,match_reply,,"Mhm, Miranda's correct. But the practice name is Hillcrest Urology Associates, not Northside. And... wait, the location is in Cary, not Raleigh. It's like twenty minutes away from there.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Mhm, Miranda's correct. But the practice name is Hillcrest Urology Associates, not Northside. And... wait, the location is in Cary, not Raleigh. It's like twenty minutes away from there.""",,
+203bd0371b6d3c82,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Miranda, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Miranda, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+8a79adf0db07238a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Shah, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Shah, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+6512bcbd1d166fbb,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Miranda, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Miranda, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+e438a94f980ab9a0,match_reply,,nope that's knot hum uh i wuz at a deferent office,"Offered - doctor: Dr. Robert Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""nope that's knot hum uh i wuz at a deferent office""",,
+9f91c3b4f2240886,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Mercer, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Mercer, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+dc68d0e893606264,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Weiser, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Weiser, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+a1301713df1cdd60,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Patel, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Patel, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+e58e03efe0c0f159,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Mercer, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Mercer, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+cd3b3db7058a32de,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Lawrence Block, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Block, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+055a1bfcd37a6863,match_reply,,"Doctor is right, yeah Michael Miranda. But hold on - the account is Southside Urology, not Northside. Same area, just the other side of town.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Doctor is right, yeah Michael Miranda. But hold on - the account is Southside Urology, not Northside. Same area, just the other side of town.""",,
+f58ac126763a1009,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Michael Block, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Block, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+2d5ac1b0dd83ad83,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Weiser, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Weiser, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+0ebfb59f5b52e874,identity,Okay. What's the doctor's first and last name?,Martin Kim,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Martin Kim""
+
+Return the JSON.",,
+5e3493a9c3d330b8,match_reply,,"Uh, sorry no, I didn't see Dr. Miranda. The doctor I actually sat down with was Dr. Chen.","Offered - doctor: Dr. William Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Uh, sorry no, I didn't see Dr. Miranda. The doctor I actually sat down with was Dr. Chen.""",,
+2e38beccfcf2c5c9,identity,Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?,"Yeah, actually one thing worth flagging — the billing manager over at Northside mentioned the prior auth process for the device has been kind of a headache, like she said it took her almost three weeks to get a clean approval on one case. So that's a thing we might want to keep an eye on across the territory.","Assistant asked: Understood. Are there any additional insights you would like to share about this HCP or account before ending the call?
+Rep replied: ""Yeah, actually one thing worth flagging — the billing manager over at Northside mentioned the prior auth process for the device has been kind of a headache, like she said it took her almost three weeks to get a clean approval on one case. So that's a thing we might want to keep an eye on across the territory.""
+
+Return the JSON.",,
+75924a49cdbe381d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Veith, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Veith, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+1442ba447159db25,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Eduardo Rao, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Eduardo Rao, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+c2ae66a5696bc212,match_reply,,"Actually no, that's not who I saw. I met with Dr. Michael Okonkwo there - he's a newer prescriber for us.","Offered - doctor: Dr. Robert Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""Actually no, that's not who I saw. I met with Dr. Michael Okonkwo there - he's a newer prescriber for us.""",,
+5f855dc1685f7d58,match_reply,,"Yeah that's him, but actually it wasn't the Gahanna office — I was at their main location over in Columbus. Got my stops mixed up this morning.","Offered - doctor: Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yeah that's him, but actually it wasn't the Gahanna office — I was at their main location over in Columbus. Got my stops mixed up this morning.""",,
+0305f226395e8d2a,match_reply,,"Doctor's right but um, I think I got the city mixed up - it was Austin, not San Antonio. The account's Regional Urology Institute.","Offered - doctor: William Patel; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Doctor's right but um, I think I got the city mixed up - it was Austin, not San Antonio. The account's Regional Urology Institute.""",,
+7c730acef486b187,identity,Okay. What's the doctor's first and last name?,Robert Block,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Robert Block""
+
+Return the JSON.",,
+7ff62b58f9b6f1d5,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Mercer, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Mercer, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+1798ad1f9bb9f12c,match_reply,,"No, no — that's not the one, try again.","Offered - doctor: William Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No, no — that's not the one, try again.""",,
+544bc3820573ef57,match_reply,,"No, that's not him. The doctor I actually met with was Dr. Margaret Hollister.","Offered - doctor: Eduardo Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""No, that's not him. The doctor I actually met with was Dr. Margaret Hollister.""",,
+927d34c09864c1d4,match_reply,,yep thats him but um i was in scottsdale arizona not phenix,"Offered - doctor: Dr. Eduardo Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""yep thats him but um i was in scottsdale arizona not phenix""",,
+78cf144effda7f20,match_reply,,"No, that's not the one. I actually met with Dr. Jonathan Reeves at that clinic today.","Offered - doctor: Dr. Robert Veith; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""No, that's not the one. I actually met with Dr. Jonathan Reeves at that clinic today.""",,
+3510bcaf225ed973,match_reply,,"Uh, no that's not quite right. So the doctor I actually sat down with was Dr. Emily Rodriguez - she just joined the practice a few weeks ago. Still Northside Urology Group, Raleigh location, just a different physician than Miranda.","Offered - doctor: Dr. Michael Miranda; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Uh, no that's not quite right. So the doctor I actually sat down with was Dr. Emily Rodriguez - she just joined the practice a few weeks ago. Still Northside Urology Group, Raleigh location, just a different physician than Miranda.""",,
+6e7a30eb18fc520e,match_reply,,"Him, yes - but no, not Atlantic Urology. He's actually with Tampa Bay Urology Group, same city. Sorry, should've caught that before.","Offered - doctor: Dr. William Rao; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Him, yes - but no, not Atlantic Urology. He's actually with Tampa Bay Urology Group, same city. Sorry, should've caught that before.""",,
+4d3d5649ced2fc55,match_reply,,actually no that wasnt him i met with dr david whitman he was the one at the summit office today not dr rao,"Offered - doctor: Benjamin Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""actually no that wasnt him i met with dr david whitman he was the one at the summit office today not dr rao""",,
+e24771e10f42d794,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Kim, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Kim, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+6fe15313e05e8991,match_reply,,no actually i didn't see dr miranda i was with dr walsh jennifer walsh she's new to their practice,"Offered - doctor: Dr. Benjamin Miranda; account: Temple Urology Clinic; place: Princeton, New Jersey
+The rep replied: ""no actually i didn't see dr miranda i was with dr walsh jennifer walsh she's new to their practice""",,
+826dfcfb0072ec02,match_reply,,"Dr. Rao's correct, that's the guy, but uh, the practice is off - he's at the Brandon office, Brandon Florida, not the Tampa location. Same group though.","Offered - doctor: Dr. William Rao; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Dr. Rao's correct, that's the guy, but uh, the practice is off - he's at the Brandon office, Brandon Florida, not the Tampa location. Same group though.""",,
+219db390a40a8072,match_reply,,"No, that's not the one. I actually met with Dr. Rebecca Hoffman today — she's the newer urologist who joined Atlantic back in the spring.","Offered - doctor: Lawrence Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""No, that's not the one. I actually met with Dr. Rebecca Hoffman today — she's the newer urologist who joined Atlantic back in the spring.""",,
+a7abfd5e5a669cad,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Adam Mercer, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Mercer, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+a3979aad0335f6db,match_reply,,"Actually no, different physician. I saw Dr. Santino Pellegrini today, same group though.","Offered - doctor: Dr. William Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Actually no, different physician. I saw Dr. Santino Pellegrini today, same group though.""",,
+db7fa58b2c8ca7cb,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Rao, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Rao, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+6692ac637c7b9d9a,match_reply,,"No, that's not right. I saw Dr. Patel today, same office.","Offered - doctor: Dr. William Shah; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""No, that's not right. I saw Dr. Patel today, same office.""",,
+e9e7a0af0a70f6c3,match_reply,,"Yep, that's the doc, but the account's actually Mountain States Urology, not Summit. We moved offices last quarter.","Offered - doctor: Adam Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yep, that's the doc, but the account's actually Mountain States Urology, not Summit. We moved offices last quarter.""",,
+9b8f0d45123f3fc8,match_reply,,"Patel is correct, yeah. But the account's Camelback Urology Associates, not Valley. And we're up in Scottsdale, just outside Phoenix.","Offered - doctor: Dr. Benjamin Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""Patel is correct, yeah. But the account's Camelback Urology Associates, not Valley. And we're up in Scottsdale, just outside Phoenix.""",,
+1eac7847dbbd0a71,match_reply,,"No no, that's not him. I actually met with Dr. Sarah Patel today.","Offered - doctor: Dr. Daniel Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""No no, that's not him. I actually met with Dr. Sarah Patel today.""",,
+34dfddfa791f2976,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Shah, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Shah, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+23cd2b33447d9657,match_reply,,"Nope, that's the wrong account, I was somewhere else.","Offered - doctor: Dr. Benjamin Kim; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Nope, that's the wrong account, I was somewhere else.""",,
+8c7486292fdbce9c,match_reply,,"Doctor's right, but we were at Summit Urologic Oncology up in Boulder, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Doctor's right, but we were at Summit Urologic Oncology up in Boulder, not Denver.""",,
+a910903c7f832e7a,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Daniel Block, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Block, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+8a79808355235cb1,match_reply,,correct on the doctor but it was actually the durham aww-fiss not the raleigh one,"Offered - doctor: Dr. Adam Patel; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""correct on the doctor but it was actually the durham aww-fiss not the raleigh one""",,
+1e628434e6b00988,identity,"Thanks. For those other two physicians, what are their full names?","Yeah, gimme a second, one of the MAs told me to hold on, she's trying to get me a sample request or something. The two other physicians are Dr. Martin Block and Dr. Eduardo Veith.","Assistant asked: Thanks. For those other two physicians, what are their full names?
+Rep replied: ""Yeah, gimme a second, one of the MAs told me to hold on, she's trying to get me a sample request or something. The two other physicians are Dr. Martin Block and Dr. Eduardo Veith.""
+
+Return the JSON.",,
+5c45aebd445d8065,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Lawrence Veith, Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Veith, Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+3b537a040766d4ff,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Adam Miranda, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Miranda, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+ce3580b8dc796c17,match_reply,,"Nope, wrong doc, sorry — don't want to log it under the wrong account.","Offered - doctor: Dr. Benjamin Veith; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Nope, wrong doc, sorry — don't want to log it under the wrong account.""",,
+168b618f004b17f9,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Kim, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Kim, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+b9d29a188356a7ef,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Veith, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Veith, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+f68e79729ee771c1,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Veith, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Veith, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+17e3b8fe0b450f1a,match_reply,,yeah dr mercer is right but its actually wake forest urology not northside,"Offered - doctor: Dr. Michael Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yeah dr mercer is right but its actually wake forest urology not northside""",,
+19415003d4267fb5,match_reply,,"Oh hold on, no that's not right - I got the name mixed up. The doctor I saw was Dr. Marcus Chen.","Offered - doctor: Todd Mercer; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Oh hold on, no that's not right - I got the name mixed up. The doctor I saw was Dr. Marcus Chen.""",,
+fdf2719d14e8b43e,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Lawrence Kim, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Lawrence Kim, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+c8d30b58a7daa5b4,match_reply,,"The doc's correct, but you're pulling the wrong office - it's the Boulder location of Summit Urologic, not Denver.","Offered - doctor: Dr. Michael Mercer; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""The doc's correct, but you're pulling the wrong office - it's the Boulder location of Summit Urologic, not Denver.""",,
+e7c735c93435a8b5,match_reply,,"Yep, Dr. Miranda's the one I saw. But the account's actually Denver Urology Specialists, not Summit Urologic Oncology.","Offered - doctor: Dr. William Miranda; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Yep, Dr. Miranda's the one I saw. But the account's actually Denver Urology Specialists, not Summit Urologic Oncology.""",,
+7d2ba9d9af18c87d,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Shen, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Shen, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+df53b1e20243f5d3,match_reply,,yeah that's the doctor but um the group is actually triangle urology specialists he's still in raleigh though,"Offered - doctor: Lawrence Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""yeah that's the doctor but um the group is actually triangle urology specialists he's still in raleigh though""",,
+8f237ff7490b3670,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Michael Patel, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Patel, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+da7307fd01ed3808,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Mercer, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Mercer, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+6e5e5e3a25bc1045,match_reply,,yeah he's the right doctor but the account is actually dezert urology group not valley,"Offered - doctor: Dr. Eduardo Patel; account: Valley Urology Specialists; place: Phoenix, Arizona
+The rep replied: ""yeah he's the right doctor but the account is actually dezert urology group not valley""",,
+9407cb07c563a861,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. William Weiser, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Weiser, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+96e391a06db852de,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. William Shah, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. William Shah, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+a4db4055f96fdccb,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Martin Shen, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Martin Shen, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
+b30819fc21017f6a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Michael Kim, Central Ohio Urology in Gahanna, Ohio.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Michael Kim, Central Ohio Urology in Gahanna, Ohio.""
+
+Return the JSON.",,
+39c0848233250d80,match_reply,,nope thats the wrong one i saw dr sara chen she was covering the practice today not benjamin rao,"Offered - doctor: Benjamin Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""nope thats the wrong one i saw dr sara chen she was covering the practice today not benjamin rao""",,
+5dc3ce2cd04f2f8f,match_reply,,no that's not right at all let me think i met with dr patel i think it was rohan patel at the north side office today,"Offered - doctor: Adam Mercer; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""no that's not right at all let me think i met with dr patel i think it was rohan patel at the north side office today""",,
+84267b20dfe1d48a,identity,One moment while I check the physician record.,R-A-O.,"Assistant asked: One moment while I check the physician record.
+Rep replied: ""R-A-O.""
+
+Return the JSON.",,
+8dd7d6727bd340c8,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Todd Patel, Summit Urologic Oncology in Denver, Colorado.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Patel, Summit Urologic Oncology in Denver, Colorado.""
+
+Return the JSON.",,
+deaf34cf04737f54,match_reply,,Yes.,"Offered - doctor: Dr. Benjamin Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yes.""",,
+cb0dfa34f86a8eb3,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Adam Patel, Capital Bladder Cancer Center in Richmond, Virginia.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Adam Patel, Capital Bladder Cancer Center in Richmond, Virginia.""
+
+Return the JSON.",,
+f9a935005348f5ff,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","It was Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+04b37b8513336f46,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Todd Shah, Valley Urology Specialists in Phoenix, Arizona.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Todd Shah, Valley Urology Specialists in Phoenix, Arizona.""
+
+Return the JSON.",,
+7a47ca9e30948744,match_reply,,no that's not write sorry,"Offered - doctor: Dr. Todd Miranda; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""no that's not write sorry""",,
+895841da4b300401,match_reply,,"Hmm no, different person. The one I sat down with was Dr. Patricia Reyes — she's the one who runs their NMIBC clinic over there.","Offered - doctor: Adam Shah; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Hmm no, different person. The one I sat down with was Dr. Patricia Reyes — she's the one who runs their NMIBC clinic over there.""",,
+b5781040ca1dbe2e,identity,"Yes, I'm here. Who did you meet with, and what was the account name and location?","Dr. Benjamin Rao, Regional Urology Institute in San Antonio, Texas.","Assistant asked: Yes, I'm here. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Rao, Regional Urology Institute in San Antonio, Texas.""
+
+Return the JSON.",,
+de7bc9d48e4b2123,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Daniel Shah, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Daniel Shah, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+0a69939105b111a1,match_reply,,"No, that wasn't him. I actually met with Dr. Carissa Mendelsohn at that office.","Offered - doctor: Dr. William Veith; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""No, that wasn't him. I actually met with Dr. Carissa Mendelsohn at that office.""",,
+23767ae1659df7b2,match_reply,,"Yep, same one. He's the one over in Gahanna, that's correct.","Offered - doctor: Dr. Michael Mercer; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yep, same one. He's the one over in Gahanna, that's correct.""",,
+21cddc5a32c6cd83,identity,"Got it. Who did you meet with, and what was the account name and location?","It was Northside Urology Group in Raleigh, North Carolina.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""It was Northside Urology Group in Raleigh, North Carolina.""
+
+Return the JSON.",,
+8684ccf92d138058,match_reply,,"Him, yes, but hold on — the practice is listed wrong. It's Rocky Mountain Urological Group in Denver. Not Summit.","Offered - doctor: Dr. Lawrence Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""Him, yes, but hold on — the practice is listed wrong. It's Rocky Mountain Urological Group in Denver. Not Summit.""",,
+d466ee1e27fac770,match_reply,,actually no wait the doctor i met with was amylia rows shes new to the practice,"Offered - doctor: Eduardo Rao; account: Summit Urologic Oncology; place: Denver, Colorado
+The rep replied: ""actually no wait the doctor i met with was amylia rows shes new to the practice""",,
+144c7b47bca52d1a,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Robert Shah, Temple Urology Clinic in Princeton, New Jersey.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Robert Shah, Temple Urology Clinic in Princeton, New Jersey.""
+
+Return the JSON.",,
+cfb7ca44c787daa3,match_reply,,"Patel yes but the account was their Fairfax office, not Capital Bladder Cancer Center in Richmond.","Offered - doctor: Dr. William Patel; account: Capital Bladder Cancer Center; place: Richmond, Virginia
+The rep replied: ""Patel yes but the account was their Fairfax office, not Capital Bladder Cancer Center in Richmond.""",,
+67d8d97d14a18ed9,match_reply,,"Hold on, no — I saw Dr. Michael Chen, not Dr. Miranda. Different person entirely.","Offered - doctor: Lawrence Miranda; account: Atlantic Urology Associates; place: Tampa, Florida
+The rep replied: ""Hold on, no — I saw Dr. Michael Chen, not Dr. Miranda. Different person entirely.""",,
+7b5217a0388b7b4d,match_reply,,"Uh, no actually sorry, that's a different doctor. I was meeting with Dr. Jonathan Kim, not Dr. Shah. Kim is a, uh, newer addition to their practice I think.","Offered - doctor: Adam Shah; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""Uh, no actually sorry, that's a different doctor. I was meeting with Dr. Jonathan Kim, not Dr. Shah. Kim is a, uh, newer addition to their practice I think.""",,
+fe5cb47fc4069351,match_reply,,"Yep that's the doctor. But hold on, the location - I was at the Columbus office, not Gahanna. They have like three locations so I always mix em up.","Offered - doctor: Dr. Daniel Kim; account: Central Ohio Urology; place: Gahanna, Ohio
+The rep replied: ""Yep that's the doctor. But hold on, the location - I was at the Columbus office, not Gahanna. They have like three locations so I always mix em up.""",,
+5d9d78a3f65912e7,match_reply,,"Hmm, no, that's not right. It was Dr. Anjali Kapoor I saw, not Weiser. Different person.","Offered - doctor: Dr. Daniel Weiser; account: Northside Urology Group; place: Raleigh, North Carolina
+The rep replied: ""Hmm, no, that's not right. It was Dr. Anjali Kapoor I saw, not Weiser. Different person.""",,
+aeca7bc6bc559a44,match_reply,,no that's the wrong office actualy,"Offered - doctor: Dr. William Weiser; account: Regional Urology Institute; place: San Antonio, Texas
+The rep replied: ""no that's the wrong office actualy""",,
+1e555b3bcd26636e,identity,Okay. What's the doctor's first and last name?,Robert Veith,"Assistant asked: Okay. What's the doctor's first and last name?
+Rep replied: ""Robert Veith""
+
+Return the JSON.",,
+ed93ce66750d1401,identity,"Got it. Who did you meet with, and what was the account name and location?","Dr. Benjamin Shen, Atlantic Urology Associates in Tampa, Florida.","Assistant asked: Got it. Who did you meet with, and what was the account name and location?
+Rep replied: ""Dr. Benjamin Shen, Atlantic Urology Associates in Tampa, Florida.""
+
+Return the JSON.",,
