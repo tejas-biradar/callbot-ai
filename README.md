@@ -16,6 +16,9 @@ path — over an **in-memory GraphRAG** of each rep's accounts.
 
 ---
 
+> New to the code? `docs/CODE_WALKTHROUGH.md` follows one call through the debrief core, file by file;
+> `docs/DEBRIEF_SOLUTION_DESIGN.md` explains the design.
+
 ## Getting started
 
 > **Running the service - setup, start-up, container and testing, step by step:** [`docs/FASTAPI.md`](docs/FASTAPI.md).
