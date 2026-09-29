@@ -1,0 +1,268 @@
+{
+ "model": "6_small_llm",
+ "item_fields": [
+  {
+   "field": "id",
+   "type": "string",
+   "meaning": "Stable id of the item (a hash of model, task and the exact prompt)."
+  },
+  {
+   "field": "model",
+   "type": "string",
+   "meaning": "Which of the six models the item is for (the folder name)."
+  },
+  {
+   "field": "task",
+   "type": "string",
+   "meaning": "Which reading the item is: one model can serve several tasks (see 'Tasks'). Use it as the task indicator."
+  },
+  {
+   "field": "schema",
+   "type": "string",
+   "meaning": "Name of the output schema in callbot/debrief/record.py ('' for generated text)."
+  },
+  {
+   "field": "input.system",
+   "type": "string",
+   "meaning": "The exact system prompt production sends for this reading."
+  },
+  {
+   "field": "input.user",
+   "type": "string",
+   "meaning": "The exact user prompt production sends: the question, the reply, and any context the reading gets."
+  },
+  {
+   "field": "input.reply",
+   "type": "string",
+   "meaning": "The rep's words the reading is about, pulled out of input.user ('' when the prompt has no single reply, e.g. the memory reading)."
+  },
+  {
+   "field": "input.question",
+   "type": "string",
+   "meaning": "The question the bot asked, pulled out of input.user ('' when absent)."
+  },
+  {
+   "field": "output",
+   "type": "object",
+   "meaning": "The teacher's reading: the training label. Its fields depend on the task (see 'Tasks')."
+  },
+  {
+   "field": "label_source",
+   "type": "string",
+   "meaning": "'teacher' for every item here (a model's reading, not a person's). Gold labels come from the domain team's sheets."
+  },
+  {
+   "field": "teacher_model",
+   "type": "string",
+   "meaning": "The model that produced the output (e.g. MiniMax-M3)."
+  },
+  {
+   "field": "needs_human",
+   "type": "bool",
+   "meaning": "true = do not train on this item until a person has checked it (placement and restatement items; items where the teacher contradicts the behaviour a generated line was written for)."
+  },
+  {
+   "field": "teacher_disagrees_with_behaviour",
+   "type": "bool",
+   "meaning": "true = the line was generated to act out a behaviour (e.g. 'asks to wait') and the teacher read something else. Either the line or the teacher is wrong."
+  },
+  {
+   "field": "label_repaired",
+   "type": "bool",
+   "meaning": "true = the teacher gave a value outside the label set and it was replaced by what production uses (a move outside the tree's moves -> 'answers')."
+  },
+  {
+   "field": "source",
+   "type": "string",
+   "meaning": "'script' = from the domain team's scripted calls; 'generated' = an off-script rep line written by a model and replayed through the engine."
+  },
+  {
+   "field": "behaviour",
+   "type": "string",
+   "meaning": "For generated items: the behaviour the line was written to act out (e.g. hold_on, roster_other_doctor, barrier_resolved). '' for script items."
+  },
+  {
+   "field": "asr",
+   "type": "bool",
+   "meaning": "For generated items: the line was written as speech-recognition output (lower case, no punctuation, misheard words)."
+  },
+  {
+   "field": "generator",
+   "type": "string",
+   "meaning": "For generated items: the model that wrote the rep line."
+  },
+  {
+   "field": "source_id",
+   "type": "string",
+   "meaning": "Which script (and, for generated items, position and behaviour) the item came from."
+  },
+  {
+   "field": "turn",
+   "type": "int",
+   "meaning": "Turn number in the replayed call."
+  },
+  {
+   "field": "asked",
+   "type": "string",
+   "meaning": "The tree question (node id) asked at that turn."
+  },
+  {
+   "field": "tree_version",
+   "type": "string",
+   "meaning": "First 12 characters of the SHA-1 of the tree file the item was produced with."
+  },
+  {
+   "field": "cluster",
+   "type": "string",
+   "meaning": "Hash of the normalised rep reply (for memory readings: the last rep line plus the question). Items of one cluster are always in the same split - never split on id."
+  },
+  {
+   "field": "split",
+   "type": "string",
+   "meaning": "train / val / report_only. report_only = the corpus dev split the prompts were tuned on: report on it, never decide on it."
+  },
+  {
+   "field": "count",
+   "type": "int",
+   "meaning": "How many times this EXACT item (same task, same exact prompt) occurred while the data was built; duplicates are collapsed into one row. The scripts repeat replies across calls ('Yes.' to the roster confirmation hundreds of times). Use it as a sample weight, or ignore it to weigh every distinct item equally. It is not a label."
+  }
+ ],
+ "tasks": [
+  {
+   "task": "HeardReading",
+   "items": 5226,
+   "what": "The memory: what has the rep ALREADY said, anywhere in the call, to this question?",
+   "production_code": "Comprehender.hear",
+   "schema": "HeardReading",
+   "label_field": "gives (+ rep_words, still_missing, restated)",
+   "allowed_values": [
+    "NOTHING",
+    "PART",
+    "ALL"
+   ],
+   "output_fields": [
+    {
+     "field": "rep_words",
+     "type": "string",
+     "meaning": "the rep's own words, copied from the conversation, that SPEAK TO what this question asks for; '' when the rep has not spoken to it at all"
+    },
+    {
+     "field": "restated",
+     "type": "string",
+     "meaning": "rep_words as the assistant says them back TO THE REP after 'You mentioned': one short clause, at most 14 words, lower-case start, no names; '' when rep_words is ''"
+    },
+    {
+     "field": "still_missing",
+     "type": "string",
+     "meaning": "the specific information this question asks for that rep_words do NOT give - for a question with PARTS, the ids of the missing parts; '' when nothing is missing"
+    },
+    {
+     "field": "gives",
+     "type": "string",
+     "meaning": "NOTHING, PART or ALL"
+    }
+   ]
+  },
+  {
+   "task": "reflect",
+   "items": 4726,
+   "what": "The short 'Noted - ...' restatement of what the rep said.",
+   "production_code": "Comprehender.reflect",
+   "schema": "",
+   "label_field": "text",
+   "allowed_values": [],
+   "output_fields": [
+    {
+     "field": "text",
+     "type": "string",
+     "meaning": "The restatement the model wrote."
+    },
+    {
+     "field": "kept",
+     "type": "string",
+     "meaning": "What production kept after its checks (length, compliance guard, faithfulness); '' = dropped, the plain line is said instead."
+    }
+   ]
+  },
+  {
+   "task": "PremiseReading",
+   "items": 2258,
+   "what": "Has the rep ruled out what the question presumes?",
+   "production_code": "Comprehender.hear (premise)",
+   "schema": "PremiseReading",
+   "label_field": "premise",
+   "allowed_values": [
+    "STANDS",
+    "RULED_OUT"
+   ],
+   "output_fields": [
+    {
+     "field": "confirming_words",
+     "type": "string",
+     "meaning": "the rep's own words, copied, that CONFIRM what the question presumes or speak of it as real; '' when none do"
+    },
+    {
+     "field": "ruling_words",
+     "type": "string",
+     "meaning": "the rep's own words, copied, that say the presumed thing is NOT the case; '' when none do"
+    },
+    {
+     "field": "premise",
+     "type": "string",
+     "meaning": "STANDS or RULED_OUT"
+    },
+    {
+     "field": "restated",
+     "type": "string",
+     "meaning": "ruling_words restated in ONE short clause (at most 14 words); no names; '' when none"
+    }
+   ]
+  },
+  {
+   "task": "placement",
+   "items": 887,
+   "what": "The patients in the reply, where each stands, and the counts, with the rep's words as proof.",
+   "production_code": "Comprehender.placement",
+   "schema": "PlacementReading",
+   "label_field": "(all fields)",
+   "allowed_values": [],
+   "output_fields": [
+    {
+     "field": "cases",
+     "type": "array",
+     "meaning": ""
+    },
+    {
+     "field": "flags",
+     "type": "array",
+     "meaning": "ids from the flag list"
+    },
+    {
+     "field": "identified_quote",
+     "type": "string",
+     "meaning": "the rep's exact words that STATE how many patients are identified; '' if they state no such count"
+    },
+    {
+     "field": "identified",
+     "type": "integer/null",
+     "meaning": "that count (the corrected number); null when identified_quote is ''"
+    },
+    {
+     "field": "started_quote",
+     "type": "string",
+     "meaning": "the rep's exact words that STATE how many have already started; '' if they state no such count"
+    },
+    {
+     "field": "started",
+     "type": "integer/null",
+     "meaning": "that count; null when started_quote is ''"
+    },
+    {
+     "field": "count_retracted",
+     "type": "boolean",
+     "meaning": "the rep says a patient COUNT given earlier was WRONG, without giving a new number"
+    }
+   ]
+  }
+ ]
+}

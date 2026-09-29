@@ -1,0 +1,210 @@
+{
+ "model": "3_identity",
+ "item_fields": [
+  {
+   "field": "id",
+   "type": "string",
+   "meaning": "Stable id of the item (a hash of model, task and the exact prompt)."
+  },
+  {
+   "field": "model",
+   "type": "string",
+   "meaning": "Which of the six models the item is for (the folder name)."
+  },
+  {
+   "field": "task",
+   "type": "string",
+   "meaning": "Which reading the item is: one model can serve several tasks (see 'Tasks'). Use it as the task indicator."
+  },
+  {
+   "field": "schema",
+   "type": "string",
+   "meaning": "Name of the output schema in callbot/debrief/record.py ('' for generated text)."
+  },
+  {
+   "field": "input.system",
+   "type": "string",
+   "meaning": "The exact system prompt production sends for this reading."
+  },
+  {
+   "field": "input.user",
+   "type": "string",
+   "meaning": "The exact user prompt production sends: the question, the reply, and any context the reading gets."
+  },
+  {
+   "field": "input.reply",
+   "type": "string",
+   "meaning": "The rep's words the reading is about, pulled out of input.user ('' when the prompt has no single reply, e.g. the memory reading)."
+  },
+  {
+   "field": "input.question",
+   "type": "string",
+   "meaning": "The question the bot asked, pulled out of input.user ('' when absent)."
+  },
+  {
+   "field": "output",
+   "type": "object",
+   "meaning": "The teacher's reading: the training label. Its fields depend on the task (see 'Tasks')."
+  },
+  {
+   "field": "label_source",
+   "type": "string",
+   "meaning": "'teacher' for every item here (a model's reading, not a person's). Gold labels come from the domain team's sheets."
+  },
+  {
+   "field": "teacher_model",
+   "type": "string",
+   "meaning": "The model that produced the output (e.g. MiniMax-M3)."
+  },
+  {
+   "field": "needs_human",
+   "type": "bool",
+   "meaning": "true = do not train on this item until a person has checked it (placement and restatement items; items where the teacher contradicts the behaviour a generated line was written for)."
+  },
+  {
+   "field": "teacher_disagrees_with_behaviour",
+   "type": "bool",
+   "meaning": "true = the line was generated to act out a behaviour (e.g. 'asks to wait') and the teacher read something else. Either the line or the teacher is wrong."
+  },
+  {
+   "field": "label_repaired",
+   "type": "bool",
+   "meaning": "true = the teacher gave a value outside the label set and it was replaced by what production uses (a move outside the tree's moves -> 'answers')."
+  },
+  {
+   "field": "source",
+   "type": "string",
+   "meaning": "'script' = from the domain team's scripted calls; 'generated' = an off-script rep line written by a model and replayed through the engine."
+  },
+  {
+   "field": "behaviour",
+   "type": "string",
+   "meaning": "For generated items: the behaviour the line was written to act out (e.g. hold_on, roster_other_doctor, barrier_resolved). '' for script items."
+  },
+  {
+   "field": "asr",
+   "type": "bool",
+   "meaning": "For generated items: the line was written as speech-recognition output (lower case, no punctuation, misheard words)."
+  },
+  {
+   "field": "generator",
+   "type": "string",
+   "meaning": "For generated items: the model that wrote the rep line."
+  },
+  {
+   "field": "source_id",
+   "type": "string",
+   "meaning": "Which script (and, for generated items, position and behaviour) the item came from."
+  },
+  {
+   "field": "turn",
+   "type": "int",
+   "meaning": "Turn number in the replayed call."
+  },
+  {
+   "field": "asked",
+   "type": "string",
+   "meaning": "The tree question (node id) asked at that turn."
+  },
+  {
+   "field": "tree_version",
+   "type": "string",
+   "meaning": "First 12 characters of the SHA-1 of the tree file the item was produced with."
+  },
+  {
+   "field": "cluster",
+   "type": "string",
+   "meaning": "Hash of the normalised rep reply (for memory readings: the last rep line plus the question). Items of one cluster are always in the same split - never split on id."
+  },
+  {
+   "field": "split",
+   "type": "string",
+   "meaning": "train / val / report_only. report_only = the corpus dev split the prompts were tuned on: report on it, never decide on it."
+  },
+  {
+   "field": "count",
+   "type": "int",
+   "meaning": "How many times this EXACT item (same task, same exact prompt) occurred while the data was built; duplicates are collapsed into one row. The scripts repeat replies across calls ('Yes.' to the roster confirmation hundreds of times). Use it as a sample weight, or ignore it to weigh every distinct item equally. It is not a label."
+  }
+ ],
+ "tasks": [
+  {
+   "task": "identity",
+   "items": 731,
+   "what": "Who was visited: doctor, last name, account, location, other physicians.",
+   "production_code": "Comprehender.identity",
+   "schema": "IdentityReading",
+   "label_field": "(all fields)",
+   "allowed_values": [],
+   "output_fields": [
+    {
+     "field": "hcp_name",
+     "type": "string",
+     "meaning": "the doctor's name exactly as said, if any"
+    },
+    {
+     "field": "last_name",
+     "type": "string",
+     "meaning": "the doctor's LAST name when it can be told ('Shah' from 'Dr. Shah'), else ''"
+    },
+    {
+     "field": "other_names",
+     "type": "array",
+     "meaning": "every OTHER physician the rep names, one full name per item; [] is normal"
+    },
+    {
+     "field": "has_first_and_last_name",
+     "type": "boolean",
+     "meaning": ""
+    },
+    {
+     "field": "account",
+     "type": "string",
+     "meaning": ""
+    },
+    {
+     "field": "location",
+     "type": "string",
+     "meaning": ""
+    }
+   ]
+  },
+  {
+   "task": "match_reply",
+   "items": 676,
+   "what": "What the rep's reply to the roster match means.",
+   "production_code": "Comprehender.match_reply",
+   "schema": "MatchReading",
+   "label_field": "verdict",
+   "allowed_values": [
+    "CONFIRMS",
+    "SAME_DOCTOR_OTHER_PLACE",
+    "OTHER_DOCTOR",
+    "REJECTS_NO_DETAIL",
+    "UNCLEAR"
+   ],
+   "output_fields": [
+    {
+     "field": "doctor",
+     "type": "string",
+     "meaning": "ONLY if the rep says they met a DIFFERENT doctor: that doctor's name as said, else ''"
+    },
+    {
+     "field": "account",
+     "type": "string",
+     "meaning": "ONLY if the rep gives a DIFFERENT account / practice / hospital than offered: its name as said, else ''"
+    },
+    {
+     "field": "location",
+     "type": "string",
+     "meaning": "ONLY if the rep gives a DIFFERENT city, office or site than offered: as said, else ''"
+    },
+    {
+     "field": "verdict",
+     "type": "string",
+     "meaning": "one of the verdicts named in the instruction"
+    }
+   ]
+  }
+ ]
+}

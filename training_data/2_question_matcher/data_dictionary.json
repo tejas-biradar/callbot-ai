@@ -1,0 +1,221 @@
+{
+ "model": "2_question_matcher",
+ "item_fields": [
+  {
+   "field": "id",
+   "type": "string",
+   "meaning": "Stable id of the item (a hash of model, task and the exact prompt)."
+  },
+  {
+   "field": "model",
+   "type": "string",
+   "meaning": "Which of the six models the item is for (the folder name)."
+  },
+  {
+   "field": "task",
+   "type": "string",
+   "meaning": "Which reading the item is: one model can serve several tasks (see 'Tasks'). Use it as the task indicator."
+  },
+  {
+   "field": "schema",
+   "type": "string",
+   "meaning": "Name of the output schema in callbot/debrief/record.py ('' for generated text)."
+  },
+  {
+   "field": "input.system",
+   "type": "string",
+   "meaning": "The exact system prompt production sends for this reading."
+  },
+  {
+   "field": "input.user",
+   "type": "string",
+   "meaning": "The exact user prompt production sends: the question, the reply, and any context the reading gets."
+  },
+  {
+   "field": "input.reply",
+   "type": "string",
+   "meaning": "The rep's words the reading is about, pulled out of input.user ('' when the prompt has no single reply, e.g. the memory reading)."
+  },
+  {
+   "field": "input.question",
+   "type": "string",
+   "meaning": "The question the bot asked, pulled out of input.user ('' when absent)."
+  },
+  {
+   "field": "output",
+   "type": "object",
+   "meaning": "The teacher's reading: the training label. Its fields depend on the task (see 'Tasks')."
+  },
+  {
+   "field": "label_source",
+   "type": "string",
+   "meaning": "'teacher' for every item here (a model's reading, not a person's). Gold labels come from the domain team's sheets."
+  },
+  {
+   "field": "teacher_model",
+   "type": "string",
+   "meaning": "The model that produced the output (e.g. MiniMax-M3)."
+  },
+  {
+   "field": "needs_human",
+   "type": "bool",
+   "meaning": "true = do not train on this item until a person has checked it (placement and restatement items; items where the teacher contradicts the behaviour a generated line was written for)."
+  },
+  {
+   "field": "teacher_disagrees_with_behaviour",
+   "type": "bool",
+   "meaning": "true = the line was generated to act out a behaviour (e.g. 'asks to wait') and the teacher read something else. Either the line or the teacher is wrong."
+  },
+  {
+   "field": "label_repaired",
+   "type": "bool",
+   "meaning": "true = the teacher gave a value outside the label set and it was replaced by what production uses (a move outside the tree's moves -> 'answers')."
+  },
+  {
+   "field": "source",
+   "type": "string",
+   "meaning": "'script' = from the domain team's scripted calls; 'generated' = an off-script rep line written by a model and replayed through the engine."
+  },
+  {
+   "field": "behaviour",
+   "type": "string",
+   "meaning": "For generated items: the behaviour the line was written to act out (e.g. hold_on, roster_other_doctor, barrier_resolved). '' for script items."
+  },
+  {
+   "field": "asr",
+   "type": "bool",
+   "meaning": "For generated items: the line was written as speech-recognition output (lower case, no punctuation, misheard words)."
+  },
+  {
+   "field": "generator",
+   "type": "string",
+   "meaning": "For generated items: the model that wrote the rep line."
+  },
+  {
+   "field": "source_id",
+   "type": "string",
+   "meaning": "Which script (and, for generated items, position and behaviour) the item came from."
+  },
+  {
+   "field": "turn",
+   "type": "int",
+   "meaning": "Turn number in the replayed call."
+  },
+  {
+   "field": "asked",
+   "type": "string",
+   "meaning": "The tree question (node id) asked at that turn."
+  },
+  {
+   "field": "tree_version",
+   "type": "string",
+   "meaning": "First 12 characters of the SHA-1 of the tree file the item was produced with."
+  },
+  {
+   "field": "cluster",
+   "type": "string",
+   "meaning": "Hash of the normalised rep reply (for memory readings: the last rep line plus the question). Items of one cluster are always in the same split - never split on id."
+  },
+  {
+   "field": "split",
+   "type": "string",
+   "meaning": "train / val / report_only. report_only = the corpus dev split the prompts were tuned on: report on it, never decide on it."
+  },
+  {
+   "field": "count",
+   "type": "int",
+   "meaning": "How many times this EXACT item (same task, same exact prompt) occurred while the data was built; duplicates are collapsed into one row. The scripts repeat replies across calls ('Yes.' to the roster confirmation hundreds of times). Use it as a sample weight, or ignore it to weigh every distinct item equally. It is not a label."
+  }
+ ],
+ "tasks": [
+  {
+   "task": "said",
+   "items": 3992,
+   "what": "Which facts (listed in the prompt) the reply states literally, each with the rep's words.",
+   "production_code": "Comprehender.said",
+   "schema": "SaidReading",
+   "label_field": "said",
+   "allowed_values": [
+    "access_issue_raised",
+    "staff_training_wanted"
+   ],
+   "output_fields": [
+    {
+     "field": "said",
+     "type": "array",
+     "meaning": "[] is normal"
+    }
+   ]
+  },
+  {
+   "task": "_route_raw",
+   "items": 3797,
+   "what": "Which LATER questions (topic ids listed in the prompt) the reply already speaks to, with the rep's words.",
+   "production_code": "Comprehender._route_raw",
+   "schema": "RouteReading",
+   "label_field": "filed",
+   "allowed_values": "the topic ids listed in input.user",
+   "output_fields": [
+    {
+     "field": "filed",
+     "type": "array",
+     "meaning": "[] when the reply speaks to none of the listed topics"
+    }
+   ]
+  },
+  {
+   "task": "answers",
+   "items": 2918,
+   "what": "Did the reply answer the open question asked?",
+   "production_code": "Comprehender.answers",
+   "schema": "AnswersReading",
+   "label_field": "outcome",
+   "allowed_values": [
+    "ANSWERED",
+    "OTHER_SUBJECT"
+   ],
+   "output_fields": [
+    {
+     "field": "reply_is_about",
+     "type": "string",
+     "meaning": "a few words: the subject the reply speaks to"
+    },
+    {
+     "field": "outcome",
+     "type": "string",
+     "meaning": "one of the two labels named in the instruction"
+    }
+   ]
+  },
+  {
+   "task": "outcome",
+   "items": 2384,
+   "what": "Which of the question's closed answers the reply states, with the rep's words as proof.",
+   "production_code": "Comprehender.outcome",
+   "schema": "StatedReading",
+   "label_field": "outcome",
+   "allowed_values": [
+    "account_barrier_1: disputed, no_update, partly_resolved, resolved, still_open",
+    "close: no, yes",
+    "closing_insights: nothing, other, other_physicians",
+    "decision_status: delaying, not_starting, proceeding, undecided",
+    "greet_ready: no, yes",
+    "id_confirm_as_provided: no, yes",
+    "other_hcps_confirm: no, yes",
+    "other_patients: candidate, none, not_ready"
+   ],
+   "output_fields": [
+    {
+     "field": "quote",
+     "type": "string",
+     "meaning": "the rep's exact words that STATE it; '' when the reply states none of them"
+    },
+    {
+     "field": "outcome",
+     "type": "string",
+     "meaning": "one id from the list, or \"\" when the reply states none of them"
+    }
+   ]
+  }
+ ]
+}
