@@ -211,7 +211,7 @@ Design: `docs/ACCOUNT_BARRIERS.md`.
   rep's cooldown) and orders them; `record` appends a history entry and applies the status rules.
 - `service.py:_bind_barriers` binds up to `DEBRIEF_BARRIERS_PER_CALL` barriers to the tree's two slot nodes
   (`account_barrier_1`, `_2`) in `record.account_barriers`.
-- `policy.py:_account_barrier` proposes a bound barrier right before the close, only on a confirmed identity.
+- `policy.py:_account_barrier` proposes a bound barrier right after the identity (`early=True`, before `opener_broad`) or before the close, only on a confirmed identity; a barrier deferred up front comes back once before the close. The follow-up budget (`next_node`, `_exempt`) and the explicit patient question (`patients_check`) are in the same file (docs/DOMAIN_FLOW.md).
 - `engine.py`: `question_for` shows each reading the barrier's own words; `_barrier_said_back` and
   `_barrier_taken_line` say the status that will be written; `hear_for` passes a barrier over only when the rep stated
   where it stands AND `Comprehender.about_item` confirms the words are about that item.

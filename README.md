@@ -339,7 +339,7 @@ heard (and words that merely look like one go there too - fail-open, a human tri
 ### Documented account barriers (debrief core)
 
 When the rep confirms a visit to a doctor whose account has a barrier on file (a prior authorization pending, no
-buy-and-bill process, cystoscopy slots booked out ...), the bot brings it up right before the close - unless the rep
+buy-and-bill process, cystoscopy slots booked out ...), the bot brings it up right after the rep confirms the account (or before the close, `DEBRIEF_BARRIER_POSITION=end`) - unless the rep
 already said where it stands - and writes the rep's update back to the account. A barrier with no update becomes a
 topic for the rep's next visit. Design, rules and the independent review: `docs/ACCOUNT_BARRIERS.md`.
 
@@ -372,8 +372,9 @@ them by `hcps[].reps`; a barrier is linked to the ACCOUNT by `barriers[].account
 | `as_of` | when it was logged. Older than `DEBRIEF_BARRIER_DAYS` (and not confirmed open since) = not raised |
 | `review_by` | optional: after this date the record may be out of date (a P&T review in November) and is not raised |
 | `logged_by` | the rep id who logged it, or `""`. With `source: rep call note` and the calling rep, the bot says it as that rep's own note, dated: "Before we wrap up - in September you logged ...". From any other source it is "Before we wrap up, one item on the account's file: ...". Only that rep's "resolved" closes it; anyone else's makes it `reported_resolved` (the rep hears the same line either way) |
-| `source` | `rep call note`, `account manager`, `field reimbursement manager` |
+| `source` | one of `rep call note`, `another rep`, `account manager`, `field reimbursement manager`, `detection engine` (anything else is never spoken) |
 | `status` | `open` (raised), `reported_resolved` / `resolved` (not raised) |
+| `confidence`, `reviewed`, `evidence` | detection engine only (`source: detection engine`, a backend that detects barriers and logs them against the account): spoken only when `reviewed` or `confidence` >= `DEBRIEF_DETECTION_MIN_CONFIDENCE`, and always as a question ("The account's file flags ... as a possible issue. Is that the case there?"); `evidence` is never spoken |
 
 Never spoken, by rule, until the compliance team rules otherwise: `category: clinical_preference` and
 `source: field reimbursement manager` (both stay on the record). The fixture covers the cases on purpose - an account
@@ -381,7 +382,7 @@ with three barriers, one about a single doctor, a resolved one, a stale one, one
 calling rep, another rep and the reimbursement team, a doctor shared by two reps; the Dr. Fulton account used by the
 domain regression scripts has none.
 
-**Settings** (`.env`): `DEBRIEF_ACCOUNT_BARRIERS=true` (off in code), `DEBRIEF_BARRIERS_PER_CALL` (1; at most 2),
+**Settings** (`.env`): `DEBRIEF_ACCOUNT_BARRIERS=true` (off in code), `DEBRIEF_BARRIER_POSITION` (`start`: right after the identity, then 'Anything else from the discussion with Dr. X?'; `end`: before the close), `DEBRIEF_MAX_FOLLOWUPS` (follow-up questions after the open question: -1 = the tree's budget of 5, 0 = no limit), `DEBRIEF_DETECTION_MIN_CONFIDENCE` (0.8), `DEBRIEF_BARRIERS_PER_CALL` (1; at most 2: one up front, one at the end),
 `DEBRIEF_BARRIER_DAYS` (180), `DEBRIEF_BARRIER_COOLDOWN_DAYS` (14: after a rep answered on a barrier it is not raised
 again for that rep for this long; other reps still hear it), `DEBRIEF_BARRIER_STATE` (the JSON file that keeps each
 barrier's status and history across restarts, default `.debrief_state/account_barriers.json`). The fixture is the seed;

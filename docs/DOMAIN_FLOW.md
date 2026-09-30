@@ -90,3 +90,21 @@ differ:
 | 9, 10 | natural wording repeats the measured failure mode, +1.5-2.5 s per turn, a cheaper path untried | NOT built this round. Next: the domain team's list of lines that sound robotic -> more conditioned tree wordings and bridges -> a blind A/B; a bounded rephraser only if that falls short |
 | 12, 13 | opener wording | "Anything else from the discussion with {dr}, like patients or how INLEXZO fits in the practice?" after a barrier (keeps a patient cue); `opener_broad` is `ask_always` so barrier words are never filed under it |
 | 14 | equivalence did not cover the new flow | equivalence with the new settings off, plus live scenarios with barriers bound, including the domain regression calls |
+
+## 7. Validation (2026-09-30)
+
+- `pytest`: all pass, including 20 unit tests for this flow (`tests/unit/test_domain_flow.py`) and an HTTP test of two
+  visits to one doctor: the open item logged on call 1 opens call 2 as "Last time you logged that ...".
+- Scripted calls without barriers replay exactly as on main (281 dev scripts, a recording stand-in model: identical
+  decisions; prompt differences traced to thread timing, identical on single-script re-runs).
+- `apps/barrier_check`, 34 live scenarios on MiniMax-M3 in reps' wording, two consecutive runs: every scenario's behaviour
+  right. Remaining flags: rate-limit errors (re-run, correct) and one naturalness verdict on the clarification line
+  ("Sorry - I mean the Blue Cross prior authorization still pending ... Any news on that from this visit?"), which names
+  the item the rep asked about - read as natural; listed for the domain team's review.
+- Found and fixed on the way: a later bare mention overwrote a status given up front; "No, that's it" to an open question
+  with a patient cue was read as "no candidate" and the next line built on it (the cue is gone; an empty patient
+  picture is asked once, explicitly); the clarification named the item twice.
+
+Open for the domain team: the draft wordings (the barrier lines, "Anything else from the discussion with Dr. X?", the
+patient question, "Coming back to ..."); request 5 (natural wording) - their list of lines that sound robotic, e.g. the
+existing say-back 'On whether the HCP is proceeding ..., I have what you said earlier. You said: "..."'.

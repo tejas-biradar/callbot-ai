@@ -136,7 +136,7 @@ back is answered from the tree's clarification, a correction lands on the questi
   stands, answers per question, open items, the stage. It is an expectation, never an answer: a question with an
   answer on file is still asked, as a confirmation; only open items and counts are read back, never an old answer.
 - **Across the account:** documented barriers (a pending prior authorization, no buy-and-bill, credentialing), from
-  any source attached to the account. The bot raises at most one per call, right before the close; the rep's update
+  any source attached to the account, including the doctor's own open items from the last visit and a backend detection engine. The bot raises one right after the rep confirms the account (docs/DOMAIN_FLOW.md), then asks 'Anything else from the discussion with Dr. X?' and at most five follow-ups; the rep's update
   is written back to the account's record, and "no update" becomes a next-visit topic (merged 2026-09-27, MR !9). Design and rules:
   `docs/ACCOUNT_BARRIERS.md`.
 
