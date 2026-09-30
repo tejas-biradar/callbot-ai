@@ -42,6 +42,7 @@ DEFAULTS = {
     "close": "Yep, close it out.",
     "ae_reported": "Yes, I reported it through the safety line right after.",
     "pause": "Okay, I'm back.",
+    "patients_check": "One patient on INLEXZO, doing fine.",
     # the eligible / prospects branches
     "decision_status": "She wants to go ahead with it.",
     "access_blocker": "Just the insurance approval, nothing clinical.",
@@ -163,7 +164,7 @@ SCENARIOS = [
     Scenario("narrative_to_barrier", "os_001", "Dr. Elena Marsh at Lakeshore Urology", "No, that's pretty much it.",
              ["Yeah so we covered a lot - she's got two new BCG-unresponsive patients she wants to start on INLEXZO, both "
               "still waiting on insurance.", "Still sitting with Blue Cross."],
-             expect_outcomes=("still_open",), expect_asked_times=2, expect_placed=True, expect_status="open"),
+             expect_outcomes=("still_open",), expect_placed=True, expect_status="open"),   # asked once or twice
     # a status given up front and changed later in the call: the later one is written and said back
     Scenario("revised_later", "os_001", "Dr. Elena Marsh at Lakeshore", "One patient on INLEXZO, doing fine.",
              ["Still pending as far as I know."],

@@ -92,11 +92,11 @@ def test_last_time_only_with_proof_the_accounts_file_otherwise_and_a_detection_i
         assert "you logged" not in line.lower()
 
 
-def test_the_open_question_follows_the_barrier_and_carries_a_patient_cue(tree):
+def test_the_open_question_follows_the_barrier(tree):
     r = _confirmed([B1])
     r.asked.append("account_barrier_1")
     ws = tree.wordings("opener_broad", r.present(), r)
-    assert ws and all(w.startswith("Anything else") and "patients" in w for w in ws)
+    assert ws and all(w.startswith("Anything else") for w in ws)
     plain = _confirmed([])
     assert all(not w.startswith("Anything else") for w in tree.wordings("opener_broad", plain.present(), plain))
 
@@ -247,3 +247,18 @@ def test_a_later_bare_mention_does_not_overwrite_the_status_given_up_front(tree,
     rec.convo = ["AI : any update?", "REP: still pending", "AI : any challenges?", "REP: the PA thing came up again"]
     eng._recheck_barriers()
     assert rec.outcomes["account_barrier_1"] == "still_open" and not rec.say_back
+
+
+
+def test_after_the_open_question_an_empty_patient_picture_is_asked_once_never_assumed(tree):
+    r = _confirmed([B1])
+    r.asked += ["account_barrier_1", "opener_broad"]
+    assert next_node(r, tree) == "patients_check"
+    r.asked.append("patients_check")
+    assert next_node(r, tree) != "patients_check"
+    placed = _confirmed([B1], cases=[Case(who="on treatment", phase="M", count=1)])
+    placed.asked += ["account_barrier_1", "opener_broad"]
+    assert next_node(placed, tree) != "patients_check"
+    plain = _confirmed([], cases=[])
+    plain.asked.append("opener_broad")
+    assert next_node(plain, tree) != "patients_check"       # the broad opener already asks about patients

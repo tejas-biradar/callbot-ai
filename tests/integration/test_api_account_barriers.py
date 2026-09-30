@@ -76,7 +76,7 @@ def test_the_reps_own_call_note_is_raised_up_front_right_after_the_identity_and_
     line = turns[at]["reply"]
     # bar_01a is os_001's OWN call note (2026-09-08): 'you logged', dated
     assert "Before we start - in September you logged the Blue Cross prior authorization still pending" in line, line
-    assert turns[at + 1]["reply"].rstrip().endswith("like patients or how INLEXZO fits in the practice?"), turns[at + 1]["reply"]
+    assert "Anything else from the" in turns[at + 1]["reply"], turns[at + 1]["reply"]
     assert line.rstrip().endswith("Any update?")                               # account-level: not "from the doctor"
     assert turns[at + 1]["reply"].startswith("Noted - still open."), turns[at + 1]["reply"]
     assert end["written"]["barriers"] is True

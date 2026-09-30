@@ -49,7 +49,8 @@
  },
  "placement": {
   "asked_at": [
-   "opener_broad"
+   "opener_broad",
+   "patients_check"
   ],
   "flags": {
    "prospects": "the HCP HAS possible or future patients in mind, nobody specific ('a few still on BCG', 'one or two in mind, not ready yet', 'may have a patient later'). A purely hypothetical 'if / even when one comes up' is NOT this",
@@ -442,6 +443,10 @@
    ],
    "unread_means": "no_update",
    "taken_needs_same_item": true
+  },
+  "patients_check": {
+   "asks_for": "whether the doctor has patients on INLEXZO, eligible, being evaluated or coming up - or none",
+   "premise": ""
   }
  },
  "frame": [
@@ -624,27 +629,37 @@
     "What did the HCP share about how INLEXZO fits in practice, whether there are eligible cases, and what may be slowing adoption?",
     "What information did you learn about this HCP's treatment approach, any barriers, and any current or future INLEXZO patient opportunities?",
     "What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?",
-    "Anything else from the discussion with {dr}, like patients or how INLEXZO fits in the practice?",
-    "Anything else from the visit, like patients or how INLEXZO fits in the practice?"
+    "Anything else from the discussion with {dr}?",
+    "Anything else from the visit?"
    ],
    "informs": [
     "g_patient_identified"
    ],
    "ask_always": true,
    "builds_on": {
-    "Anything else from the discussion with {dr}, like patients or how INLEXZO fits in the practice?": {
+    "Anything else from the discussion with {dr}?": {
      "assumes": "a documented barrier was raised up front: the open question follows it",
      "needs": [
       "answered:account_barrier_1|barrier:1_raised"
      ]
     },
-    "Anything else from the visit, like patients or how INLEXZO fits in the practice?": {
+    "Anything else from the visit?": {
      "assumes": "a documented barrier was raised up front: the open question follows it",
      "needs": [
       "answered:account_barrier_1|barrier:1_raised"
      ]
     }
    }
+  },
+  {
+   "id": "patients_check",
+   "level": 0,
+   "topic": "whether the doctor has patients on INLEXZO or coming up",
+   "ask": [
+    "Did {dr} mention any patients - on INLEXZO now, or coming up?",
+    "Did the doctor mention any patients - on INLEXZO now, or coming up?"
+   ],
+   "informs": []
   },
   {
    "id": "ae_reported",
@@ -2634,8 +2649,12 @@
    "Any update on that from this visit?"
   ],
   "opener_broad_after_barrier": [
-   "Anything else from the discussion with {dr}, like patients or how INLEXZO fits in the practice?",
-   "Anything else from the visit, like patients or how INLEXZO fits in the practice?"
+   "Anything else from the discussion with {dr}?",
+   "Anything else from the visit?"
+  ],
+  "patients_check": [
+   "Did {dr} mention any patients - on INLEXZO now, or coming up?",
+   "Did the doctor mention any patients - on INLEXZO now, or coming up?"
   ]
  },
  "persist": {

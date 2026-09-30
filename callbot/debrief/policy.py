@@ -272,6 +272,12 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
         return "opener_broad"
 
     present = record.present()
+    # After the domain's open question ('Anything else from the discussion?', barrier-first flow) the patient picture may
+    # be empty: 'No, that's it' says nothing about patients, and every branch and the Flow NBQ stage depend on it. It is
+    # asked ONCE, explicitly, never assumed (live, 'No, that's it' was taken as 'no candidate' and the bot built on it).
+    raised = any(n.startswith("account_barrier_") for n in asked[: asked.index("opener_broad")])
+    if raised and not present and "patients_check" not in asked and tree.node("patients_check") is not None:
+        return "patients_check"
     # The follow-up budget (domain request: the next 3-5 questions): within it the domain's level-1 questions come
     # first, then level 2 in tree order; once it is spent only exempt questions are asked (`_exempt`).
     budget = int(getattr(record, "max_followups", 0) or 0)
