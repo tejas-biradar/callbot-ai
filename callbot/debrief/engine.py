@@ -225,7 +225,8 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
         record.corrections.append(reply)
     if reading.placement is not None:                          # patients can change at ANY point in the call
         before = (record.identified, record.started, [c.phase for c in record.cases], list(record.flags))
-        record.place(reading.placement, tree.flags, merge=not at_opener)
+        # at the opener, MERGE with patients already placed (a reply before the opener may have placed them)
+        record.place(reading.placement, tree.flags, merge=not at_opener or bool(record.cases))
         reading.changed_record = before != (record.identified, record.started, [c.phase for c in record.cases], list(record.flags))
     for f in reading.filed:                                    # volunteered: filed where it belongs on the tree
         record.said.setdefault(f.node, []).append(f.quote)
@@ -245,6 +246,15 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     # answer, and that the tree has no place for, is 'unscripted'.
     if move == "more_info" and not at_opener and not reading.filed and reading.placement is None:
         record.unscripted.append(reply)
+    upfront = (node_id.startswith("account_barrier_") and record.barrier_position == "start"
+               and record.asked.count(node_id) == 1 and "opener_broad" not in record.asked)
+    if upfront and not reading.outcome and move not in ("question", "off_topic", "stop", "correction"):
+        # "Any update?" answered with the visit ('yeah so we covered a lot, she's got two ...'), or with nothing that
+        # states a status: the content was read above (placement, routing, unscripted); the barrier is not re-asked now
+        # and not written as 'no update' - it comes back ONCE before the close (domain flow review, finding 2)
+        if node_id not in record.barrier_deferred:
+            record.barrier_deferred.append(node_id)
+        return False
     if not answered:
         if not unasked:
             _leave_open(record, tree, node_id, free=move == "correction")
@@ -254,6 +264,8 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     record.said.setdefault(node_id, []).append(reply)
     if reading.outcome or reading.tells:
         record.outcomes[node_id] = reading.outcome or reading.tells
+        if node_id.startswith("account_barrier_"):
+            record.barrier_answer_at[node_id] = len(record.convo)     # what the rep says AFTER this may revise it
     elif (tree.questions.get(node_id) or {}).get("unread_means") and move == "answers":
         # An ANSWER that states none of the outcomes means what the tree says it means (`questions[*].unread_means`).
         # Domain review 7: 'oh I missed on that' to the barrier question was logged 'unread' and the bot moved on in
@@ -459,6 +471,10 @@ class DebriefEngine:
         if f is None:
             return ""
         rep_id = self.record.rep_id_key
+        raised_up_front = any(n.startswith("account_barrier_") for n in self.record.asked)
+        if node_id == self.tree.opening_question() and raised_up_front and "counts" not in self.record.file_voiced:
+            self.record.file_voiced.append("counts")   # two 'Last time you logged ...' lines in a row, and 'Anything else'
+            return ""                                  # after a read-back of counts, did not parse (review finding 4)
         if node_id == self.tree.opening_question() and f.counts() and "counts" not in self.record.file_voiced:
             if not f.counts_fresh(self.file_days):
                 return ""                              # still on file, but too old to read back as 'last time'
@@ -658,6 +674,14 @@ class DebriefEngine:
                 return pending, ""
             if kind == "ABOUT_THE_QUESTION":                       # what the question MEANS, then the question
                 return " ".join(x for x in (self._clarify_line(node_id), self._short(node_id) or pending) if x), ""
+        if node_id.startswith("account_barrier_"):
+            b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node_id), {})
+            if b.get("file_node") and b["file_node"] not in self.record.file_voiced:
+                self.record.file_voiced.append(b["file_node"])      # raised here: not said again before its question
+            if node_id in self.record.barrier_deferred and node_id in self.record.asked:
+                back = (self._bridge("barrier_return", label=b.get("label") or "")
+                        or self._bridge("barrier_return", say=b.get("say") or ""))
+                return " ".join(x for x in (prefix, back) if x).strip(), back
         if node_id == self.record.reask:                       # the SAME wording, flagged as a return to it
             again = self._bridge("reask", pending_question=self._short(node_id) or self._asked_as.get(node_id) or self._pending_line)
             heard = self._heard_prefix(node_id, about_this_question=False)
@@ -697,9 +721,34 @@ class DebriefEngine:
         ack = None if (prefix or node_id in ("greet_ready", "pause")) else self._rng.choice(self.inv.acks + [None, None])
         return " ".join(x for x in (prefix, ack, bare) if x), bare
 
+    def _recheck_barriers(self) -> None:
+        """Before the close: a status given UP FRONT is heard again against what the rep said after it. A later stated
+        status that is about the SAME item replaces the early one and is said back (review finding 3)."""
+        rec, comp = self.record, self.comprehender
+        if not (callable(getattr(comp, "outcome", None)) and callable(getattr(comp, "about_item", None))):
+            return
+        for b in rec.account_barriers:
+            nid = f"account_barrier_{b.get('slot')}"
+            at = rec.barrier_answer_at.get(nid)
+            if at is None or nid in rec.barrier_rechecked:
+                continue
+            rec.barrier_rechecked.append(nid)
+            later = " ".join(line[5:] for line in rec.convo[at:] if line.startswith("REP: "))
+            node = self.tree.node(nid)
+            if not later.strip() or node is None:
+                continue
+            got = comp.outcome(node, question_for(rec, self.tree, nid), later)
+            if got and got not in (rec.outcomes.get(nid), "no_update") and comp.about_item(b.get("say", ""), later):
+                rec.outcomes[nid] = got
+                rec.said.setdefault(nid, []).append(later)
+                rec.corrected.append(nid) if nid not in rec.corrected else None
+                rec.say_back.append({"node": nid, "restated": "", "words": "", "topic": node.topic})
+
     def _next(self, reading: Optional[TurnReading] = None, reply: str = "") -> Optional[str]:
         for _ in range(8):
             node_id = decide(self.record, self.tree, self.env, self.richness, self._hear if self.record.memory else None)
+            if node_id == "close" and "close" not in self.record.asked and self.record.barrier_answer_at:
+                self._recheck_barriers()
             if node_id is None:
                 return None
             try:

@@ -45,7 +45,12 @@ class DebriefRuntime:
         self.barrier_days = int(getattr(settings, "debrief_barrier_days", 180) or 0)
         self.barriers_per_call = max(0, min(2, int(getattr(settings, "debrief_barriers_per_call", 1) or 0)))
         self.barrier_cooldown = int(getattr(settings, "debrief_barrier_cooldown_days", 14) or 0)
+        self.barrier_position = str(getattr(settings, "debrief_barrier_position", "start") or "start")
+        self.detection_min_confidence = float(getattr(settings, "debrief_detection_min_confidence", 0.8) or 0.8)
         self.tree = DebriefTree.load(tree_path)
+        # the follow-up budget: the tree's, unless DEBRIEF_MAX_FOLLOWUPS overrides it (0 = none)
+        mf = getattr(settings, "debrief_max_followups", -1)
+        self.max_followups = int((self.tree.budget or {}).get("max_followups", 0)) if mf is None or int(mf) < 0 else int(mf)
         self.tree_label = f"{Path(tree_path).name} (the debrief tree - DIALOGUE_CORE=debrief)"
         self.inv = Inventory.load(tree_path)
         raw = json.loads(Path(tree_path).read_text(encoding="utf-8"))
@@ -167,25 +172,45 @@ class DebriefCall:
         """Bind the documented barriers this visit may raise to the call's slots. Whether they are RAISED is decided later,
         by the walk, and only on an identity the rep confirmed (`policy._account_barrier`)."""
         from callbot.account_barriers import label_for, spoken_when
+        from callbot.account_barriers import DETECTION
         repo, rec = self.rt.barriers, self.engine.record
         rec.account_barriers = []
+        rec.barrier_position = self.rt.barrier_position
         if repo is None or not self.rt.barriers_per_call:
             return
+        cands: list[dict] = []
+        # 1. the DOCTOR'S OWN open barrier items from the last visit (the visit file): the domain's own example ("Last
+        #    time you logged the Blue Cross prior authorization pending ...") is exactly one of these. 'Last time' has
+        #    POSITIVE proof here: the item was logged by this rep in the file's latest call.
+        f = rec.on_file
+        if f is not None:
+            for item in f.open_items:
+                if item.kind != "barrier" or not item.restated or not item.fresh(self.rt.file_days) or _names_a_patient(item.restated):
+                    continue
+                mine = bool(item.rep_id) and item.rep_id == self.rep_id
+                say = item.restated if item.restated.lower().startswith("that ") else f"that {item.restated}"
+                cands.append({"id": f"visit:{item.node}:{item.call}", "account_id": "", "say": say, "mine": mine,
+                              "last": mine and bool(item.call) and item.call == f.from_call, "about_doctor": True,
+                              "detected": False, "when": spoken_when(item.as_of), "label": "", "documented": item.words,
+                              "as_of": item.as_of, "source": "visit file", "file_node": item.node, "file_call": item.call})
+        # 2. barriers documented at the ACCOUNT (any source). Never 'last time': the account's records do not say which
+        #    call logged them; the rep's own note is dated, everything else is the account's file.
         try:
             account_id = self.store.account_for_hcp(hcp_id) or ""
         except Exception:
             account_id = ""
-        if not account_id:
-            return
-        found = repo.for_visit(account_id, self.rt.product_id, hcp_id, self.rep_id, max_age_days=self.rt.barrier_days,
-                               cooldown_days=self.rt.barrier_cooldown)[: self.rt.barriers_per_call]
-        rec.account_barriers = [{"slot": i + 1, "id": b.id, "account_id": account_id, "say": b.say,
-                                 # 'you logged' only for this rep's OWN call note; any other source is the account's file
-                                 "mine": bool(b.logged_by) and b.logged_by == self.rep_id and b.source == "rep call note",
-                                 "about_doctor": b.hcp_id == hcp_id,
-                                 "when": spoken_when(b.as_of), "label": label_for(b.category),
-                                 "documented": b.documented, "as_of": b.as_of,
-                                 "source": b.source} for i, b in enumerate(found)]
+        if account_id:
+            for b in repo.for_visit(account_id, self.rt.product_id, hcp_id, self.rep_id, max_age_days=self.rt.barrier_days,
+                                    cooldown_days=self.rt.barrier_cooldown, min_confidence=self.rt.detection_min_confidence):
+                if _names_a_patient(b.say):
+                    continue                  # a machine- or person-written spoken form that names a patient is never said
+                cands.append({"id": b.id, "account_id": account_id, "say": b.say,
+                              "mine": bool(b.logged_by) and b.logged_by == self.rep_id and b.source == "rep call note",
+                              "last": False, "about_doctor": b.hcp_id == hcp_id, "detected": b.source == DETECTION,
+                              "when": spoken_when(b.as_of), "label": label_for(b.category), "documented": b.documented,
+                              "as_of": b.as_of, "source": b.source})
+        rec.account_barriers = [{**c, "slot": i + 1} for i, c in enumerate(cands[: min(2, self.rt.barriers_per_call)])]
+        rec.max_followups = self.rt.max_followups
 
     def _match(self, identity: Identity) -> Optional[dict]:
         """Who in the rep's roster this is. Pure: it loads nothing (another physician the rep names is looked up with it,
@@ -396,6 +421,17 @@ class DebriefCall:
             for item, short in zip(items, shorts):
                 item.restated = _spoken(short)
         items = [i for i in items if not _names_a_patient(i.words)]
+        # an open item from the LAST visit that this call raised and that is still open (no update, still open, partly,
+        # no status) stays on the doctor's file for the next visit; resolved or disputed ones are dropped
+        for b in rec.account_barriers:
+            if not b.get("file_node"):
+                continue
+            outcome = rec.outcomes.get(f"account_barrier_{b.get('slot')}", "")
+            if outcome in ("resolved", "disputed"):
+                continue
+            old = next((i for i in current.open_items if i.node == b["file_node"] and i.call == b.get("file_call")), None)
+            if old is not None and not any(i.node == old.node and i.words == old.words for i in items):
+                items.append(old)
         said = dict(current.said)
         for nid in [n for n in rec.said if not n.startswith("account_barrier_")]:   # the account keeps those (_write_barriers)
             words = rec.recap_words(nid)
@@ -489,6 +525,8 @@ class DebriefCall:
         notes += [f"unscripted: {u}" for u in rec.unscripted] + [f"correction: {c}" for c in rec.corrections]
         notes += [f"not answered: {tree.node(n).topic}" for n in rec.unanswered if tree.node(n) is not None]
         notes += [f"NOT ASKED (no wording of it could be said): {tree.node(n).topic}" for n in rec.not_asked if tree.node(n) is not None]
+        notes += [f"NOT ASKED - question limit ({rec.max_followups} follow-ups): {tree.node(n).topic}"
+                  for n in rec.cut if tree.node(n) is not None and n not in rec.asked and n not in rec.taken]
         notes += [f"NOT ASKED - taken from what the rep had already said: {tree.node(n).topic}" for n in rec.taken if tree.node(n) is not None]
         notes += [f"NOT ASKED - does not apply ({tree.node(n).topic}); the rep said: {why.get('words', '')}"
                   for n, why in rec.not_applicable.items() if tree.node(n) is not None and not n.startswith("account_barrier_")]

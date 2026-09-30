@@ -1,5 +1,5 @@
 {
- "_about": "SYNTHETIC US urology accounts, urologists and DOCUMENTED account barriers for INLEXZO (OS reps). Invented names, real US cities. Accounts and HCPs are loaded by callbot/data/jnj.py (_add_us_urology); barriers by callbot/account_barriers.py (one repository per process). Each barrier's `say` is the only form the bot may speak: short, lower-case start, authored with the record. `documented` is the CRM text and is never spoken. Dates are ISO; the bot does not speak a barrier older than DEBRIEF_BARRIER_DAYS. Cases covered on purpose: accounts with 0, 1 and 3 open barriers; a barrier on one doctor only; a resolved barrier; a stale barrier; barriers logged by the calling rep, by another rep and by a field reimbursement manager; a doctor aligned to two reps. Not spoken by design: clinical_preference records and field reimbursement manager records (compliance ruling pending); resolved ones; ones past review_by.",
+ "_about": "SYNTHETIC US urology accounts, urologists and DOCUMENTED account barriers for INLEXZO (OS reps). Invented names, real US cities. Accounts and HCPs are loaded by callbot/data/jnj.py (_add_us_urology); barriers by callbot/account_barriers.py (one repository per process). Each barrier's `say` is the only form the bot may speak: short, lower-case start, authored with the record. `documented` is the CRM text and is never spoken. Dates are ISO; the bot does not speak a barrier older than DEBRIEF_BARRIER_DAYS. Cases covered on purpose: accounts with 0, 1 and 3 open barriers; a barrier on one doctor only; a resolved barrier; a stale barrier; barriers logged by the calling rep, by another rep and by a field reimbursement manager; a doctor aligned to two reps. Not spoken by design: clinical_preference records and field reimbursement manager records (compliance ruling pending); resolved ones; ones past review_by. Detection-engine records (source 'detection engine'): a backend that detects barriers and logs them against the account; spoken only when reviewed or confidence >= DEBRIEF_DETECTION_MIN_CONFIDENCE, and as a question. bar_11a is reviewed (spoken); bar_01b is unreviewed and low-confidence (never spoken).",
  "product_id": "brand_inlexzo",
  "accounts": [
   {
@@ -477,6 +477,36 @@
    "logged_by": "",
    "source": "field reimbursement manager",
    "status": "open"
+  },
+  {
+   "id": "bar_11a",
+   "account": "acct_us_uro_11",
+   "hcp": "",
+   "category": "prior_auth",
+   "documented": "Detection engine: three benefits-verification requests for INLEXZO at this account returned 'PA required - pending' in the last 30 days.",
+   "say": "prior authorizations for INLEXZO pending with the main payer",
+   "as_of": "2026-09-20",
+   "logged_by": "",
+   "source": "detection engine",
+   "status": "open",
+   "confidence": 0.91,
+   "reviewed": true,
+   "evidence": "benefits-verification feed, 3 pending PA responses"
+  },
+  {
+   "id": "bar_01b",
+   "account": "acct_us_uro_01",
+   "hcp": "",
+   "category": "capacity",
+   "documented": "Detection engine: scheduling data suggests insertion slots may be limited.",
+   "say": "insertion slots being limited",
+   "as_of": "2026-09-21",
+   "logged_by": "",
+   "source": "detection engine",
+   "status": "open",
+   "confidence": 0.55,
+   "reviewed": false,
+   "evidence": "scheduling feed, low signal"
   }
  ]
 }

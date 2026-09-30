@@ -329,6 +329,14 @@ class VisitRecord(BaseModel):
     # (docs/ACCOUNT_BARRIERS.md). Bound at the VISITED doctor's roster lookup; raised only on a confirmed identity.
     account_barriers: list[dict] = Field(default_factory=list)
     defaulted: list[str] = Field(default_factory=list)         # questions whose outcome is the tree's `unread_means` default
+    # documented barriers raised UP FRONT (right after the identity) or at the END (before the close) - docs/DOMAIN_FLOW.md
+    barrier_position: str = "end"
+    barrier_deferred: list[str] = Field(default_factory=list)  # asked up front, no status given: comes back before the close
+    barrier_answer_at: dict[str, int] = Field(default_factory=dict)   # barrier -> len(convo) when its status was recorded
+    barrier_rechecked: list[str] = Field(default_factory=list)
+    # the follow-up budget (tree `budget.max_followups`, setting override); 0 = no budget
+    max_followups: int = 0
+    cut: list[str] = Field(default_factory=list)               # questions the budget left out
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False

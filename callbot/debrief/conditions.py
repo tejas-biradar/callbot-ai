@@ -79,8 +79,11 @@ def holds(cond: str, record, present: set[str]) -> bool:
         b = next((x for x in getattr(record, "account_barriers", []) if str(x.get("slot")) == slot), None)
         if b is None:
             return False
+        nid = f"account_barrier_{slot}"
         return {"": True, "mine": bool(b.get("mine")), "doctor": bool(b.get("about_doctor")),
-                "dated": bool(b.get("when"))}.get(prop, False)
+                "dated": bool(b.get("when")), "last": bool(b.get("mine")) and bool(b.get("last")),
+                "detected": bool(b.get("detected")), "early": "opener_broad" not in record.asked,
+                "raised": nid in record.asked or nid in record.taken}.get(prop, False)
     if kind == "single":
         cases = [c for c in record.cases if c.phase == arg]
         return bool(cases) and sum(c.count or 1 for c in cases) == 1
@@ -125,8 +128,8 @@ def problems(cond: str, tree) -> list[str]:
                 known = set(node.outcomes) | set(node.tells)
                 out += [f"'{cond}': '{v.strip()}' is not an outcome of {node.id}" for v in arg.partition("=")[2].split(",")
                         if v.strip() not in known]
-        elif kind == "barrier" and not __import__("re").fullmatch(r"[12](_mine|_doctor|_dated)?", arg):
-            out.append(f"'{cond}': a barrier condition is barrier:<1|2>[_mine|_doctor|_dated]")
+        elif kind == "barrier" and not __import__("re").fullmatch(r"[12](_mine|_doctor|_dated|_last|_detected|_early|_raised)?", arg):
+            out.append(f"'{cond}': a barrier condition is barrier:<1|2>[_mine|_doctor|_dated|_last|_detected|_early|_raised]")
         elif kind == "known" and arg not in KNOWN:
             out.append(f"'{cond}': the record has no field '{arg}'")
         elif kind in ("phase", "single") and arg not in tree.phases:

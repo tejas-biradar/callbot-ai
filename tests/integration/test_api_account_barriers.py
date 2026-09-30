@@ -67,16 +67,17 @@ def _call(c, rep: str, first: str) -> tuple[list[dict], dict]:
     return turns, c.post(f"/calls/{sid}/end").json()
 
 
-def test_the_reps_own_call_note_is_raised_before_the_close_and_the_update_is_written(make_client):
+def test_the_reps_own_call_note_is_raised_up_front_right_after_the_identity_and_the_update_is_written(make_client):
     c = make_client("Dr. Elena Marsh", "still_open")
     turns, end = _call(c, "os_001", "I saw Dr. Elena Marsh at Lakeshore Urology")
     asked = [t["debrief"]["node"] for t in turns]
     at = asked.index("account_barrier_1")
-    assert asked[at + 1] == "close"                                            # right before the close
+    assert asked[at - 1] == "id_confirm_match" and asked[at + 1] == "opener_broad"   # up front: right after the identity
     line = turns[at]["reply"]
     # bar_01a is os_001's OWN call note (2026-09-08): 'you logged', dated
-    assert "Before we wrap up - in September you logged the Blue Cross prior authorization still pending" in line, line
-    assert "Any update on that from this visit?" in line                       # account-level: not 'from the doctor'
+    assert "Before we start - in September you logged the Blue Cross prior authorization still pending" in line, line
+    assert turns[at + 1]["reply"].rstrip().endswith("like patients or how INLEXZO fits in the practice?"), turns[at + 1]["reply"]
+    assert line.rstrip().endswith("Any update?")                               # account-level: not "from the doctor"
     assert turns[at + 1]["reply"].startswith("Noted - still open."), turns[at + 1]["reply"]
     assert end["written"]["barriers"] is True
     assert end["barriers"][0]["id"] == "bar_01a" and end["barriers"][0]["outcome"] == "still_open"
@@ -90,7 +91,7 @@ def test_another_teams_barrier_reads_the_same_and_a_resolved_from_this_rep_is_on
     c = make_client("Dr. Rachel Feldman", "resolved")               # Feldman is aligned to os_001 AND os_002
     turns, end = _call(c, "os_002", "Met with Dr. Rachel Feldman at Lakeshore")
     line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
-    assert "one item on the account's file: the Blue Cross" in line and "you logged" not in line.lower(), line
+    assert "the account's file has the Blue Cross" in line and "you logged" not in line.lower(), line
     after = turns[[t["debrief"]["node"] for t in turns].index("account_barrier_1") + 1]["reply"]
     assert after.startswith("Good to hear - I'll update that on the account's file."), after
     rec = c.get("/accounts/acct_us_uro_01/barriers").json()
@@ -139,4 +140,47 @@ def test_a_barrier_this_rep_did_not_log_in_their_own_call_notes_is_the_accounts_
     c = make_client("Dr. Kevin Tran", "still_open")                    # acct_us_uro_04: an account manager's record
     turns, _ = _call(c, "os_002", "Dr. Kevin Tran at Bayview Medical Center")
     line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
-    assert "one item on the account's file: INLEXZO not on the hospital formulary" in line and "you logged" not in line, line
+    assert "the account's file has INLEXZO not on the hospital formulary" in line and "you logged" not in line, line
+
+
+class TwoVisits(Readings):
+    """Call 1 logs a barrier under the pipeline question; call 2 must raise it up front as 'Last time you logged ...'."""
+
+    def read(self, node_id, question, reply, record):
+        if node_id == "opener_broad":
+            return TurnReading(placement=PlacementReading(cases=[Case(who="started", phase="M", count=1),
+                                                                 Case(who="identified", phase="B", count=3)],
+                                                          identified=4, started=1))
+        return super().read(node_id, question, reply, record)
+
+    def states_barrier(self, text):
+        return "buy-and-bill" in text
+
+    def summarise(self, topic, words):
+        return "the ASC has no buy-and-bill process yet"
+
+
+def test_the_doctors_own_open_item_from_the_reps_last_call_is_raised_up_front_as_last_time(make_client):
+    c = make_client("Dr. Matthew Fulton", "still_open")
+    c.fake = TwoVisits("Dr. Matthew Fulton", "still_open")
+    api.app.state.debrief.comprehender = c.fake
+    sid = c.post("/calls", json={"rep_id": "os_001"}).json()["session_id"]
+    node = ""
+    for u in ["Yes, ready.", "I saw Dr. Matthew Fulton", "Yes.", "One started, three more identified."]:
+        node = c.post(f"/calls/{sid}/turn", json={"utterance": u}).json()["debrief"]["node"]
+    for _ in range(30):
+        u = "The ASC has no buy-and-bill process yet." if node == "pipeline_barriers" else "Nothing more on that."
+        r = c.post(f"/calls/{sid}/turn", json={"utterance": u}).json()
+        node = r["debrief"]["node"]
+        if r["closed"]:
+            break
+    end1 = c.post(f"/calls/{sid}/end").json()
+    store, _r, _ = api.app.state.sys.warmer.get("os_001")
+    doc = store.get_visit_state("hcp_uro_fulton", api.app.state.debrief.product_id)
+    assert any(i.get("kind") == "barrier" and i.get("restated") for i in doc.get("open_items", [])), (end1["record"]["asked"], [(i.get("kind"), i.get("node")) for i in doc.get("open_items", [])], end1["record"]["cut"])
+    turns, _ = _call(c, "os_001", "I saw Dr. Matthew Fulton")
+    first = next((t for t in turns if t["debrief"]["node"] == "account_barrier_1"), None)
+    assert first is not None, [t["debrief"]["node"] for t in turns]
+    assert "Last time you logged that the ASC has no buy-and-bill process yet" in first["reply"], first["reply"]
+    after = [t["debrief"]["node"] for t in turns]
+    assert after[after.index("account_barrier_1") + 1] == "opener_broad"

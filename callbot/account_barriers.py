@@ -23,6 +23,11 @@ SEED = "fixtures/jnj/accounts/inlexzo_os_accounts.json"
 # something to overcome is a promotional risk.
 NOT_SPOKEN_CATEGORIES = {"clinical_preference"}
 NOT_SPOKEN_SOURCES = {"field reimbursement manager"}
+# Where a barrier may come from (a FIXED set: an unknown source is never spoken). The detection engine is a backend that
+# detects barriers and logs them against the account: its records are spoken only when a person reviewed them or its
+# confidence reaches the threshold, and always as a QUESTION, never as a fact (docs/DOMAIN_FLOW.md section 6).
+SOURCES = {"rep call note", "another rep", "account manager", "field reimbursement manager", "detection engine"}
+DETECTION = "detection engine"
 
 
 class AccountBarrier(BaseModel):
@@ -39,11 +44,19 @@ class AccountBarrier(BaseModel):
     logged_by: str = ""              # rep id, '' when not logged by a rep
     source: str = ""
     status: str = "open"             # open | reported_resolved | resolved
+    confidence: Optional[float] = None   # detection engine only: its confidence in the barrier
+    reviewed: bool = False               # detection engine only: a person confirmed it
+    evidence: str = ""                   # detection engine only: what it detected from (never spoken)
     history: list[dict] = Field(default_factory=list)   # {date, rep_id, call, outcome, words, next_visit}
 
-    def speakable(self) -> bool:
-        return (bool(self.say.strip()) and self.category not in NOT_SPOKEN_CATEGORIES
-                and self.source not in NOT_SPOKEN_SOURCES)
+    def speakable(self, min_confidence: float = 0.8) -> bool:
+        if not self.say.strip() or self.category in NOT_SPOKEN_CATEGORIES:
+            return False
+        if self.source not in SOURCES or self.source in NOT_SPOKEN_SOURCES:
+            return False
+        if self.source == DETECTION and not self.reviewed and (self.confidence or 0.0) < min_confidence:
+            return False                     # an unconfirmed, low-confidence detection is not put to a rep
+        return True
 
     def last_confirmed(self) -> str:
         """The latest date it was known to be open: when logged, or the last debrief that found it still open."""
@@ -72,7 +85,8 @@ class BarrierRepository:
             rec = AccountBarrier(id=b["id"], account_id=b["account"], product_id=b.get("product_id", product),
                                  hcp_id=b.get("hcp", ""), category=b.get("category", ""), documented=b.get("documented", ""),
                                  say=b.get("say", ""), as_of=b.get("as_of", ""), review_by=b.get("review_by", ""),
-                                 logged_by=b.get("logged_by", ""), source=b.get("source", ""), status=b.get("status", "open"))
+                                 logged_by=b.get("logged_by", ""), source=b.get("source", ""), status=b.get("status", "open"),
+                                 confidence=b.get("confidence"), reviewed=bool(b.get("reviewed")), evidence=b.get("evidence", ""))
             self._by_id[rec.id] = rec
         if self._state_path is not None and self._state_path.exists():
             try:
@@ -91,12 +105,12 @@ class BarrierRepository:
                     if b.account_id == account_id and (not product_id or b.product_id in ("", product_id))]
 
     def for_visit(self, account_id: str, product_id: str, hcp_id: str, rep_id: str, today: Optional[date] = None,
-                  max_age_days: int = 180, cooldown_days: int = 14) -> list[AccountBarrier]:
+                  max_age_days: int = 180, cooldown_days: int = 14, min_confidence: float = 0.8) -> list[AccountBarrier]:
         """The barriers a debrief of this visit may bring up, best first (section 4 of the design)."""
         today = today or date.today()
         out = []
         for b in self.for_account(account_id, product_id):
-            if b.status != "open" or not b.speakable() or b.hcp_id not in ("", hcp_id):
+            if b.status != "open" or not b.speakable(min_confidence) or b.hcp_id not in ("", hcp_id):
                 continue
             confirmed, review_by = _day(b.last_confirmed()), _day(b.review_by)
             if confirmed is None or (max_age_days > 0 and (today - confirmed).days > max_age_days):

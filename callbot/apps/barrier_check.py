@@ -71,6 +71,10 @@ class Scenario:
     expect_not_in_any: tuple = ("last time", "earlier you")
     expect_ae: bool = False
     expect_status: str = ""                    # the barrier's status after the call
+    expect_up_front: Optional[bool] = True     # the barrier is asked right after the identity (None: either)
+    expect_asked_times: int = 0                # how many times the barrier question is asked (0 = do not check)
+    expect_max_followups: int = 0              # at most this many follow-up questions (0 = do not check)
+    expect_placed: bool = False                # patients were placed (the stage can be derived)
     confirm: str = "Yes, that's her."
 
 
@@ -78,7 +82,8 @@ SCENARIOS = [
     Scenario("update_given", "os_001", "Dr. Elena Marsh at Lakeshore Urology in Chicago",
              "Saw Dr. Marsh, she's got one patient on INLEXZO, second instillation went fine.",
              ["They resubmitted the pathology last week, Blue Cross still hasn't come back."],
-             expect_outcomes=("still_open",), expect_in_line=("in September you logged", "Blue Cross"), expect_status="open"),
+             expect_outcomes=("still_open",), expect_in_line=("in September you logged", "Blue Cross"), expect_status="open",
+             expect_not_in_any=("last time", "earlier you", "insertion slots being limited")),
     Scenario("already_said", "os_001", "Dr. Elena Marsh, Lakeshore Urology",
              "Good visit. One patient on INLEXZO doing fine, and the Blue Cross prior auth for the first two finally came "
              "through last Tuesday, both approved.",
@@ -131,7 +136,7 @@ SCENARIOS = [
              expect_status="open"),
     Scenario("other_rep", "os_002", "Dr. Rachel Feldman at Lakeshore Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              ["Still with Blue Cross as far as I know."], confirm="Yes, that's her.", expect_not_in_any=("you logged",),
-             expect_outcomes=("still_open", "no_update"),     # 'as far as I know' = nothing new learned: both are right expect_in_line=("one item on the account's file",),
+             expect_outcomes=("still_open", "no_update"),     # 'as far as I know' = nothing new learned: both are right expect_in_line=("the account's file has",),
              expect_status="open"),
     # other branches of the tree: the barrier must come at the end of THEIR walk, and be taken when it was the blocker
     Scenario("no_patients", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
@@ -147,12 +152,35 @@ SCENARIOS = [
     Scenario("account_manager_record", "os_002", "Dr. Kevin Tran at Bayview Medical Center in Tampa",
              "One patient on INLEXZO, doing fine.", ["Pharmacy said it's on the November agenda, nothing new."],
              confirm="Yes, that's him.", expect_outcomes=("still_open", "no_update"),
-             expect_in_line=("one item on the account's file",), expect_not_in_any=("you logged",), expect_status="open"),
+             expect_in_line=("the account's file has",), expect_not_in_any=("you logged",), expect_status="open"),
     # a terse opener must not end the call (it was read as a stop under some opener wordings)
     Scenario("terse_opener", "os_001", "Dr. Elena Marsh at Lakeshore Urology", "One on INLEXZO, fine.",
              ["Still pending."], expect_outcomes=("still_open",), expect_status="open"),
     Scenario("thats_it_opener", "os_001", "Dr. Elena Marsh at Lakeshore", "Good visit, that's it.",
              ["Nothing new on it."], expect_outcomes=("no_update",), expect_status="open"),
+    # domain flow (docs/DOMAIN_FLOW.md): the rep answers "Any update?" with the visit - read in full, the barrier comes
+    # back once before the close, never "no update" up front
+    Scenario("narrative_to_barrier", "os_001", "Dr. Elena Marsh at Lakeshore Urology", "No, that's pretty much it.",
+             ["Yeah so we covered a lot - she's got two new BCG-unresponsive patients she wants to start on INLEXZO, both "
+              "still waiting on insurance.", "Still sitting with Blue Cross."],
+             expect_outcomes=("still_open",), expect_asked_times=2, expect_placed=True, expect_status="open"),
+    # a status given up front and changed later in the call: the later one is written and said back
+    Scenario("revised_later", "os_001", "Dr. Elena Marsh at Lakeshore", "One patient on INLEXZO, doing fine.",
+             ["Still pending as far as I know."],
+             replies={"challenge_sweep": "Oh wait - actually the office manager texted, the Blue Cross PA came through this morning."},
+             expect_outcomes=("resolved",), expect_status="resolved"),
+    Scenario("thats_all_open", "os_001", "Dr. Elena Marsh at Lakeshore Urology", "No, that's it.", ["Still pending."],
+             expect_outcomes=("still_open",), expect_status="open"),
+    # a barrier the backend detection engine logged against the account (reviewed): asked as a question, never "you logged"
+    Scenario("detection_engine", "os_002", "Dr. Erik Johansson at Twin Cities Urology", "One patient on INLEXZO, doing fine.",
+             ["Yeah, the office said two PAs are still pending with them."], confirm="Yes, that's him.",
+             expect_outcomes=("still_open",), expect_in_line=("flags", "possible issue"),
+             expect_not_in_any=("you logged",), expect_status="open"),
+    # a long visit: at most the budget of follow-ups
+    Scenario("budget", "os_001", "Dr. Elena Marsh at Lakeshore Urology",
+             "Busy visit - she's got one on INLEXZO, three more identified she wants to start, and one she's still "
+             "evaluating.", ["Still pending."], expect_outcomes=("still_open",), expect_max_followups=5,
+             expect_placed=True, expect_status="open"),
     Scenario("no_barrier_account", "os_001", "Dr. Nathan Greer at Hudson Valley Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
              confirm="Yes, that's him.", expect_raised=False),
     Scenario("stale_record", "os_003", "Dr. Hannah Lindqvist at Cascade Urology", "One patient on INLEXZO, doing fine, second instillation went well.",
@@ -233,6 +261,23 @@ def run_one(sc: Scenario, settings_kw: dict, out_dir: Path, judge=None) -> dict:
     taken = any(n.startswith("account_barrier_") for n in rec.get("taken", []))
     raised = asked or taken
     outcomes = [u["outcome"] for u in acct]
+    asked_list = rec.get("asked", [])
+    if sc.expect_raised and sc.expect_up_front and "account_barrier_1" in asked_list:
+        i = asked_list.index("account_barrier_1")
+        if "opener_broad" in asked_list[:i]:
+            problems.append("the barrier was not asked up front (after the open question)")
+    if sc.expect_asked_times and asked_list.count("account_barrier_1") != sc.expect_asked_times:
+        problems.append(f"barrier asked {asked_list.count('account_barrier_1')} times, expected {sc.expect_asked_times}")
+    if sc.expect_placed and not rec.get("cases"):
+        problems.append("no patients were placed")
+    if sc.expect_max_followups:
+        from callbot.debrief.tree import DebriefTree
+        from callbot.debrief.policy import _exempt
+        t = DebriefTree.load()
+        branch, exempt = t.branch_node_ids(), _exempt(t)
+        n = len({a for a in asked_list if a in branch and a not in exempt})
+        if n > sc.expect_max_followups:
+            problems.append(f"{n} follow-up questions, budget {sc.expect_max_followups}")
     if raised != sc.expect_raised:
         problems.append(f"raised={raised}, expected {sc.expect_raised}")
     if sc.expect_asked is not None and asked != sc.expect_asked:

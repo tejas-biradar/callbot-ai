@@ -797,7 +797,10 @@ class Comprehender:
         node = self.tree.node(node_id)
         topic = node.topic if node is not None else ""
         at_opener = node_id in self.tree.placement_at
-        walking = "opener_broad" in record.asked and not at_opener
+        # 'walking' (said-facts, routing, mid-call placement, the restatement) starts once the IDENTITY is settled, not
+        # once the opener is asked: a documented barrier raised before the opener ('still pending, and she's got two new
+        # patients') must be read in full (domain flow review, finding 1)
+        walking = ("opener_broad" in record.asked or record.identity.confirmed) and not at_opener
         open_question = walking and node is not None and bool(node.topic) and not node.outcomes
         followed_up = tuple(e for e in record.events_seen if not self.tree.events[e].control)
         pool = self._pool
@@ -909,8 +912,10 @@ class Comprehender:
         f_fix = None
         amends = node_id == "close" and out.outcome != "yes" and out.move in ("answers", "more_info")
         if (out.move == "correction" or amends) and walking:
+            # a documented barrier answered up front is a recorded answer like any other: a correction can reach it
             recorded = {nid: self.tree.node(nid).topic for nid in record.said
-                        if nid not in self.tree.frame and self.tree.node(nid) is not None and self.tree.node(nid).topic}
+                        if (nid not in self.tree.frame or nid.startswith("account_barrier_"))
+                        and self.tree.node(nid) is not None and self.tree.node(nid).topic}
             f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None
         say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more) else "")
         f_reflect = restate(say_back) if say_back else None

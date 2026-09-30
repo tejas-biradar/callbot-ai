@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     debrief_barriers_per_call: int = 1        # the tree has two slots; one per call until measured otherwise
     debrief_barrier_cooldown_days: int = 14   # after this rep said 'no update', not raised again for this long
     debrief_barrier_state: str = ".debrief_state/account_barriers.json"   # status + history per barrier, survives a restart
+    debrief_barrier_position: str = "start"   # start = right after the identity is confirmed (domain request 2026-09-29); end = before the close
+    debrief_detection_min_confidence: float = 0.8   # a detection-engine barrier nobody reviewed is spoken only at or above this
+    debrief_max_followups: int = -1           # follow-up questions after the open question: -1 = the tree's budget, 0 = no limit
     # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"

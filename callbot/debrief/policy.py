@@ -82,7 +82,7 @@ def _as_provided(record: VisitRecord, spell: bool) -> Optional[str]:
     return "id_confirm_as_provided" if "id_confirm_as_provided" not in asked else None
 
 
-def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int) -> Optional[str]:
+def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int, early: bool = False) -> Optional[str]:
     """A barrier DOCUMENTED at the account and bound to this call (docs/ACCOUNT_BARRIERS.md): proposed after the whole
     walk, right before the close, so the rep has had the whole debrief - the sweep included - to raise it, and the domain's
     order is untouched. Only on an identity the rep CONFIRMED: a rejected match or another doctor raises nothing, because
@@ -94,18 +94,36 @@ def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int) -> O
     for b in record.account_barriers:
         nid = f"account_barrier_{b.get('slot')}"
         node = tree.node(nid)
-        if node is None or node.level > richness:
+        if node is None or node.level > richness or (early and b.get("slot") != 1):
+            continue                                 # at most ONE up front (two read as an audit); a second one at the end
+        if nid in record.taken or nid in record.not_applicable or nid in record.passed:
             continue
-        if nid in record.asked or nid in record.taken or nid in record.not_applicable or nid in record.passed:
-            continue
+        if nid in record.asked:
+            # asked up front, no status given (the rep went into the visit): it comes back ONCE before the close
+            if early or nid not in record.barrier_deferred or record.asked.count(nid) >= 2:
+                continue
         if not tree.wordings(nid, present, record):
             continue
         return nid
     return None
 
 
+def _exempt(tree: DebriefTree) -> set[str]:
+    """Questions the follow-up budget never counts or cuts: identity and other-physician flows, the catch-all sweeps and
+    everything under them (docs/DOMAIN_FLOW.md section 6, finding 8)."""
+    got = getattr(tree, "_budget_exempt", None)
+    if got is None:
+        got = set(tree.identity_nodes())
+        for n in tree.nodes():
+            if n.ask_always or n.id.startswith("other_hcps_"):
+                got |= {x.id for x in n.walk()}
+        tree._budget_exempt = got
+    return got
+
+
 def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: int,
-          parent_outcome: Optional[str] = None, tree: Optional[DebriefTree] = None) -> Optional[str]:
+          parent_outcome: Optional[str] = None, tree: Optional[DebriefTree] = None, full: bool = False,
+          exempt: frozenset = frozenset()) -> Optional[str]:
     asked = record.asked
     for n in nodes:
         if n.level > richness:
@@ -132,12 +150,19 @@ def _walk(nodes: list[Node], record: VisitRecord, present: set[str], richness: i
             if (alt and all(a in asked for a in n.besides.get("after", []))
                     and all_hold(n.besides.get("needs"), record, present)
                     and (tree is None or tree.wordings(alt, present, record))):
+                if full and n.id not in exempt:
+                    record.cut.append(n.id) if n.id not in record.cut else None
+                    continue
                 return alt                           # same question, naming what the rep REALLY covered
             if tree is not None and not tree.wordings(n.id, present, record):
                 continue                             # no wording of it can be said honestly right now
+            if full and n.id not in exempt:          # the follow-up budget is spent: logged as left out, not asked
+                if n.id not in record.cut:
+                    record.cut.append(n.id)
+                continue
             return n.id
         if n.children:                               # DEPTH: what this node's answer opens
-            nxt = _walk(n.children, record, present, richness, record.outcomes.get(n.id, ""), tree)
+            nxt = _walk(n.children, record, present, richness, record.outcomes.get(n.id, ""), tree, full, exempt)
             if nxt:
                 return nxt
     return None
@@ -239,14 +264,26 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     if step:
         return step
     if "opener_broad" not in asked:
+        if record.barrier_position == "start":
+            # the domain's request (2026-09-29): what is on file comes up as soon as the rep confirms the account
+            up = _account_barrier(record, tree, richness, early=True)
+            if up:
+                return up
         return "opener_broad"
 
     present = record.present()
-    for branch in tree.branches:
-        if applies(branch.applies, present):
-            nxt = _walk(branch.nodes, record, present, richness, None, tree)
-            if nxt:
-                return nxt
+    # The follow-up budget (domain request: the next 3-5 questions): within it the domain's level-1 questions come
+    # first, then level 2 in tree order; once it is spent only exempt questions are asked (`_exempt`).
+    budget = int(getattr(record, "max_followups", 0) or 0)
+    exempt = frozenset(_exempt(tree)) if budget > 0 else frozenset()
+    branch_ids = tree.branch_node_ids() if budget > 0 else set()
+    full = budget > 0 and len({a for a in asked if a in branch_ids and a not in exempt}) >= budget
+    for level in ([min(richness, 1), richness] if budget > 0 else [richness]):
+        for branch in tree.branches:
+            if applies(branch.applies, present):
+                nxt = _walk(branch.nodes, record, present, level, None, tree, full, exempt)
+                if nxt:
+                    return nxt
     barrier = _account_barrier(record, tree, richness)
     if barrier:
         return barrier

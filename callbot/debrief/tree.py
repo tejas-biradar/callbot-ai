@@ -92,6 +92,7 @@ class DebriefTree:
     recap: dict = field(default_factory=dict)                 # what is read back before closing
     bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
     questions: dict[str, dict] = field(default_factory=dict)  # question id -> {asks_for, premise}: what the question IS
+    budget: dict = field(default_factory=dict)                # {max_followups}: how many follow-up questions a call asks
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_PATH) -> "DebriefTree":
@@ -111,7 +112,8 @@ class DebriefTree:
                    facts=dict((d.get("facts") or {}).get("said") or {}),
                    fact_opposites=dict(((d.get("facts") or {}).get("opposites") or {}).get("said") or {}),
                    persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}),
-                   questions={k: dict(v) for k, v in (d.get("questions") or {}).items() if not k.startswith("_")})
+                   questions={k: dict(v) for k, v in (d.get("questions") or {}).items() if not k.startswith("_")},
+                   budget=dict(d.get("budget") or {}))
 
     def nodes(self) -> Iterator[Node]:
         yield from self.frame.values()
