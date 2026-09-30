@@ -407,7 +407,7 @@
    "clarify": {
     "draft": true,
     "say": [
-     "I mean the item on the account's file: {barrier_1}."
+     "Sorry - I mean {barrier_1}."
     ]
    },
    "no_outcome_unless_answered": true,
@@ -420,7 +420,10 @@
     "Any update on that from this visit?"
    ],
    "unread_means": "no_update",
-   "taken_needs_same_item": true
+   "taken_needs_same_item": true,
+   "after_clarify": [
+    "Any news on that from this visit?"
+   ]
   },
   "account_barrier_2": {
    "asks_for": "any update, from this visit, on the barrier on the account's file that the question names: whether it is resolved, resolved in part, still there and what changed, that there is no update, or that it was never an issue",
@@ -429,7 +432,7 @@
    "clarify": {
     "draft": true,
     "say": [
-     "I mean the item on the account's file: {barrier_2}."
+     "Sorry - I mean {barrier_2}."
     ]
    },
    "no_outcome_unless_answered": true,
@@ -442,7 +445,10 @@
     "Any update on that from this visit?"
    ],
    "unread_means": "no_update",
-   "taken_needs_same_item": true
+   "taken_needs_same_item": true,
+   "after_clarify": [
+    "Any news on that from this visit?"
+   ]
   },
   "patients_check": {
    "asks_for": "whether the doctor has patients on INLEXZO, eligible, being evaluated or coming up - or none",
@@ -2655,6 +2661,12 @@
   "patients_check": [
    "Did {dr} mention any patients - on INLEXZO now, or coming up?",
    "Did the doctor mention any patients - on INLEXZO now, or coming up?"
+  ],
+  "account_barrier_1_after_clarify": [
+   "Any news on that from this visit?"
+  ],
+  "account_barrier_2_after_clarify": [
+   "Any news on that from this visit?"
   ]
  },
  "persist": {

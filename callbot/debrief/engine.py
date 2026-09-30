@@ -673,7 +673,10 @@ class DebriefEngine:
             if kind == "REPEAT":
                 return pending, ""
             if kind == "ABOUT_THE_QUESTION":                       # what the question MEANS, then the question
-                return " ".join(x for x in (self._clarify_line(node_id), self._short(node_id) or pending) if x), ""
+                # a question may have its own line after a clarification (tree `questions[*].after_clarify`): the
+                # clarification already names the item, so the short form naming it again asked the same thing twice
+                after = next(iter((self.tree.questions.get(node_id) or {}).get("after_clarify") or []), "")
+                return " ".join(x for x in (self._clarify_line(node_id), after or self._short(node_id) or pending) if x), ""
         if node_id.startswith("account_barrier_"):
             b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node_id), {})
             if b.get("file_node") and b["file_node"] not in self.record.file_voiced:

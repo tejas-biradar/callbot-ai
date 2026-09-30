@@ -384,8 +384,8 @@ def _eng_after_barrier(tree, inv, reading):
 def test_coming_back_after_which_one_or_a_pause_uses_the_short_form_not_the_whole_line_again(tree, inv):
     eng = _eng_after_barrier(tree, inv, TurnReading(move="question", asks_about="ABOUT_THE_QUESTION"))
     line = eng.turn("Sorry, which barrier?")
-    assert line.startswith("I mean the item on the account's file: the Blue Cross prior authorization still pending.")
-    assert line.endswith("Any update on the prior authorization from this visit?") and line.count("Blue Cross") == 1, line
+    assert line.startswith("Sorry - I mean the Blue Cross prior authorization still pending.")
+    assert line.endswith("Any news on that from this visit?") and line.count("Blue Cross") == 1, line
     eng = _eng_after_barrier(tree, inv, TurnReading(move="answers", waits=True))
     eng.turn("hang on, let me pull up my notes")
     eng.last_reading = None
