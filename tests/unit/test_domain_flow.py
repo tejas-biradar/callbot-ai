@@ -231,3 +231,19 @@ def test_every_you_logged_wording_needs_the_reps_own_note(tree):
                 needs = " ".join(spec["needs"])
                 assert f"barrier:{nid[-1]}_mine" in needs or f"barrier:{nid[-1]}_last" in needs, w
                 assert f"not:barrier:{nid[-1]}_mine" not in needs, w
+
+
+class _VagueLater(_Rechecks):
+    def outcome(self, node, question, words, options=None):
+        return "partly_resolved"
+
+
+def test_a_later_bare_mention_does_not_overwrite_the_status_given_up_front(tree, inv):
+    eng = DebriefEngine(tree, inv, _VagueLater(TurnReading()), rep_name="Carlos Jones", seed=1)
+    rec = eng.record = _confirmed([B1])
+    rec.asked += ["account_barrier_1", "opener_broad"]
+    rec.outcomes["account_barrier_1"] = "still_open"
+    rec.barrier_answer_at["account_barrier_1"] = 2
+    rec.convo = ["AI : any update?", "REP: still pending", "AI : any challenges?", "REP: the PA thing came up again"]
+    eng._recheck_barriers()
+    assert rec.outcomes["account_barrier_1"] == "still_open" and not rec.say_back

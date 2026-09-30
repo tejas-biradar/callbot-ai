@@ -738,7 +738,9 @@ class DebriefEngine:
             if not later.strip() or node is None:
                 continue
             got = comp.outcome(node, question_for(rec, self.tree, nid), later)
-            if got and got not in (rec.outcomes.get(nid), "no_update") and comp.about_item(b.get("say", ""), later):
+            # only a CHANGE OF STATE revises it: live, a later bare mention ('the Blue Cross PA thing came up again') was
+            # read as partly_resolved and overwrote the rep's own 'still pending'
+            if got in ("resolved", "disputed") and got != rec.outcomes.get(nid) and comp.about_item(b.get("say", ""), later):
                 rec.outcomes[nid] = got
                 rec.said.setdefault(nid, []).append(later)
                 rec.corrected.append(nid) if nid not in rec.corrected else None

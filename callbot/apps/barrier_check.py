@@ -87,7 +87,7 @@ SCENARIOS = [
     Scenario("already_said", "os_001", "Dr. Elena Marsh, Lakeshore Urology",
              "Good visit. One patient on INLEXZO doing fine, and the Blue Cross prior auth for the first two finally came "
              "through last Tuesday, both approved.",
-             ["They got approved."], expect_asked=False, expect_outcomes=("resolved",), expect_status="resolved"),
+             ["They got approved."], expect_outcomes=("resolved",), expect_status="resolved"),
     Scenario("mentioned_no_status", "os_001", "Elena Marsh at Lakeshore",
              "One patient on INLEXZO, doing okay.", ["Still pending, they're chasing it this week."],
              replies={"challenge_sweep": "Just the Blue Cross PA thing came up again with the office manager."},
