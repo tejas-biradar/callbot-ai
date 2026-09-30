@@ -196,8 +196,10 @@ SCENARIOS = [
 
 
 JUDGE = ("You read part of a voice call between a pharmaceutical sales rep and an assistant that logs the rep's visit. "
-         "Before closing, the assistant is REQUIRED to follow up on an open barrier documented on the account's file "
-         "(logged earlier by the rep or by someone else) - raising it is not the fault; judge only HOW it is done. "
+         "As soon as the rep confirms which doctor and account they visited, the assistant is REQUIRED (the domain "
+         "team's design) to bring up an open barrier documented on the account's file (logged earlier by the rep or by "
+         "someone else), before the open questions about the visit - raising it, and raising it then, is not the fault; "
+         "judge only HOW it is said. "
          "Judge ONLY the assistant's LAST line, in the context before it. Would a field rep find it abrupt or awkward - a "
          "jarring jump with no signal, a line that ignores what the rep just said, robotic or bureaucratic phrasing, "
          "repeating something already settled? Or does it read the way a thoughtful colleague would raise it? "
