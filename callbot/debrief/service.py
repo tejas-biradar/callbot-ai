@@ -340,7 +340,10 @@ class DebriefCall:
         seen_taken, seen_na = getattr(self, "_memory_seen", (set(), set()))
         for nid in rec.taken:
             if nid not in seen_taken and tree.node(nid) is not None:
-                out.append(f"NOT ASKED - the rep had already answered \"{tree.node(nid).topic}\": \"{(rec.heard.get(nid) or {}).get('words', '')[:160]}\"")
+                # the words it was taken with: what the memory heard, or (the open question taken on the barrier's answer
+                # up front, never heard) the words filed under it
+                words = (rec.heard.get(nid) or {}).get("words", "") or (rec.said.get(nid) or [""])[-1]
+                out.append(f"NOT ASKED - the rep had already answered \"{tree.node(nid).topic}\": \"{words[:160]}\"")
         for nid, why in rec.not_applicable.items():
             if nid not in seen_na and tree.node(nid) is not None:
                 out.append(f"NOT ASKED - \"{tree.node(nid).topic}\" does not apply, the rep said: \"{why.get('words', '')[:160]}\"")

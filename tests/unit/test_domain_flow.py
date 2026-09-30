@@ -141,6 +141,134 @@ def test_a_stated_status_up_front_is_said_back_and_then_the_open_question(tree, 
     assert line.startswith("Noted - still open.") and "Anything else" in line, line
 
 
+_NEWS = "it is still pending for one patient. Doctor has identified a patient who is eligible for Inlexzo"
+_NEWS_BACK = "Noted - one patient is still pending, and the doctor has identified an eligible patient."
+
+
+def _news(**kw) -> TurnReading:
+    """The reviewer's call (2026-09-30): the answer to 'Any update?' gives the status AND a new eligible patient."""
+    from callbot.debrief.record import PlacementReading
+    base = dict(move="answers", outcome="still_open", about_patients=True, says_more=True, reflection=_NEWS_BACK,
+                placement=PlacementReading(cases=[Case(who="a patient who is eligible for Inlexzo", phase="B", count=1)]))
+    return TurnReading(**{**base, **kw})
+
+
+def test_an_answer_up_front_that_tells_the_visit_is_said_back_and_the_walk_follows_it(tree, inv):
+    eng = _engine(tree, inv, _news())
+    line = eng.turn(_NEWS)
+    rec = eng.record
+    # the open question would ask for what was just said: taken with these words, never asked
+    assert "opener_broad" in rec.taken and "opener_broad" not in rec.asked
+    assert rec.said["opener_broad"] == [_NEWS] and _NEWS not in rec.unscripted
+    # the next question is the one the NEW patient opens, built on what was heard
+    assert eng._last[0] == "decision_status", eng._last
+    # both parts are heard: the news (checked restatement), then the status that will be written
+    assert line.startswith(_NEWS_BACK + " I'll note the prior authorization on the account's file as still open."), line
+    assert "Anything else" not in line and "You mentioned" not in line, line
+    assert rec.outcomes["account_barrier_1"] == "still_open"
+
+
+def test_the_news_restatement_rejected_the_status_line_is_said_and_the_walk_still_follows_the_patient(tree, inv):
+    eng = _engine(tree, inv, _news(reflection=""))
+    line = eng.turn(_NEWS)
+    assert line.startswith("Noted - still open.") and eng._last[0] == "decision_status", line
+
+
+def test_a_status_only_answer_still_gets_the_open_question(tree, inv):
+    eng = _engine(tree, inv, TurnReading(move="answers", outcome="still_open"))
+    line = eng.turn("still pending with Blue Cross")
+    assert "opener_broad" not in eng.record.taken and eng._last[0] == "opener_broad", line
+
+
+def test_the_barriers_own_patients_are_not_visit_news(tree, inv):
+    # a count the reply gives about the barrier's OWN patients is not a patient 'not mentioned before' (about_patients)
+    eng = _engine(tree, inv, _news(about_patients=False, says_more=False, reflection=""))
+    eng.turn("still pending for one of the two")
+    assert "opener_broad" not in eng.record.taken and eng._last[0] == "opener_broad"
+
+
+def test_an_adverse_event_in_the_answer_up_front_is_followed_up_first_and_the_open_question_is_not_asked(tree, inv):
+    eng = _engine(tree, inv, TurnReading(move="answers", outcome="still_open", events=["adverse_event"]))
+    eng.turn("still pending - and one of her patients had a bad reaction after the insertion")
+    assert "opener_broad" in eng.record.taken
+    assert eng._last[0] == tree.events["adverse_event"].node, eng._last
+
+
+def test_at_the_end_position_the_open_question_is_never_taken(tree, inv):
+    eng = DebriefEngine(tree, inv, _Reads(_news()), rep_name="Carlos Jones", seed=1)
+    eng.record = _confirmed([B1], position="end")
+    eng.record.asked += ["opener_broad"]
+    eng.record.cases = [Case(who="x", phase="M", count=1)]
+    eng.record.asked += [n for n in tree.branch_node_ids()]
+    eng._next()
+    if eng._last[0] == "account_barrier_1":
+        eng.turn(_NEWS)
+    assert eng.record.taken.count("opener_broad") == 0
+
+
+def test_only_the_news_is_restated_the_status_words_are_cut_out():
+    from callbot.debrief.comprehend import _without
+    assert _without(_NEWS, "it is still pending for one patient") == \
+        "Doctor has identified a patient who is eligible for Inlexzo"
+    assert _without("Still pending, and she's got two new patients.", "still pending") == "and she's got two new patients."
+    assert _without(_NEWS, "not in the reply at all") == _NEWS      # no proof: nothing is cut
+
+
+# ---- the catch-all sweep says back only what RAISED a challenge ----
+
+class _SweepLLM:
+    """Hears the given words for the sweep; the challenge check answers BARRIER only for words that raise one."""
+    model_id = "fake"
+
+    def __init__(self, heard: str, barrier_when: str = "need", fail: bool = False):
+        self.heard, self.barrier_when, self.fail = heard, barrier_when, fail
+
+    def complete(self, system, messages, response_model=None):
+        user = messages[-1]["content"]
+        name = response_model.__name__ if response_model else ""
+        if name == "HeardReading":
+            return json.dumps({"rep_words": self.heard, "restated": "", "still_missing": "any other challenge", "gives": "PART"})
+        if name == "OutcomeReading" and "NOTHING_RAISED" in system:
+            if self.fail:
+                raise RuntimeError("the reading failed")
+            said = user.split('"')[1] if '"' in user else user
+            return json.dumps({"outcome": "BARRIER" if self.barrier_when in said and "no " not in said.lower() else "NOTHING_RAISED"})
+        return "{}"
+
+
+def _sweep(tree, llm):
+    from callbot.debrief.comprehend import Comprehender
+    comp = Comprehender(llm, tree, cache_path=None, speaker=llm, memory=llm)
+    convo = ["AI : Has an insertion been scheduled yet?", "REP: yes it has been scheduled, next couple of weeks",
+             "AI : Is any day-of or prep support needed?", f"REP: {llm.heard.split(' ... ')[-1]}",
+             "AI : How does the doctor think through options?", "REP: clinical trial first"]
+    if " ... " in llm.heard:
+        convo.insert(2, f"REP: {llm.heard.split(' ... ')[0]}")
+    return comp.hear(convo, "challenge_sweep", "Are there any challenges that could affect the upcoming procedure?")
+
+
+def test_the_sweep_never_says_back_no_problem_as_a_challenge(tree):
+    # reviewer note (export eaf060): 'You said: "no they don't need any kind of support". Any other challenges ...?'
+    h = _sweep(tree, _SweepLLM("no they don't need any kind of support"))
+    assert h["gives"] == "NOTHING" and h["words"] == ""
+
+
+def test_the_sweep_still_builds_on_a_real_challenge(tree):
+    # export 18fe37: 'yes they need day of support for the insertion' - a need the account has
+    h = _sweep(tree, _SweepLLM("yes they need day of support for the insertion"))
+    assert h["gives"] == "PART" and h["words"] == "yes they need day of support for the insertion"
+
+
+def test_the_sweep_keeps_only_the_passages_that_raise_a_challenge(tree):
+    h = _sweep(tree, _SweepLLM("yes it has been scheduled, next couple of weeks ... they need day of support"))
+    assert h["words"] == "they need day of support", h
+
+
+def test_a_failed_challenge_check_asks_the_plain_sweep(tree):
+    h = _sweep(tree, _SweepLLM("yes they need day of support for the insertion", fail=True))
+    assert h["gives"] == "NOTHING"
+
+
 class _Rechecks(_Reads):
     def outcome(self, node, question, words, options=None):
         return "resolved" if "came through" in words else ""

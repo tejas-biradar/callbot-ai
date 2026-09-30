@@ -108,3 +108,39 @@ differ:
 Open for the domain team: the draft wordings (the barrier lines, "Anything else from the discussion with Dr. X?", the
 patient question, "Coming back to ..."); request 5 (natural wording) - their list of lines that sound robotic, e.g. the
 existing say-back 'On whether the HCP is proceeding ..., I have what you said earlier. You said: "..."'.
+
+## 8. The open question is not asked when the barrier's answer already told the visit (2026-10-01)
+
+Reviewer note on a live call (export `7cb1c1`): to "Any update?" the rep answered *"it is still pending for one patient.
+Doctor has identified a patient who is eligible for Inlexzo"*, and the bot said *"Noted - still open. Anything else from
+the visit?"* - the reply was read right (the new patient was placed) but the open question asked for what had just been
+said. Now, when the answer to the barrier raised UP FRONT also tells the visit - a patient not mentioned before and
+placed (`about_patients` + placement), an event to follow up, or an answer to a later question (routing) - the open
+question is TAKEN with those words (`record.taken`, logged "NOT ASKED - the rep had already answered ...") and the walk
+goes on from what the reply placed: *"Noted - still open. For that case, is Doctor Marsh proceeding with INLEXZO,
+delaying, not starting, or still undecided?"*. A reply that only gives the status still gets the open question. This
+follows request 4 (skip what is already covered) and changes the order of request 3 only when the rep has moved on.
+
+- The skip is decided from what the readings FOUND, never from the barrier's own words (`engine._tells_the_visit`), and
+  only for the barrier asked up front (`DEBRIEF_BARRIER_POSITION=start`).
+- The news is said back only when a restatement of the NEWS PART passes the faithfulness check (the status words, proved
+  by the outcome reading's quote, are cut out first - `comprehend._without`), followed by "I'll note {label} on the
+  account's file as {status}." (bridge `barrier_status_after_news`, draft). Restating the whole mixed reply merged the
+  two ("Eligibility for Inlexzo is still pending for one patient") and passed the check 1 time in 3. Measured live
+  (gpt-5.4-nano writer, gpt-5.4-mini check): the news-only restatement is accurate, but the check rejects harmless tense
+  changes ("has identified" -> "identified") - 3 of 3 - so today the line is the plain status line and the next question
+  ("for that case") shows the news was heard. A less literal faithfulness check is a separate, measured change.
+- Found on the way, not changed: "still pending for one patient" of "the first two" was read `still_open` where the
+  tree's own definition says `partly_resolved`; the barrier's pending patient was placed as decided / in execution (C).
+
+## 9. The final sweep says back only what raised a challenge (2026-10-01)
+
+Reviewer note (export `eaf060`): *'You said: "no they don't need any kind of support". Any other challenges or concerns to
+note for this account?'* - "other" presented "no support needed" as a challenge. The memory reading counts "the rep said
+there is none" as speaking to a question (right for most questions, wrong for a catch-all that builds on what was heard
+with "Any OTHER ..."). Two changes: the sweep's `asks_for` says that words saying there is no problem do not speak to it;
+and before the sweep builds on heard words, each heard passage gets a second look - the write-back's own "does this raise
+a barrier" reading (`STATES_BARRIER_SYSTEM`, shared cache) - and only passages read as BARRIER are kept
+(`Comprehender._challenges_in`, fail-safe: a failed reading keeps nothing). Nothing kept: the plain sweep question.
+Replayed live on both reviewer calls: "no support needed" -> the plain sweep question; "they need day of support" ->
+*"You mentioned they need day of support. Any other challenges or concerns to note for this account?"*.

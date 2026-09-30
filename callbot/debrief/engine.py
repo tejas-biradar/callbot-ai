@@ -29,6 +29,9 @@ from callbot.debrief.tree import DebriefTree
 # Replies to these carry nothing to read ("Okay." while the roster is checked).
 _NO_CONTENT = ("id_lookup", "pause")
 _READY_FLOW = ("greet_ready", "pause")   # where the rep's first words may already be the debrief
+# a documented barrier's outcome as it is SAID when stating what will be written to the account's file
+_BARRIER_STATUS = {"resolved": "resolved", "partly_resolved": "partly resolved", "still_open": "still open",
+                   "disputed": "disputed, for review", "no_update": "no update this visit"}
 
 
 def fold(record: VisitRecord, tree: DebriefTree, comprehender: Comprehender,
@@ -110,6 +113,15 @@ def _identity_content(reading: TurnReading, node_id: str) -> bool:
     if node_id == "id_city_state":
         return bool(got.location or got.account)     # an account named instead of the city is still their answer
     return bool(got.hcp_name or got.account)
+
+
+def _tells_the_visit(record: VisitRecord, tree: DebriefTree, reading: TurnReading) -> bool:
+    """Did the reply tell something about the VISIT beyond the question it answered: a patient not mentioned before (and
+    placed on the record), an event to follow up (an adverse event ...), or an answer to a later question? Read from what
+    the readings found - never from the barrier's own words, which would otherwise always 'tell' the visit."""
+    placed = reading.placement is not None and bool(reading.placement.cases or reading.placement.flags)
+    events = any(e in tree.events and not tree.events[e].control for e in reading.acted)
+    return bool((reading.about_patients and placed) or reading.filed or events)
 
 
 def _memorable(reply: str, reading: TurnReading, events: list[str], has_content: bool) -> str:
@@ -244,10 +256,19 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
                 record.corrected.append(f.node)
     # A reply that ANSWERED is already kept, verbatim, against its question. Only a reply that did not
     # answer, and that the tree has no place for, is 'unscripted'.
-    if move == "more_info" and not at_opener and not reading.filed and reading.placement is None:
-        record.unscripted.append(reply)
     upfront = (node_id.startswith("account_barrier_") and record.barrier_position == "start"
-               and record.asked.count(node_id) == 1 and "opener_broad" not in record.asked)
+               and record.asked.count(node_id) == 1 and not record.past_opener())
+    if upfront and move in ("answers", "more_info") and _tells_the_visit(record, tree, reading):
+        # The answer to 'Any update?' ALSO told the visit ('still pending for one patient - and she's identified a new
+        # eligible patient'): the open question that follows would ask for what was just said. It is taken with these
+        # words, and the walk goes on from what they placed ('Is Doctor Marsh proceeding ... for that case?'). A reply
+        # that only gives the barrier's status tells nothing about the visit: the open question is asked (reviewer note
+        # on the domain flow, 2026-09-30; docs/DOMAIN_FLOW.md section 8).
+        record.taken.append("opener_broad")
+        record.said.setdefault("opener_broad", []).append(reply)
+    if (move == "more_info" and not at_opener and not reading.filed and reading.placement is None
+            and reply not in record.said.get("opener_broad", [])):
+        record.unscripted.append(reply)
     if upfront and not reading.outcome and move not in ("question", "off_topic", "stop", "correction"):
         # "Any update?" answered with the visit ('yeah so we covered a lot, she's got two ...'), or with nothing that
         # states a status: the content was read above (placement, routing, unscripted); the barrier is not re-asked now
@@ -331,7 +352,8 @@ def _take_closure(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     if (node_id in ("id_confirm_match", "id_confirm_as_provided") and reading.outcome == "yes"
             and not (node_id == "id_confirm_match" and record.identity.match_rejected)):
         record.identity.confirmed = True
-    if reading.says_more and not reading.filed and node_id in tree.frame and reply not in record.unscripted:
+    if (reading.says_more and not reading.filed and node_id in tree.frame and reply not in record.unscripted
+            and reply not in record.said.get("opener_broad", [])):
         record.unscripted.append(reply)                        # 'yes, and also ...': the 'also' is kept word for word
     if node_id == "close" and reading.outcome == "yes":
         # 'yes, close it - and no training is needed': the rep SAID yes. What they added is kept and said back, and the
@@ -603,10 +625,7 @@ class DebriefEngine:
         if not node.startswith("account_barrier_"):
             return ""
         b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node), {})
-        outcome = self.record.outcomes.get(node, "")
-        status = {"resolved": "resolved", "partly_resolved": "partly resolved",
-                  "still_open": "still open", "disputed": "disputed, for review",
-                  "no_update": "no update this visit"}.get(outcome, "")
+        status = _BARRIER_STATUS.get(self.record.outcomes.get(node, ""), "")
         if not status:
             return ""
         return self._bridge("barrier_taken", label=b.get("label") or "that item", status=status)
@@ -619,6 +638,15 @@ class DebriefEngine:
         if not asked.startswith("account_barrier_") or not reading.outcome:
             return ""
         b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == asked), {})
+        status = _BARRIER_STATUS.get(reading.outcome, "")
+        if reading.says_more and reading.reflection and status:
+            # the answer ALSO told the visit ('still pending for one patient - and she has a new eligible patient'): both
+            # are said back - the checked restatement of the reply, then the status that will be written - so the rep
+            # hears the news was heard before the next question builds on it
+            line = " ".join(x for x in (reading.reflection, self._bridge(
+                "barrier_status_after_news", label=b.get("label") or "that item", status=status)) if x)
+            self.record.said_back += [s for s in _sentences(reply) if s not in self.record.said_back]
+            return line
         name = {"resolved": "barrier_resolved" if b.get("mine") else "barrier_reported_resolved",
                 "partly_resolved": "barrier_partly", "still_open": "barrier_still_open",
                 "no_update": "barrier_no_update", "disputed": "barrier_disputed"}.get(reading.outcome, "")

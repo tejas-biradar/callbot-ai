@@ -263,7 +263,7 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     step = _identity(record, env)
     if step:
         return step
-    if "opener_broad" not in asked:
+    if not record.past_opener():
         if record.barrier_position == "start":
             # the domain's request (2026-09-29): what is on file comes up as soon as the rep confirms the account
             up = _account_barrier(record, tree, richness, early=True)
@@ -275,7 +275,8 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     # After the domain's open question ('Anything else from the discussion?', barrier-first flow) the patient picture may
     # be empty: 'No, that's it' says nothing about patients, and every branch and the Flow NBQ stage depend on it. It is
     # asked ONCE, explicitly, never assumed (live, 'No, that's it' was taken as 'no candidate' and the bot built on it).
-    raised = any(n.startswith("account_barrier_") for n in asked[: asked.index("opener_broad")])
+    before = asked[: asked.index("opener_broad")] if "opener_broad" in asked else asked   # the open question may be taken
+    raised = any(n.startswith("account_barrier_") for n in before)
     if raised and not present and "patients_check" not in asked and tree.node("patients_check") is not None:
         return "patients_check"
     # The follow-up budget (domain request: the next 3-5 questions): within it the domain's level-1 questions come

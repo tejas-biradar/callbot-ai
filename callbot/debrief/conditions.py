@@ -82,7 +82,7 @@ def holds(cond: str, record, present: set[str]) -> bool:
         nid = f"account_barrier_{slot}"
         return {"": True, "mine": bool(b.get("mine")), "doctor": bool(b.get("about_doctor")),
                 "dated": bool(b.get("when")), "last": bool(b.get("mine")) and bool(b.get("last")),
-                "detected": bool(b.get("detected")), "early": "opener_broad" not in record.asked,
+                "detected": bool(b.get("detected")), "early": not record.past_opener(),
                 "raised": nid in record.asked or nid in record.taken}.get(prop, False)
     if kind == "single":
         cases = [c for c in record.cases if c.phase == arg]

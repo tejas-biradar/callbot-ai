@@ -124,6 +124,19 @@ def _in_reply(quote: str, reply: str) -> bool:
     return bool(q) and any(r[i:i + len(q)] == q for i in range(len(r) - len(q) + 1))
 
 
+def _without(reply: str, quote: str) -> str:
+    """The reply with a quote a reading PROVED from it cut out (the same word match as `_in_reply`) - what is left is what
+    the rep said besides. The reply unchanged when the quote is not in it."""
+    q = _WORD.findall((quote or "").lower())
+    toks = list(re.finditer(r"[A-Za-z0-9]+", reply or ""))
+    words = [m.group(0).lower() for m in toks]
+    for i in range(len(words) - len(q) + 1):
+        if q and words[i:i + len(q)] == q:
+            rest = f"{reply[:toks[i].start()]} {reply[toks[i + len(q) - 1].end():]}"
+            return re.sub(r"^[\s,.;:!?\-–—]+|[\s,;:\-–—]+$", "", re.sub(r"\s+", " ", rest)).strip()
+    return reply
+
+
 # The restatement is spliced into the domain's own line ('You mentioned {heard}.'), so it must be the CLAUSE alone. A
 # restatement that attributes for itself gives 'You mentioned you said the 2nd patient ...'. We REJECT such a restatement -
 # we never repair it: a list of openers can only ever catch the wordings it lists, and 'as you noted' or 'from what you
@@ -202,6 +215,14 @@ RULES_OUT_SYSTEM = (
     "decided against, or it is not decided whether it will happen at all.\n"
     "  STILL_POSSIBLE - the words confirm it, leave it open, or only say it has no date yet or is waiting on a step.\n"
     "Return JSON.")
+
+# does a rep's text RAISE a barrier: the write-back's check (`states_barrier`) and the sweep's second look
+# (`_raises_challenge`) - the same words, so they share one cached reading
+STATES_BARRIER_SYSTEM = (
+    "A sales rep answered a question about barriers or challenges. outcome = \"BARRIER\" if their words "
+    "name any barrier, delay, concern or open issue. outcome = \"NOTHING_RAISED\" if they say there is "
+    "none, or nothing new. Return JSON.")
+
 
 def cache_file(cache_path: Optional[str], llm) -> Optional[Path]:
     """One cache file PER READER MODEL (`readings.<model>.jsonl`). A reading belongs to the model that made it: with one
@@ -547,15 +568,23 @@ class Comprehender:
         that counts. Sized by `apps/outcome_eval` on replies the large model wrote (hypotheticals, reversals, someone
         else's situation): without proof 6.5% invented on the dev bank."""
         options = options or node.outcomes
-        system = (_CONTEXT + f"The assistant's question was about: {node.topic}.\n"
-                  "Which ONE of these does the reply STATE as how things stand NOW?\n" + _lines(options)
-                  + "\nJudge the FINAL situation: something planned and then cancelled, or decided and then reversed, counts as "
-                  "where it ENDED. A hypothetical ('if ...', 'would', 'might', 'once they ...') states NONE of them, and neither "
-                  "does the situation of a different doctor, account or patient. First copy the rep's exact words that state it "
-                  "(`quote`), then give its id (`outcome`). Return \"\" for both when the reply states none of them clearly. "
-                  "Never guess.")
-        got = self._call(system, self._exchange(question, reply), StatedReading)
+        got = self._call(self._outcome_system(node, options), self._exchange(question, reply), StatedReading)
         return got.outcome if got.outcome in options and _in_reply(got.quote, reply) else ""
+
+    def _outcome_system(self, node: Node, options: dict) -> str:
+        return (_CONTEXT + f"The assistant's question was about: {node.topic}.\n"
+                "Which ONE of these does the reply STATE as how things stand NOW?\n" + _lines(options)
+                + "\nJudge the FINAL situation: something planned and then cancelled, or decided and then reversed, counts as "
+                "where it ENDED. A hypothetical ('if ...', 'would', 'might', 'once they ...') states NONE of them, and neither "
+                "does the situation of a different doctor, account or patient. First copy the rep's exact words that state it "
+                "(`quote`), then give its id (`outcome`). Return \"\" for both when the reply states none of them clearly. "
+                "Never guess.")
+
+    def _outcome_quote(self, node: Node, question: str, reply: str) -> str:
+        """The rep's words that PROVED the outcome `outcome` read - the same prompt, so the reading made in wave 1 is reused
+        from the cache, never made twice."""
+        got = self._call(self._outcome_system(node, node.outcomes), self._exchange(question, reply), StatedReading)
+        return got.quote if _in_reply(got.quote, reply) else ""
 
     def _makes_pointless(self, filed: Filed) -> bool:
         """A second, tiny look before a question is dropped. Skipping is where a bot silently loses a
@@ -570,10 +599,19 @@ class Comprehender:
     def states_barrier(self, text: str) -> bool:
         """For the call log only (after the call): 'No other challenges.' answers a barrier question and is
         not a barrier."""
-        system = ("A sales rep answered a question about barriers or challenges. outcome = \"BARRIER\" if their words "
-                  "name any barrier, delay, concern or open issue. outcome = \"NOTHING_RAISED\" if they say there is "
-                  "none, or nothing new. Return JSON.")
-        return self._call(system, f'The rep said: "{text}"', OutcomeReading).outcome.strip().upper() != "NOTHING_RAISED"
+        return self._call(STATES_BARRIER_SYSTEM, f'The rep said: "{text}"', OutcomeReading).outcome.strip().upper() != "NOTHING_RAISED"
+
+    def _raises_challenge(self, text: str) -> bool:
+        """The same reading, as the second look before a catch-all sweep says earlier words back as a challenge ('Any
+        OTHER challenges?'). Fail-safe the other way round from `states_barrier`: only a clear BARRIER licenses the
+        say-back - a failed reading means the plain question is asked."""
+        return self._call(STATES_BARRIER_SYSTEM, f'The rep said: "{text}"', OutcomeReading).outcome.strip().upper() == "BARRIER"
+
+    def _challenges_in(self, words: str) -> str:
+        """The passages of heard words that RAISE a challenge (the reading joins passages with ' ... '), joined back."""
+        passages = [p.strip() for p in (words or "").split(" ... ") if p.strip()]
+        checks = [self._pool.submit(self._raises_challenge, p) for p in passages]
+        return " ... ".join(p for p, ok in zip(passages, checks) if ok.result())
 
     def reflect(self, reply: str) -> str:
         """The one place speech is generated: a short restatement. Dropped if it asks or over-runs."""
@@ -696,6 +734,12 @@ class Comprehender:
             gives = "PART" if (got.still_missing or "").strip() else "ALL"
             if gives == "ALL" and not self._nothing_left(asks_for, question, words):
                 gives = "PART"             # a skipped question is a LOST question: taken only when a second look agrees
+        if words and node is not None and node.ask_always and self.tree.after_heard(node_id):
+            # A catch-all sweep builds on what was heard with 'Any OTHER challenges?': the heard words are then said back
+            # AS a challenge. Only passages that RAISE one may be ('no they don't need any kind of support' was said back
+            # before 'Any other challenges?' - reviewer note, 2026-09-30). None left: the plain sweep question is asked.
+            kept = self._challenges_in(words)
+            words, gives = (kept, gives) if kept else ("", "NOTHING")
         named = set(_WORD.findall((got.still_missing or "").lower()))
         missing = [pid for pid in parts if pid.lower() in named] if (parts and gives == "PART") else []
         out = {"words": words, "gives": gives, "restated": self._speakable(words, got.restated) if words else "",
@@ -894,7 +938,11 @@ class Comprehender:
             hits = []
         # A CLOSED question (yes / no, proceeding / delaying ...) still hears the REST of the reply: 'yes, and he also asked
         # for samples' said to 'shall I close the note?' was a yes - and the samples were lost.
-        if (walking and not open_question and node is not None and node.outcomes and mv.also_says_more
+        # ...and so does the answer to a documented barrier that brings up a NEW patient ('still pending for one patient -
+        # and she has identified a new eligible patient'): the patient is visit news, even when `move` reads it as the
+        # answer. Routed, restated and said back with the status (engine `_barrier_said_back`).
+        news = mv.also_says_more or (node_id.startswith("account_barrier_") and out.about_patients)
+        if (walking and not open_question and node is not None and node.outcomes and news
                 and out.move == "answers"):
             settled = record.asked + [node_id] + record.volunteered
             still = tuple(n for n in record.unanswered + [record.reask] if n and n != node_id)
@@ -918,6 +966,12 @@ class Comprehender:
                         and self.tree.node(nid) is not None and self.tree.node(nid).topic}
             f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None
         say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more) else "")
+        if say_back == reply and news and node_id.startswith("account_barrier_") and out.outcome:
+            # Only the NEWS is restated: the status is said by its own line. Restating the whole mixed reply ('still pending
+            # for one patient. Doctor has identified a patient who is eligible') merged the two - live, 'Eligibility for
+            # Inlexzo is still pending for one patient' - and that passed the faithfulness check 1 time in 3.
+            rest = _without(reply, self._outcome_quote(node, question, reply))
+            say_back = rest if rest != reply and len(_WORD.findall(rest.lower())) >= 4 else ""
         f_reflect = restate(say_back) if say_back else None
         out.filed = [f for f, ok in zip(others, f_checks) if ok.result()]
         # A volunteered answer to a question whose follow-ups DEPEND on the answer ('he chose cystectomy, that is final'):

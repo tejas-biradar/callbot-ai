@@ -328,7 +328,7 @@
    }
   },
   "account_challenges": {
-   "asks_for": "any challenge that could affect upcoming procedures at the account: prior authorization, coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it",
+   "asks_for": "any challenge that could affect upcoming procedures at the account: prior authorization, coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it. Words that say there is NO problem - no support needed, nothing pending, all fine - raise no challenge and do not speak to it",
    "premise": ""
   },
   "current_patient_status": {
@@ -352,7 +352,7 @@
    }
   },
   "challenge_sweep": {
-   "asks_for": "any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it",
+   "asks_for": "any challenge that could affect the next insertion or dose: symptoms, access or coverage, shipment, training, anything else. It is a final check and is always asked; the challenges the rep ALREADY raised during the call are what speaks to it. Words that say there is NO problem - no support needed, nothing pending, all fine - raise no challenge and do not speak to it",
    "premise": "",
    "after_heard": [
     "Any other challenges or concerns to note for this account?"
@@ -2513,6 +2513,13 @@
    "when": "still open",
    "say": [
     "Noted - still open."
+   ]
+  },
+  "barrier_status_after_news": {
+   "draft": true,
+   "when": "the answer to a documented barrier also told the visit (a new patient, an event ...): said after the checked restatement of the whole answer, so the status that will be written is still heard",
+   "say": [
+    "I'll note {label} on the account's file as {status}."
    ]
   },
   "barrier_no_update": {

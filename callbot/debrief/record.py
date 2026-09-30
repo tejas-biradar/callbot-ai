@@ -341,6 +341,11 @@ class VisitRecord(BaseModel):
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False
 
+    def past_opener(self) -> bool:
+        """The open question is behind us: asked, or not needed because the answer to the barrier raised up front already
+        told the visit (patients, an event, an answer to a later question) - docs/DOMAIN_FLOW.md section 8."""
+        return "opener_broad" in self.asked or "opener_broad" in self.taken
+
     def present(self) -> set[str]:
         """What the tree's `applies` / flag conditions are tested against."""
         return {c.phase for c in self.cases} | set(self.flags)
