@@ -32,6 +32,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).parent))
 LOGS = ROOT / "training_data" / "_log"              # readings.jsonl (scripts), generated.jsonl (off-script)
 OUT = ROOT / "training_data"
 
@@ -171,7 +172,7 @@ def write_readme(d: Path, model: str, stats: dict, rows: list[dict]) -> None:
             lines.append(f"- `{task}`: {top}")
     lines += ["", "Files: `train.jsonl`, `val.jsonl`, `report_only.jsonl` (one JSON item per line: `input.system` / "
               "`input.user` = the exact prompt, `input.reply` / `input.question`, `output` = the teacher's reading, plus "
-              "provenance) - committed as `*.jsonl.gz` (`pandas.read_json(path, lines=True)` reads them directly), `stats.json`. Blind labelling sheet for the gold set: `../_labelling/" + model + ".csv`."]
+              "provenance) - committed as `*.jsonl.gz` (`pandas.read_json(path, lines=True)` reads them directly), `stats.json`. Every field, and every task's labels and allowed values: `DATA_DICTIONARY.md` (`data_dictionary.json` for code). Blind labelling sheet for the gold set: `../_labelling/" + model + ".csv`."]
     (d / "README.md").write_text(head.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -266,6 +267,8 @@ def main() -> int:
                 stats["labels"].setdefault(r["task"], Counter())[str(lab) or "(empty)"] += 1
         (d / "stats.json").write_text(json.dumps(stats, indent=1, default=dict), encoding="utf-8")
         write_readme(d, model, stats, rows)
+        from data_dictionary import write as write_dictionary      # training/data_dictionary.py
+        write_dictionary(d, model, rows)
         summary[model] = {"items": len(rows), **dict(stats["splits"]), "clusters": stats["clusters"],
                           "needs_human": stats["needs_human"],
                           "generated": sum(r["source"] == "generated" for r in rows),

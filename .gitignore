@@ -88,6 +88,8 @@ training_data/[1-6]_*/*
 !training_data/[1-6]_*/*.jsonl.gz
 !training_data/[1-6]_*/README.md
 !training_data/[1-6]_*/stats.json
+!training_data/[1-6]_*/DATA_DICTIONARY.md
+!training_data/[1-6]_*/data_dictionary.json
 !training_data/_labelling/
 !training_data/_gen/
 training_data/_gen/*

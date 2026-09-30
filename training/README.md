@@ -82,7 +82,19 @@ built, the lines should also be generated from a second family.
   stored as `answers` - what production uses (`Comprehender.move`) - and marked `label_repaired` (MiniMax often gives the
   flag name `also_says_more` as the move); any other out-of-set label is dropped and counted.
 
-## Model requirements
+## Model requirements and data dictionaries
+
+Each model folder in `training_data/` has three documents, all written by the build so they match the data:
+
+- `README.md`: what the model is, what is expected of it, its classes with examples, how to use the data, how to train
+  it, the expected output at inference with examples, known gaps - from `training/models/<model>.md` - followed by this
+  build's counts;
+- `DATA_DICTIONARY.md`: every item field (including `count`: how many times an identical item occurred - a sample
+  weight, not a label) and, per task, the label field, its allowed values and every output field - from
+  `training/data_dictionary.py`;
+- `data_dictionary.json`: the same, for code.
+
+## Model requirements (source)
 
 `training/models/<model>.md`, one per model (the five classifiers and the small LLM): what the model is for, which live
 reading it replaces, its input, output, latency and accuracy bar, its costly errors, the tasks and labels in its data,

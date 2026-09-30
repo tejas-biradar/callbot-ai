@@ -1,53 +1,98 @@
-# Model 6: Small LLM
+# Model 6: Small LLM (the SLM)
 
-## What it is for
+## 1. What the model is
 
-The readings that need judgement or writing, not a label pick:
+A small generative model, fine-tuned for the readings that need **judgement or writing**, not a label pick:
 
-- **the memory reading**: before a question is asked, what has the rep ALREADY said to it anywhere in the call (nothing,
-  part, all; which parts are missing; the rep's words; a short restatement), and whether they ruled out what it
-  presumes. The engine decides from this whether to ask, skip and say back, or drop a question - the design rests on it.
+- **the memory reading** (`HeardReading`): before a question is asked, what has the rep ALREADY said to it anywhere in
+  the call - nothing, part or all; which parts are missing; the rep's own words; a short restatement. The bot decides
+  from this whether to ask the question, skip it and say back what was heard, or drop it. **The design rests on it.**
+- **the premise reading** (`PremiseReading`): has the rep ruled out what the question presumes?
 - **placement**: the patients in a reply, where each stands (being evaluated, eligible, decided, on treatment,
-  discontinued), and the counts, with the rep's words as proof.
-- **the restatement**: the short "Noted - ..." line said back to the rep.
+  discontinued), and the counts, each with the rep's words as proof.
+- **the restatement** (`reflect`): the short "Noted - ..." line said back to the rep.
 
-Replaces: `hear` and the premise reading (rows 19-20), `placement` (row 14), `reflect` (row 17) in `docs/SLM_PLAN.md`
-section 3.
+It replaces the hosted `hear` (memory and premise), `placement` and `reflect` readings.
 
-## Requirements
+## 2. What is expected of it
 
 | | |
 |---|---|
-| Type | generative, 3-8B, LoRA fine-tuned, JSON output |
-| Input | memory: the whole conversation (typically 1,500-3,000 tokens), the question, its `asks_for`, premise and parts; placement: the reply, the patients on record, the previous visit's counts; restatement: the rep's words |
-| Output | the same JSON schemas as the hosted readings (`HeardReading`, `PremiseReading`, `PlacementReading`, the restatement text) |
-| Latency | ~50-150 ms per call with short JSON output |
-| Accuracy bar | the memory reading must BEAT the hosted reader on the gold set's memory items (category J) before it leaves the cascade; placement on category C; restatements pass the faithfulness check (model 4) |
-| Costly errors | a wrong skip (a question lost); a claim the rep never made ("You mentioned ..."); a patient placed as eligible when eligibility is not established; a restatement that drops a hedge or safety content |
-| Proof | words not found in the rep's own lines count as nothing heard - the engine enforces it; train for it |
+| Type | generative, 3-8B parameters, LoRA fine-tuned, JSON output (e.g. Qwen2.5-7B-Instruct or Llama-3.1-8B-Instruct) |
+| Input length | the memory reading sees the whole conversation: typically 1,500-3,000 tokens |
+| Latency | ~50-150 ms per call with short JSON output, batched on a GPU |
+| Accuracy bar | the memory reading must BEAT the hosted reader on the gold set's memory items (category J) before it runs without the hosted fallback; placement on category C; restatements must pass the faithfulness check (model 4) |
+| Must not | copy words the rep never said (the engine counts them as nothing heard); claim the rep "mentioned" something they did not; turn a hedge into a fact; place a patient as eligible when eligibility is not established |
 
-## The data
+## 3. Outputs ("classes")
 
-| task | label field | notes |
+| task | output | key values |
 |---|---|---|
-| `HeardReading` | `rep_words`, `restated`, `still_missing`, `gives` | whole conversation per item |
-| `PremiseReading` | `confirming_words`, `ruling_words`, `premise`, `restated` | |
-| `placement` | `cases`, counts with quotes, flags | **needs a person**: the teacher was wrong on 29% of patient lists |
-| `reflect` | the restatement text, and whether it was kept | **needs a person**: 4 of 11 were wrong in review |
+| `HeardReading` | `rep_words`, `restated`, `still_missing`, `gives` | `gives`: `NOTHING` (not spoken to), `PART` (some of it), `ALL` (everything it asks for) |
+| `PremiseReading` | `confirming_words`, `ruling_words`, `premise`, `restated` | `premise`: `STANDS` / `RULED_OUT` |
+| `placement` | `cases[]` (`who`, `phase`, `count`), `identified` + `identified_quote`, `started` + `started_quote`, `flags`, `count_retracted` | `phase`: `U` being evaluated, `B` eligible / decision open, `C` decided / in execution, `M` on treatment, `D` discontinued |
+| `reflect` | `text` (the restatement), `kept` (what production kept; `''` = dropped) | at most ~14 words, starts with "Noted", faithful |
 
-Generated barrier lines "mentioned earlier" add memory items for account barriers.
+## 4. How to use the data
 
-## How the data is used
+```python
+import json, pandas as pd
+df = pd.read_json("training_data/6_small_llm/train.jsonl.gz", lines=True)
+ready = df[~df.needs_human]                              # placement and restatement need a person first
+sft = [{"messages": [{"role": "system", "content": r.input["system"]},
+                     {"role": "user", "content": r.input["user"]},
+                     {"role": "assistant", "content": json.dumps(r.output)}]}
+       for r in ready.itertuples()]                      # chat-format SFT pairs: the exact production prompt -> the JSON
+```
 
-Fine-tune on train, early-stop on val; report-only is reported, never used to decide. Placement and restatement items
-are trained on only after a person checks them. The decision uses the domain team's gold set
-(`../_labelling/6_small_llm.csv`). Before training a restatement writer, test the extractive fallback (the rep's own
-words) with the domain team.
+- The prompt (`input.system` + `input.user`) is exactly what production sends, so train on it as is.
+- **Placement and restatement items are `needs_human`**: the teacher was wrong on 29% of patient lists and 4 of 11
+  restatements. Train on them only after a person checks them; until then train the memory and premise readings.
+- For `reflect`, train on items whose `kept` is non-empty (those passed production's checks), with `text` as the target.
 
-## Known gaps
+## 5. How to train it
 
-Memory positions with corrections, look-alike answers and two-part questions are thin in the scripts; the generated
-off-script calls add some. Placement needs human labels before it is usable at all.
+1. Supervised fine-tuning with LoRA (rank 16-64) on the chat pairs above; mask the loss to the assistant JSON.
+2. Constrained decoding to the JSON schema at inference (the schemas are in `callbot/debrief/record.py`).
+3. Evaluate on `val`: exact match of `gives` / `premise` / phases; for `rep_words`, check the words are in the
+   conversation (production discards any that are not).
+4. Run with the hosted reader as a fallback (cascade) until it beats it on the gold set
+   (`../_labelling/6_small_llm.csv`).
+
+## 6. Expected output at inference
+
+Memory reading. Question: "Has an INLEXZO insertion been scheduled?" Conversation so far includes
+`REP: She's proceeding, but the office isn't ready to put anything on the calendar until the PA clears.`
+
+```json
+{"rep_words": "the office isn't ready to put anything on the calendar until the PA clears",
+ "restated": "nothing is on the calendar until the PA clears", "still_missing": "", "gives": "ALL"}
+```
+
+Premise reading. Question presumes "there is a patient for whom an insertion could be scheduled"; rep said "No patients
+for INLEXZO right now, she sends them to cystectomy."
+
+```json
+{"confirming_words": "", "ruling_words": "No patients for INLEXZO right now", "premise": "RULED_OUT",
+ "restated": "there are no INLEXZO patients right now"}
+```
+
+Placement. Rep said "Four identified, one started, and a new one she's still evaluating."
+
+```json
+{"cases": [{"who": "already started", "phase": "M", "count": 1}, {"who": "identified, not started", "phase": "B", "count": 3},
+           {"who": "a new one she's still evaluating", "phase": "U", "count": 1}],
+ "identified_quote": "Four identified", "identified": 4, "started_quote": "one started", "started": 1,
+ "flags": [], "count_retracted": false}
+```
+
+Restatement. Rep said "The ASC still has no buy-and-bill process, so they're holding the first case."
+-> `{"text": "Noted - the ASC has no buy-and-bill process yet, so the first case is on hold."}`
+
+## 7. Known gaps
+
+Memory positions with corrections, look-alike answers and two-part questions are thin; placement needs human labels
+before it is usable at all.
 
 ---
 
@@ -75,4 +120,4 @@ Label distribution (all splits):
 - `PremiseReading`: STANDS 2190, RULED_OUT 68
 - `HeardReading`: NOTHING 3149, PART 1432, ALL 643
 
-Files: `train.jsonl`, `val.jsonl`, `report_only.jsonl` (one JSON item per line: `input.system` / `input.user` = the exact prompt, `input.reply` / `input.question`, `output` = the teacher's reading, plus provenance) - committed as `*.jsonl.gz` (`pandas.read_json(path, lines=True)` reads them directly), `stats.json`. Blind labelling sheet for the gold set: `../_labelling/6_small_llm.csv`.
+Files: `train.jsonl`, `val.jsonl`, `report_only.jsonl` (one JSON item per line: `input.system` / `input.user` = the exact prompt, `input.reply` / `input.question`, `output` = the teacher's reading, plus provenance) - committed as `*.jsonl.gz` (`pandas.read_json(path, lines=True)` reads them directly), `stats.json`. Every field, and every task's labels and allowed values: `DATA_DICTIONARY.md` (`data_dictionary.json` for code). Blind labelling sheet for the gold set: `../_labelling/6_small_llm.csv`.
