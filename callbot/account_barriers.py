@@ -25,7 +25,7 @@ NOT_SPOKEN_CATEGORIES = {"clinical_preference"}
 NOT_SPOKEN_SOURCES = {"field reimbursement manager"}
 # Where a barrier may come from (a FIXED set: an unknown source is never spoken). The detection engine is a backend that
 # detects barriers and logs them against the account: its records are spoken only when a person reviewed them or its
-# confidence reaches the threshold, and always as a QUESTION, never as a fact (docs/DOMAIN_FLOW.md section 6).
+# confidence reaches the threshold, and always as a QUESTION, never as a fact (docs/postcall/DOMAIN_FLOW.md section 6).
 SOURCES = {"rep call note", "another rep", "account manager", "field reimbursement manager", "detection engine"}
 DETECTION = "detection engine"
 

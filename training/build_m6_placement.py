@@ -1,4 +1,4 @@
-"""Training data for M6 PATIENT PLACEMENT (docs/SLM_PLAN.md sections 4-7; rules in training/BRIEF.md).
+"""Training data for M6 PATIENT PLACEMENT (docs/postcall/SLM_PLAN.md sections 4-7; rules in training/BRIEF.md).
 
 INLEXZO-pathway specific: the phases (U/B/C/M/D) and flags come from the INLEXZO/OS tree (`phases`, `placement.flags`).
 
@@ -49,13 +49,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from callbot.config import Settings  # noqa: E402
-from callbot.debrief import comprehend as C  # noqa: E402
-from callbot.debrief.comprehend import Comprehender  # noqa: E402
-from callbot.debrief.corpus import load_corpus  # noqa: E402
-from callbot.debrief.inventory import Inventory  # noqa: E402
-from callbot.debrief.policy import applies  # noqa: E402
-from callbot.debrief.record import OutcomeReading, PlacementReading, VisitRecord  # noqa: E402
-from callbot.debrief.tree import DebriefTree  # noqa: E402
+from callbot.postcall import comprehend as C  # noqa: E402
+from callbot.core.comprehend import Comprehender  # noqa: E402
+from callbot.postcall.corpus import load_corpus  # noqa: E402
+from callbot.postcall.inventory import Inventory  # noqa: E402
+from callbot.postcall.policy import applies  # noqa: E402
+from callbot.core.record import OutcomeReading, PlacementReading, VisitRecord  # noqa: E402
+from callbot.core.tree import DebriefTree  # noqa: E402
 from callbot.llm.factory import build_llm_from_settings  # noqa: E402
 
 OUT = ROOT / "training_data" / "m6_placement"

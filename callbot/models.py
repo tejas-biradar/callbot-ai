@@ -42,7 +42,7 @@ class Product(BaseModel):
     # The domain team's stage-gated conversation TREES for this product, keyed by REP ROLE
     # (fixtures/jnj/query_graphs/*.json; each file declares its own product_id + roles). When
     # one matches the calling rep's role it REPLACES the flat list: the HCP's stage selects the
-    # branch and the branch supplies this visit's open topics. See callbot/query_graph.py.
+    # branch and the branch supplies this visit's open topics. See callbot/legacy/query_graph.py.
     # Different roles legitimately walk different trees for the SAME brand — an OS works the
     # promotional funnel, an OCE the procedure/workflow subtree.
     query_graphs: dict[str, dict] = Field(default_factory=dict)

@@ -1,0 +1,409 @@
+{
+ "schema_version": 1,
+ "id": "inlexzo_os_precall",
+ "product_id": "brand_inlexzo",
+ "roles": [
+  "OS"
+ ],
+ "source": "Engineering draft (2026-10-02) from the 40 best and 56 frustrated real debriefs (transcripts/). Every wording is a DRAFT awaiting the domain team's approval. Same shape as the debrief tree (fixtures/jnj/postcall/inlexzo_os_tree.json), so the debrief's readings, conditions and inventory load it unchanged.",
+ "conventions": {
+  "brief": "The brief is built from DATA (callbot/precall/brief.py): only authored spoken forms (`restated`, a barrier's `say`) and counts are said - no model writes a fact about the account.",
+  "budget": "At most `budget.max_questions` questions after the brief; the goal question is always one of them.",
+  "skip": "A question is skipped when the rep already said what it asks (routing of every reply against the open questions, with a second look) - re-asking is the first cause of frustration in the real calls."
+ },
+ "richness": {
+  "default": 3
+ },
+ "acks": [
+  "Got it.",
+  "Okay.",
+  "Thanks."
+ ],
+ "phases": {
+  "U": "a patient is mentioned, but whether they are eligible (BCG-unresponsive, fits the indication) is not established yet",
+  "A": "no patient currently identified for INLEXZO",
+  "B": "an eligible patient exists; the HCP has not decided, or is not prescribing yet",
+  "C": "the HCP has decided to go ahead; the case is moving through execution",
+  "M": "treatment initiated; the patient is on INLEXZO",
+  "D": "treatment was discontinued"
+ },
+ "placement": {
+  "asked_at": [],
+  "flags": {}
+ },
+ "events": {
+  "presence_check": {
+   "means": "the reply is ONLY the rep checking the line is alive ('hello, are you there?') and answers nothing",
+   "node": "presence_repeat",
+   "repeatable": true,
+   "control": true
+  },
+  "patient_identifier": {
+   "means": "the reply NAMES A PATIENT: any personal name used for someone being treated or considered for treatment, initials, a date of birth, a record number. NOT an identifier: the doctor, staff at the account, the account, ordinals and counts ('the 2nd patient', '3 patients'), disease status, dates",
+   "node": "no_identifiers",
+   "repeatable": true,
+   "control": true,
+   "not_during": "identity"
+  },
+  "adverse_event": {
+   "means": "a specific patient adverse event, side effect or tolerability problem the rep has heard about, or a treatment hold because of one",
+   "node": "ae_reported",
+   "repeatable": true
+  },
+  "product_quality": {
+   "means": "a possible product quality problem: damaged shipment or box, device possibly compromised",
+   "node": "pqc_reported",
+   "repeatable": true
+  },
+  "hold_on": {
+   "means": "when the reply ENDS the rep is still asking the assistant to wait a moment before going on",
+   "node": "pause",
+   "repeatable": true,
+   "read_by": "waits"
+  }
+ },
+ "moves": {
+  "answers": "the reply answers the question that was asked (fully or partly), even with 'no', 'none' or 'I don't know'",
+  "more_info": "the reply does NOT answer the question asked, but gives information about the upcoming visit, the HCP, the account or the patients",
+  "correction": "the rep corrects or changes something they said EARLIER in this call ('actually', 'I misspoke')",
+  "question": "the rep asks the assistant something ('what do you mean?', 'can you repeat that?', 'what else is on file?')",
+  "off_topic": "nothing to do with the visit (traffic, lunch, weather, small talk)",
+  "stop": "the rep wants to END the call now (has to go, out of time, arriving) - NOT a request to wait a moment",
+  "resume": "the rep only says they are back or ready to go on ('okay, go ahead', 'I'm back') and says nothing else",
+  "will_do": "the rep AGREES to give what was asked but has not given it yet ('sure', 'one second') - only when the question asked for INFORMATION. To a yes/no question, 'sure' is `answers`"
+ },
+ "questions": {
+  "visit_goal": {
+   "asks_for": "what the rep wants to achieve or cover at this visit: a patient to move forward, an access step to check, a person to see, materials to bring - in the rep's own words"
+  },
+  "support_needed": {
+   "asks_for": "whether the rep needs anything arranged for this visit: an MSL or FRM to join or follow up, an in-service or in-room support, materials - or that nothing is needed"
+  },
+  "meeting_who": {
+   "asks_for": "whether the rep will also see the named contact at the account (office manager, nurse navigator ...)"
+  }
+ },
+ "frame": [
+  {
+   "id": "greet_ready",
+   "level": 0,
+   "topic": "whether the rep is ready to prep for a visit",
+   "ask": [
+    "Hi {rep}, ready to prep for your next visit?",
+    "Hello {rep}, want to get ready for your next visit?",
+    "Hi {rep}, shall we get you ready for your next visit?",
+    "Hello {rep}, do you have a minute to prep for your next visit?"
+   ],
+   "outcomes": {
+    "yes": "ready now, or names who they are about to see",
+    "no": "not now / not yet / later"
+   }
+  },
+  {
+   "id": "pause",
+   "level": 0,
+   "topic": "the rep needs a moment, or is not ready",
+   "ask": [
+    "No problem - tell me when you're ready.",
+    "Sure, take your time.",
+    "Of course - just let me know when you're ready."
+   ]
+  },
+  {
+   "id": "presence_repeat",
+   "level": 0,
+   "topic": "confirms the line is alive and repeats the pending question",
+   "ask": [
+    "Yes, I'm here. {pending_question}"
+   ]
+  },
+  {
+   "id": "no_identifiers",
+   "level": 0,
+   "topic": "refuses a patient identifier",
+   "ask": [
+    "I can't take patient names or identifiers. Can you say that again without any identifying details?"
+   ]
+  },
+  {
+   "id": "id_who",
+   "level": 0,
+   "topic": "who the rep is about to see, and where",
+   "ask": [
+    "Who are you seeing, and at which account?",
+    "Which doctor are you visiting, and at which account?",
+    "Who's the visit with, and where?"
+   ]
+  },
+  {
+   "id": "id_confirm_match",
+   "level": 0,
+   "topic": "the roster match, said back in full",
+   "ask": [
+    "I found {dr_full} at {account}. Is that who you're seeing?",
+    "I have {dr_full} at {account}. Is that the right doctor?",
+    "That looks like {dr_full} at {account}. Is that who you mean?"
+   ],
+   "outcomes": {
+    "yes": "a clear yes / confirmation",
+    "no": "a clear no"
+   }
+  },
+  {
+   "id": "id_not_found",
+   "level": 0,
+   "topic": "the name is not in the rep's HCP list",
+   "ask": [
+    "I couldn't find {said} in your HCP list. Who exactly are you seeing - first and last name?",
+    "{said} isn't in your HCP list. Could you give me the doctor's first and last name?",
+    "I don't see {said} in your HCP list. What's the doctor's full name?"
+   ]
+  },
+  {
+   "id": "brief",
+   "level": 0,
+   "topic": "what is on file for this HCP, said before the visit",
+   "ask": [
+    "Want the details, or shall we plan the visit?"
+   ],
+   "outcomes": {
+    "details": "the rep wants to hear the rest of what is on file",
+    "plan": "the rep wants to move on and plan, or starts saying what they plan to do"
+   }
+  },
+  {
+   "id": "visit_goal",
+   "level": 0,
+   "topic": "the rep's main goal for this visit",
+   "ask": [
+    "What's your main goal with {dr} this time?",
+    "What do you want to get out of this visit with {dr}?",
+    "What are you hoping to cover with {dr} this time?",
+    "What's the one thing you want to get done with {dr} on this visit?"
+   ]
+  },
+  {
+   "id": "followup_items",
+   "level": 0,
+   "topic": "whether to remind the rep of open items from the file",
+   "ask": [
+    "Should I put these on your plan too: {items}?",
+    "Do you want these on your plan as well: {items}?",
+    "Shall I add these to your plan: {items}?"
+   ],
+   "outcomes": {
+    "yes": "yes, remind me / add it to the plan",
+    "no": "no / not this time"
+   }
+  },
+  {
+   "id": "meeting_who",
+   "level": 0,
+   "topic": "whether the rep will also see the account contact for an open item",
+   "ask": [
+    "Will you also see {contact}?",
+    "Are you seeing {contact} as well?",
+    "Will you get time with {contact} too?"
+   ],
+   "outcomes": {
+    "yes": "yes, they will see that person",
+    "no": "no / not this time / not sure"
+   }
+  },
+  {
+   "id": "support_needed",
+   "level": 0,
+   "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+   "ask": [
+    "Anything you need set up for this visit - an MSL, FRM, or materials?",
+    "Do you need anything arranged for this visit, like an MSL, an FRM or materials?",
+    "Is there any support you need for this one - an MSL, FRM, or materials?"
+   ],
+   "outcomes": {
+    "needs": "the rep names support or materials they need",
+    "none": "nothing is needed"
+   }
+  },
+  {
+   "id": "ae_reported",
+   "level": 0,
+   "topic": "whether the adverse event has been reported through the company process",
+   "ask": [
+    "Since an adverse event came up, has it been reported through the company process?"
+   ],
+   "outcomes": {
+    "reported": "it has been reported",
+    "not_reported": "not yet / not sure"
+   }
+  },
+  {
+   "id": "pqc_reported",
+   "level": 0,
+   "topic": "whether the product quality issue has been reported",
+   "ask": [
+    "Since a possible product quality issue came up, has it been reported through the company process?"
+   ],
+   "outcomes": {
+    "reported": "it has been reported",
+    "not_reported": "not yet / not sure"
+   }
+  },
+  {
+   "id": "close",
+   "level": 0,
+   "topic": "the plan read back; anything to add",
+   "ask": [
+    "Anything to add before you go?",
+    "Anything else to add before you head in?",
+    "Is there anything you'd like to add?"
+   ],
+   "outcomes": {
+    "done": "nothing to add / that's it / good",
+    "more": "the rep adds or changes something in the plan"
+   }
+  }
+ ],
+ "branches": [],
+ "bridges": {
+  "brief_open_mine": {
+   "say": [
+    "Here's where things stand with {dr}. On your last visit, {when}:"
+   ]
+  },
+  "brief_open_other": {
+   "say": [
+    "Here's where things stand with {dr}. From the last visit on file, {when}:"
+   ]
+  },
+  "brief_open_barriers_only": {
+   "say": [
+    "Here's what's on file for {dr}:"
+   ]
+  },
+  "brief_nothing": {
+   "say": [
+    "I don't have earlier notes for {dr}."
+   ]
+  },
+  "brief_more": {
+   "say": [
+    "I have {n} more on file - want the details, or shall we plan the visit?"
+   ]
+  },
+  "brief_details": {
+   "say": [
+    "Also on file: {items}."
+   ]
+  },
+  "item_patients": {
+   "say": [
+    "{text}."
+   ]
+  },
+  "item_scheduling": {
+   "say": [
+    "Coming up: {text}."
+   ]
+  },
+  "item_barrier": {
+   "say": [
+    "Still open: {text}."
+   ]
+  },
+  "item_commitment_mine": {
+   "say": [
+    "You planned to {text}."
+   ]
+  },
+  "item_commitment_other": {
+   "say": [
+    "A follow-up was planned: {text}."
+   ]
+  },
+  "item_ae_followup": {
+   "say": [
+    "Open from last time: {text}."
+   ]
+  },
+  "item_support": {
+   "say": [
+    "Open from last time: {text}."
+   ]
+  },
+  "item_question": {
+   "say": [
+    "Last time the doctor asked about {text}."
+   ]
+  },
+  "account_barrier_mine": {
+   "say": [
+    "In {when} you logged {text}."
+   ]
+  },
+  "account_barrier_file": {
+   "say": [
+    "The account's file has {text}."
+   ]
+  },
+  "account_barrier_detected": {
+   "say": [
+    "The account's file flags {text} as a possible issue - worth checking."
+   ]
+  },
+  "not_ready": {
+   "say": [
+    "No problem - come back when you're ready to prep."
+   ]
+  },
+  "plan_recap": {
+   "say": [
+    "Your plan for {dr}: {items}."
+   ]
+  },
+  "plan_goal": {
+   "say": [
+    "For {dr}, you said: {goal}."
+   ]
+  },
+  "plan_also": {
+   "say": [
+    "Also on your plan: {items}."
+   ]
+  },
+  "plan_empty": {
+   "say": [
+    "I didn't capture a plan for {dr}."
+   ]
+  },
+  "added": {
+   "say": [
+    "Added."
+   ]
+  },
+  "added_what": {
+   "say": [
+    "Added: {what}."
+   ]
+  },
+  "signoff": {
+   "say": [
+    "Good luck with the visit, {rep}.",
+    "Have a good visit, {rep}."
+   ]
+  },
+  "steer_back": {
+   "say": [
+    "Let's keep to the visit."
+   ]
+  },
+  "go_ahead": {
+   "say": [
+    "Go ahead."
+   ]
+  }
+ },
+ "budget": {
+  "max_questions": 3,
+  "why": "Real debriefs: reps tolerate one confirmation and a handful of questions; a pre-call should be shorter than a debrief. The goal question is always asked."
+ }
+}

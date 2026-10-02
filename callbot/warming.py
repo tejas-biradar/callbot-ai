@@ -21,7 +21,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
-from .interfaces import GraphRetriever, GraphStore, WorkingSetLoader
+from callbot.interfaces import GraphRetriever, GraphStore, WorkingSetLoader
 
 
 def _stable_hash(s: str) -> int:

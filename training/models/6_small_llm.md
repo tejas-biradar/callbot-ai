@@ -53,7 +53,7 @@ sft = [{"messages": [{"role": "system", "content": r.input["system"]},
 ## 5. How to train it
 
 1. Supervised fine-tuning with LoRA (rank 16-64) on the chat pairs above; mask the loss to the assistant JSON.
-2. Constrained decoding to the JSON schema at inference (the schemas are in `callbot/debrief/record.py`).
+2. Constrained decoding to the JSON schema at inference (the schemas are in `callbot/core/record.py`).
 3. Evaluate on `val`: exact match of `gives` / `premise` / phases; for `rep_words`, check the words are in the
    conversation (production discards any that are not).
 4. Run with the hosted reader as a fallback (cascade) until it beats it on the gold set

@@ -1,5 +1,5 @@
 {
- "_about": "SYNTHETIC US urology accounts, urologists and DOCUMENTED account barriers for INLEXZO (OS reps). Invented names, real US cities. Accounts and HCPs are loaded by callbot/data/jnj.py (_add_us_urology); barriers by callbot/account_barriers.py (one repository per process). Each barrier's `say` is the only form the bot may speak: short, lower-case start, authored with the record. `documented` is the CRM text and is never spoken. Dates are ISO; the bot does not speak a barrier older than DEBRIEF_BARRIER_DAYS. Cases covered on purpose: accounts with 0, 1 and 3 open barriers; a barrier on one doctor only; a resolved barrier; a stale barrier; barriers logged by the calling rep, by another rep and by a field reimbursement manager; a doctor aligned to two reps. Not spoken by design: clinical_preference records and field reimbursement manager records (compliance ruling pending); resolved ones; ones past review_by. Detection-engine records (source 'detection engine'): a backend that detects barriers and logs them against the account; spoken only when reviewed or confidence >= DEBRIEF_DETECTION_MIN_CONFIDENCE, and as a question. bar_11a is reviewed (spoken); bar_01b is unreviewed and low-confidence (never spoken).",
+ "_about": "SYNTHETIC US urology accounts, urologists and DOCUMENTED account barriers for INLEXZO (OS reps). Invented names, real US cities. Accounts and HCPs are loaded by callbot/data/jnj.py (_add_us_urology); barriers by callbot/account_barriers.py (one repository per process). Each barrier's `say` is the only form the bot may speak: short, lower-case start, authored with the record. `documented` is the CRM text and is never spoken. Dates are ISO; the bot does not speak a barrier older than DEBRIEF_BARRIER_DAYS. Cases covered on purpose: accounts with 0, 1 and 3 open barriers; a barrier on one doctor only; a resolved barrier; a stale barrier; barriers logged by the calling rep, by another rep and by a field reimbursement manager; a doctor aligned to two reps. Not spoken by design: clinical_preference records and field reimbursement manager records (compliance ruling pending); resolved ones; ones past review_by. Detection-engine records (source 'detection engine'): a backend that detects barriers and logs them against the account; spoken only when reviewed or confidence >= DEBRIEF_DETECTION_MIN_CONFIDENCE, and as a question. bar_11a is reviewed (spoken); bar_01b is unreviewed and low-confidence (never spoken). Added 2026-10-02 for the pre-call prep: bar_05b (step edit), bar_08a (buy-and-bill waiting on the permanent J-code), bar_06b (new procedure suite needs an in-service), bar_07b (J&J withMe enrolments slow; logged by another rep).",
  "product_id": "brand_inlexzo",
  "accounts": [
   {
@@ -507,6 +507,54 @@
    "confidence": 0.55,
    "reviewed": false,
    "evidence": "scheduling feed, low signal"
+  },
+  {
+   "id": "bar_05b",
+   "account": "acct_us_uro_05",
+   "hcp": "",
+   "category": "coverage",
+   "documented": "Main commercial payer applies a step edit: prior BCG course documentation required before INLEXZO is covered; paperwork is cumbersome for the office.",
+   "say": "the main commercial payer's step edit requiring BCG documentation",
+   "as_of": "2026-09-18",
+   "logged_by": "os_003",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_08a",
+   "account": "acct_us_uro_08",
+   "hcp": "",
+   "category": "buy_and_bill",
+   "documented": "Practice hesitant to buy and bill INLEXZO while only a temporary J-code is available; waiting for the permanent J-code.",
+   "say": "the practice holding off on buy-and-bill until the permanent J-code",
+   "as_of": "2026-09-24",
+   "logged_by": "",
+   "source": "account manager",
+   "status": "open"
+  },
+  {
+   "id": "bar_06b",
+   "account": "acct_us_uro_06",
+   "hcp": "",
+   "category": "staff_training",
+   "documented": "New procedure suite opened; its nursing staff have not been trained on INLEXZO insertion and removal.",
+   "say": "the new procedure suite's staff not yet trained on insertion and removal",
+   "as_of": "2026-09-26",
+   "logged_by": "os_003",
+   "source": "rep call note",
+   "status": "open"
+  },
+  {
+   "id": "bar_07b",
+   "account": "acct_us_uro_07",
+   "hcp": "",
+   "category": "patient_cost",
+   "documented": "J&J withMe patient-assistance enrolment taking several weeks for Medicare patients at this practice.",
+   "say": "J&J withMe patient-assistance enrolments taking several weeks",
+   "as_of": "2026-09-22",
+   "logged_by": "os_001",
+   "source": "another rep",
+   "status": "open"
   }
  ]
 }

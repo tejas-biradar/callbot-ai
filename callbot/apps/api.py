@@ -35,12 +35,12 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse,
 from pydantic import BaseModel
 
 from callbot.apps import forensics, review, trace
-from callbot.apps.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
-from callbot.apps.qa_suite import _safe_extract
+from callbot.legacy.tools.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
+from callbot.legacy.tools.qa_suite import _safe_extract
 from callbot.config import load_settings
 from callbot.container import build_system
 from callbot.models import AEEvent, CallSession, SlotState, Turn, fact_id
-from callbot.session import (
+from callbot.legacy.session import (
     transcript_text_for_extraction,
     apply_rolling_interaction,
     enrich_from_utterance,
@@ -128,7 +128,7 @@ async def lifespan(app: FastAPI):
     app.state.sys = s
     app.state.reasoner = None
     if st.incall_reasoning_enabled and st.provider_for("incall") != "mock":
-        from callbot.incall_reasoner import LLMInCallReasoner
+        from callbot.legacy.incall_reasoner import LLMInCallReasoner
         from callbot.llm.factory import build_llm_from_settings
         # Wrap the §4a client in the tracer too, so its background calls show on the Wire /
         # Engine Room (it's built here, separately from build_system's wiring).
@@ -144,12 +144,23 @@ async def lifespan(app: FastAPI):
     app.state.reviews = {}           # sid -> ReviewLog of a FINISHED call, so it can still be exported (bounded)
     app.state.debrief = None
     if str(getattr(st, "dialogue_core", "legacy")).lower() == "debrief":
-        from callbot.debrief.service import DebriefRuntime
+        from callbot.postcall.service import DebriefRuntime
         app.state.debrief = DebriefRuntime(st, tree_path=st.debrief_tree_path, compliance=s.compliance)
         if getattr(st, "debrief_warm_up", True):
             # before the first call is taken: the first request of each model client pays connection set-up (9-15 s)
             import logging
             logging.getLogger("callbot.api").warning("warming the model clients: %s", app.state.debrief.warm_up())
+    app.state.precall = None
+    app.state.precalls = {}
+    if getattr(st, "precall_enabled", False):
+        # the PRE-CALL prep (/precalls, callbot/precall/api.py): its own tree and runtime, the debrief's barrier
+        # repository when the debrief runs (one repository per process), independent of DIALOGUE_CORE
+        from callbot.precall.service import PrepRuntime
+        app.state.precall = PrepRuntime(st, tree_path=st.precall_tree_path, compliance=s.compliance,
+                                        barriers=getattr(app.state.debrief, "barriers", None))
+        if getattr(st, "debrief_warm_up", True):        # its own clients: cold, the first prep turn paid 3+ s
+            import logging
+            logging.getLogger("callbot.api").warning("warming the pre-call model clients: %s", app.state.precall.warm_up())
     try:
         yield
     finally:
@@ -162,6 +173,10 @@ app = FastAPI(
     description="End-to-end test/validation surface for the two-speed call-logging pipeline.",
     lifespan=lifespan,
 )
+
+from callbot.precall.api import router as _precall_router   # noqa: E402  (/precalls - the pre-call prep)
+
+app.include_router(_precall_router)
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +229,7 @@ def health():
             "memory": f"{st.provider_for('memory')}:{st.model_for('memory')}",
         },
         "core": "debrief" if app.state.debrief is not None else "legacy",
+        "precall": getattr(app.state, "precall", None) is not None,
         "warm_up": getattr(app.state.debrief, "warmed", {}) if app.state.debrief is not None else {},
         "build": review.build_id(),
         "background_lanes": {
@@ -278,7 +294,7 @@ def start_call(req: StartReq):
     if app.state.debrief is not None:
         # The tree-walk core: no agenda generation, no background lanes - the tree decides what is
         # asked and the visit record is the state.
-        from callbot.debrief.service import DebriefCall
+        from callbot.postcall.service import DebriefCall
         call = DebriefCall(app.state.debrief, sid, req.rep_id, hcp_id, store, ae_sink=s.ae_sink,
                            richness=int(getattr(s.settings, "debrief_richness", 0)) or None)
         sess = CallSession(id=sid, hcp_id=hcp_id, rep_id=req.rep_id, slot_state=SlotState.fresh(), agenda=[])

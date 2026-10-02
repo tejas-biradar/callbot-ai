@@ -35,12 +35,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from callbot.debrief import comprehend as C                           # noqa: E402
-from callbot.debrief.comprehend import Comprehender, _CONTEXT, _lines, _in_reply   # noqa: E402
-from callbot.debrief.corpus import load_corpus                        # noqa: E402
-from callbot.debrief.inventory import Inventory                       # noqa: E402
-from callbot.debrief.record import OutcomeReading, SaidFact, SaidReading, EventsReading   # noqa: E402
-from callbot.debrief.tree import DebriefTree                          # noqa: E402
+from callbot.postcall import comprehend as C                           # noqa: E402
+from callbot.core.comprehend import Comprehender, _CONTEXT, _lines, _in_reply   # noqa: E402
+from callbot.postcall.corpus import load_corpus                        # noqa: E402
+from callbot.postcall.inventory import Inventory                       # noqa: E402
+from callbot.core.record import OutcomeReading, SaidFact, SaidReading, EventsReading   # noqa: E402
+from callbot.core.tree import DebriefTree                          # noqa: E402
 
 OUT = ROOT / "training_data" / "m2_events_facts"
 MODEL = "M2"
@@ -343,7 +343,7 @@ def live_cands(tree):
 
 def deviation_cands(tree, qpool, rng):
     """The dev off-script bank (deviation_bank.json - the sealed bank is a separate file and is never read) + the
-    hand cases of apps/deviation_eval (a gate: test)."""
+    hand cases of postcall/tools/deviation_eval (a gate: test)."""
     bank = json.load(open(ROOT / ".debrief_cache" / "deviation_bank.json", encoding="utf-8"))
     at = {"ready_but_wait": "greet_ready", "addition_at_close": "close", "resume": "pause"}
     hints = {"adverse_event": {"events_has": "adverse_event"}, "patient_name": {"events_has": "patient_identifier"},

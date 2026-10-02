@@ -1,4 +1,4 @@
-"""Training data for M8, the restatement writer (docs/SLM_PLAN.md sections 4-7; training/BRIEF.md).
+"""Training data for M8, the restatement writer (docs/postcall/SLM_PLAN.md sections 4-7; training/BRIEF.md).
 
 Three heads, one small generative model:
   reflect    the rep's words -> ONE short clause (<= 14 words) said after 'Got it - '       (Comprehender.reflect)
@@ -133,7 +133,7 @@ def split_of(script) -> str:
 def load_sources(tree, inv):
     """Every rep reply with the node it answered, the conversation up to and including it, and the lines that follow
     (questions the memory may be asked about). One record per reply; calls keep their split."""
-    from callbot.debrief.corpus import load_corpus
+    from callbot.postcall.corpus import load_corpus
     calls = []
     for s in load_corpus():
         convo, rows = [], []
@@ -268,7 +268,7 @@ class Gate:
 
     def __call__(self, head: str, words: str, raw: str) -> dict:
         """-> {text, ok, reason, differs, lead_in, failed}. The rule gates first (free), then the faithfulness check."""
-        from callbot.debrief.comprehend import _attributes
+        from callbot.core.comprehend import _attributes
         text = clean(raw, head)
         out = {"text": text, "raw": raw, "ok": False, "reason": "", "differs": "", "lead_in": "", "failed": False}
         if not text:
@@ -308,8 +308,8 @@ class Builder:
     def __init__(self, args):
         from callbot.config import Settings
         from callbot.container import build_system
-        from callbot.debrief.comprehend import Comprehender
-        from callbot.debrief.tree import DebriefTree
+        from callbot.core.comprehend import Comprehender
+        from callbot.core.tree import DebriefTree
         from callbot.llm.factory import build_llm_from_settings
         st = Settings()
         self.meter = Meter(args.budget, args.gen_budget)
@@ -330,7 +330,7 @@ class Builder:
     # the prompt `summarise` builds, captured from the method itself (no copy of it lives here)
     def summarise_system(self, topic: str) -> str:
         if topic not in self._sum_prompts:
-            from callbot.debrief import comprehend as C
+            from callbot.postcall import comprehend as C
 
             class Grab:
                 model_id = "grab"
@@ -390,8 +390,8 @@ class Builder:
     def heard(self, it: dict, llm, kind: str) -> list[dict]:
         """HEARD_SYSTEM exactly as `hear` asks it; rep_words must be the rep's own (production's proof), then `restated`
         through the `_speakable` gates. The M8 input is the proved rep_words (+ the topic)."""
-        from callbot.debrief.comprehend import HEARD_SYSTEM, _all_in
-        from callbot.debrief.record import HeardReading
+        from callbot.core.comprehend import HEARD_SYSTEM, _all_in
+        from callbot.core.record import HeardReading
         if not self.meter.room(kind, 1):
             return []
         node_id = it["node"]
@@ -440,8 +440,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=8)
     args = ap.parse_args()
 
-    from callbot.debrief import comprehend as C
-    from callbot.debrief.inventory import Inventory
+    from callbot.postcall import comprehend as C
+    from callbot.postcall.inventory import Inventory
     b = Builder(args)
     calls = load_sources(b.tree, Inventory.load())
     quota = {

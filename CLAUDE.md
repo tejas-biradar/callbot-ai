@@ -10,9 +10,15 @@ Built across the J&J portfolio (`data/jnj.py`): Darzalex/Tecvayli/Talvey/Carvykt
 (sub-second turns) and **interesting/useful** (remembers across visits, surfaces barriers in flow).
 
 > Setup + full **HTTP API reference** & examples: **`README.md`**.
-> Solution design of the debrief core (as built; how the tree scales it): **`docs/DEBRIEF_SOLUTION_DESIGN.md`**.
-> The first (legacy) core's design: `docs/SOLUTION_DESIGN.md`.
-> Code walkthrough (one call through the code, file by file): **`docs/CODE_WALKTHROUGH.md`**.
+> Solution design of the debrief core (as built; how the tree scales it): **`docs/postcall/DEBRIEF_SOLUTION_DESIGN.md`**.
+> The first (legacy) core's design: `docs/legacy/SOLUTION_DESIGN.md`.
+> Code walkthrough (one call through the code, file by file): **`docs/postcall/CODE_WALKTHROUGH.md`**.
+
+## Layout (2026-10-02)
+- `callbot/postcall/` = the debrief core + `tools/` (its gates/evals); `callbot/precall/` = the pre-call prep (+ its
+  `/precalls` router, `docs/precall/PRECALL.md`); `callbot/legacy/` = the first core + `tools/`; `callbot/apps/` =
+  SHARED entry points (api.py serves BOTH flows, nbq, review, web/). Fixtures, docs and tests follow the same split
+  (`fixtures/jnj/postcall|precall`, `docs/postcall|precall|legacy`, `tests/postcall|precall|legacy`).
 
 ## Working rules (IMPORTANT)
 - **Use the Bash tool, not PowerShell**, for shell commands here.
@@ -27,26 +33,30 @@ Built across the J&J portfolio (`data/jnj.py`): Darzalex/Tecvayli/Talvey/Carvykt
 ## Run
 ```bash
 # one QA scenario (0..19): real models, prints transcript + per-turn first-token/full latency
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite <idx>
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_suite          # list scenarios
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.qa_cli --jnj      # interactive streaming CLI
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.qa_suite <idx>
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.qa_suite          # list scenarios
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.qa_cli --jnj      # interactive streaming CLI
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api               # FastAPI service on :8000 (Swagger at /docs)
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest                         # 488 tests, offline (mock; tests/conftest.py forces it)
 
 # STRESS the INLEXZO/OS query graph: paraphrased reps + injected noise, real models.
 # Judges tree correctness (stage reached, answers recorded) AND latency/speculation.
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --list
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --journeys all --seeds 2 --noise 0.3 --ahead 0.3
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.stress --until-converged --max-rounds 3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.stress --list
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.stress --journeys all --seeds 2 --noise 0.3 --ahead 0.3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.stress --until-converged --max-rounds 3
 
-# DOMAIN TEAM flow checker (guide: docs/nbq/README.md) — chat/run over real HTTP, tree
+# DOMAIN TEAM flow checker (guide: docs/postcall/nbq/README.md) — chat/run over real HTTP, tree
 # annotated in the flow document's wording; tree/validate/trees work offline.
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq trees
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq chat --brand INLEXZO --role OS
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq run docs/nbq/scripts/access_blocked.txt
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq run docs/postcall/nbq/scripts/access_blocked.txt   # a LEGACY-tree script (DIALOGUE_CORE=legacy); for the debrief: domain6_*.txt
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq validate fixtures/jnj/query_graphs/inlexzo_os.json
 
-# The validation page (debrief core): http://127.0.0.1:8000/ui - same capability as `nbq chat`, served by the API.
+# PRE-CALL prep (callbot/precall/, docs/precall/PRECALL.md): same server, endpoints /precalls; on by default
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.nbq precall --rep os_001
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m pytest tests/precall
+
+# The validation page (post-call AND pre-call, a switch at the top right): http://127.0.0.1:8000/ui - same capability as `nbq chat`, served by the API.
 # Re-check it in a REAL headless Chrome (DevTools protocol, no npm packages; exit 1 on a page JS error):
 node callbot/apps/ui_check.js out/
 
@@ -56,16 +66,16 @@ PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api_check smoke --spawn
 PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.api_check journeys --spawn --coverage
 
 # Compare provider PROFILES on the real HTTP turn path (wall-clock + speculation hit rate)
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.latency_matrix --profiles openai
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.latency_matrix --profiles openai
 
 # Size a model role on EVIDENCE: replay ONE decision per case, exact production prompt.
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.gate_eval --provider openai --models gpt-5.4-nano,gpt-5.4-mini --context noisy
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --models gpt-5.4-nano,gpt-5.4-mini --show
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.phrase_eval --suite free --models gpt-5.4-nano --repeats 2
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.writeback_eval --repeats 3
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.ahead_eval --repeats 3   # answers given ahead: misses vs INVENTIONS, held-out batches
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.correction_eval --repeats 3   # corrections vs look-alike answers, scored on what lands in the RECORD
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.opener_eval --repeats 4       # ready-check declines, terse / account-only openers, asides
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.gate_eval --provider openai --models gpt-5.4-nano,gpt-5.4-mini --context noisy
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.phrase_eval --models gpt-5.4-nano,gpt-5.4-mini --show
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.phrase_eval --suite free --models gpt-5.4-nano --repeats 2
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.writeback_eval --repeats 3
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.ahead_eval --repeats 3   # answers given ahead: misses vs INVENTIONS, held-out batches
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.correction_eval --repeats 3   # corrections vs look-alike answers, scored on what lands in the RECORD
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.legacy.tools.opener_eval --repeats 4       # ready-check declines, terse / account-only openers, asides
 ```
 A full stress run's pass rate swings widely run-to-run (single-seed 9-call runs ranged
 11–33% on identical code) — **use `--seeds 2+` and don't read a delta from one run**. To
@@ -80,15 +90,15 @@ token deltas (`stream=True`) but re-chunks them into **compliance-guarded whole 
 before emitting — a claim sentence never reaches the client/TTS (token-streamed from the
 model, sentence-streamed to the client). Loader is `jnj` per `.env` → use rep ids like
 `os_001`/`is_001` (not `rep1`). **Full endpoint reference + examples: `README.md`.** Tests
-inject the mock provider via `app.state.settings_override` (`tests/integration/test_api.py`).
+inject the mock provider via `app.state.settings_override` (`tests/legacy/test_api.py`).
 qa_suite/qa_cli use the real OpenAI models from `.env`; pytest forces `mock` (fully offline) via `tests/conftest.py` (overrides .env, since .env sets real CLASSIFIER/INCALL providers).
 
-## The debrief core (`callbot/debrief/`, `DIALOGUE_CORE=debrief`) - tree as the spine
+## The debrief core (`callbot/postcall/`, `DIALOGUE_CORE=debrief`) - tree as the spine
 A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 scripted calls
 (`../feedbacks/generated_os_training_transcripts_14k.xlsx`). It answers the SAME HTTP surface
-(`apps/api.py` delegates every endpoint to `debrief/service.py:DebriefCall` when the setting is
+(`apps/api.py` delegates every endpoint to `postcall/service.py:DebriefCall` when the setting is
 `debrief`; default in code is `legacy`, pytest pins `legacy`). Design, in one breath:
-- **ONE tree file is the authoring surface** - `fixtures/jnj/debrief/inlexzo_os_tree.json`. Breadth =
+- **ONE tree file is the authoring surface** - `fixtures/jnj/postcall/inlexzo_os_tree.json`. Breadth =
   add a sibling node, depth = add a child with `when`, rich/thin = node `level` vs `richness`. The
   questions are the domain team's wordings, stored as data; the model never writes a question. The
   only generated speech is the `Noted - ...` restatement. Wordings marked `draft` are engineering
@@ -122,7 +132,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   in silence. The model still never writes a question; the say-back is a restatement held to the recap's faithfulness check.
   Catch-all sweeps (`ask_always`) are never answered by earlier words - they say back the challenges already raised.
   Passing over a question has TWO authorities, each with its own second look against a wrong skip: routing's
-  `volunteered` (sized by `apps/filing_eval`: 1.1% wrong skips dev, 4.5% held-out) and the memory's `taken` /
+  `volunteered` (sized by `postcall/tools/filing_eval`: 1.1% wrong skips dev, 4.5% held-out) and the memory's `taken` /
   `not_applicable`. Making the memory the ONLY authority retired a measured path and brought re-asks back; the
   union halved them on the sealed scenarios (16.3% -> 7.4%, four runs). The script gate decides the same way (`ReplaySystem(memory=True)`, `replay_eval --no-memory` for the plain walk). Measured BEFORE building
   (scratch prototype, 84 live dev positions): deaf re-asks 16.7% -> 4.8%, false claims 7.1% -> 2.4%, but a SILENT ask/skip
@@ -139,7 +149,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   NBQ stage, was dropped by `store.to_state()`, so it never survived a reload.
   Now: **one state-of-play document per (HCP, product)** - `store.get_visit_state` / `set_visit_state`, carried in the SAME
   backend-neutral state document that the file snapshot and the SQL backends already share, so durable storage stays
-  pluggable. The store keeps it opaque; its shape is the core's (`debrief/record.py:OnFile`): counts, where each patient
+  pluggable. The store keeps it opaque; its shape is the core's (`core/record.py:OnFile`): counts, where each patient
   stands, the outcome and the rep's words per question, `open_items` (barrier / support / AE follow-up), other physicians,
   the stage. **Every fact carries its provenance** (`FileEntry`: words, the short spoken form, date, rep, call id).
   Rules that make it safe to speak from: it is an EXPECTATION, never an answer (a question with an answer on file is still
@@ -171,7 +181,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   to a rep who never mentioned staff training - a false claim about the call). Every scripted wording was written
   for ONE scenario and may carry its assumptions; 60 of the tree's wordings take something for granted, and the
   domain's own scripts use that line in 15 of 80 cases where training was never mentioned - the corpus is not the
-  oracle for WHEN a wording is legitimate. So (`debrief/conditions.py`):
+  oracle for WHEN a wording is legitimate. So (`core/conditions.py`):
   a node states `needs` (without them the QUESTION has no basis and is passed over), a loaded wording states what it
   `builds_on` (`needs` conditions, or `guaranteed_by` the walk's position, or `open` = known and unresolved), and the
   engine says only the most specific wording whose conditions the RECORD confirms (`tree.wordings`; `inventory.render`
@@ -182,8 +192,8 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   `phase:`, `flag:`, `not:`, `a|b`, `unverifiable`. No model chooses or writes a question: measured, letting the small
   model pick or compose the wording made false claims MORE frequent (31-38% vs 28% off-scenario) and half of all
   failures were the QUESTION, not its wording - the fix is answer-dependence in the tree, which is also what makes a
-  richer tree safe to grow. `tests/unit/test_debrief_core.py` holds the authoring check (every question can be asked
-  without assuming anything; every condition names something that exists); `apps/wording_audit` is the authoring aid.
+  richer tree safe to grow. `tests/postcall/test_debrief_core.py` holds the authoring check (every question can be asked
+  without assuming anything; every condition names something that exists); `postcall/tools/wording_audit` is the authoring aid.
 - **Understand the MEANING of a reply; never flatten it into one slot, never decide it with a word or length rule**
   (user directive 2026-09-19: "should understand the meaning and not blindly fill the slot like a robot ... semantic and
   contextual meaning is important, not the word regex"). "Yes, just a moment" is ready AND wait: event `hold_on` is read
@@ -199,7 +209,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   are not scheduled yet". Generated text in a clinical log, so: compliance guard + a faithfulness check with its OWN
   schema (`FaithReading`: what differs, '' is normal - reusing another reading's schema made it reject the rep's own
   words) that also refuses uncertainty turned into fact ("I believe he has one coming" -> "he has one coming"). A failed
-  check = the rep's own words are read back. `apps/recap_eval`: 0 unfaithful on dev and held-out, ~70% of long answers
+  check = the rep's own words are read back. `postcall/tools/recap_eval`: 0 unfaithful on dev and held-out, ~70% of long answers
   restated, the rest fall back. Short answers are never restated.
 - **After an INDEPENDENT review (2026-09-19, verdict 'mixed') the four causes it named were fixed as classes**:
   (1) EVERY assumption is a checked condition - node `needs` = what the QUESTION builds on (a doctor who decided
@@ -255,7 +265,7 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   by the tree's definition ('whether they are eligible is not established yet' -> U): `_eligibility_established`. Asking
   the placement for the rep's words as proof instead demoted '4 identified, 1 started' 1 in 4. Measured, 9 openers x 4:
   36/36, including the hypothetical 'if one comes up' that was a patient 2-3 times in 4 before. The three calls are regression
-  scripts (`docs/nbq/scripts/domain6_*.txt`); found on them: `nbq run`'s `stage=` / `asks=` / `never-asks=` checks read
+  scripts (`docs/postcall/nbq/scripts/domain6_*.txt`); found on them: `nbq run`'s `stage=` / `asks=` / `never-asks=` checks read
   the legacy `qg_*` fields, which the debrief core never sent - `stage=` always failed and `never-asks=` always passed
   (fixed: the checks read `debrief.node` / `debrief.stage` too). Open for the DOMAIN TEAM: a place in the tree for 'the
   doctor prefers another product' (their reviewer's ask; no script and no node holds it - the words land under the
@@ -266,33 +276,33 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   back to the call's default HCP). A question the rep already answered unasked may be skipped (domain decision); the
   script gate reports those skips separately because the scripts always ask.
 - **Gates - always run the script gate AND the off-script gates together**:
-  `python -m callbot.apps.replay_eval --system policy --split dev|heldout` (next-question agreement
+  `python -m callbot.postcall.tools.replay_eval --system policy --split dev|heldout` (next-question agreement
   with the domain scripts, teacher-forced; order-only baseline 72.3%),
-  `python -m callbot.apps.deviation_eval --repeats 3` (hand-written off-script floor) and
-  `python -m callbot.apps.deviation_random --runs 140` (off-script lines written by the large model
+  `python -m callbot.postcall.tools.deviation_eval --repeats 3` (hand-written off-script floor) and
+  `python -m callbot.postcall.tools.deviation_random --runs 140` (off-script lines written by the large model
   at random points of held-out scripts, fresh readings). A change that helps one and costs the other
   is not a fix.
-- **The grounding gate**: `python -m callbot.apps.grounding_eval` - the engine's OWN next line at sampled script
+- **The grounding gate**: `python -m callbot.postcall.tools.grounding_eval` - the engine's OWN next line at sampled script
   positions, in-scenario and off-scenario (the rep's later replies made terse), judged by the large model for a false
   claim about the call. The judge is itself checked first (`--calibrate`, 10 cases whose answer is not in doubt);
   `--rejudge` re-judges saved lines. 2026-09-19: 12% -> 4% off-scenario on dev, 0% on held-out positions.
-  `apps/facts_eval` sizes the said-facts reading (invented facts per 100 replies: 28 with fuzzy facts, 9 literal,
+  `postcall/tools/facts_eval` sizes the said-facts reading (invented facts per 100 replies: 28 with fuzzy facts, 9 literal,
   6.5 with opposites, 0 with the second look - at the price of missing ~1/3, which only costs a plainer wording).
-  `apps/filing_eval` sizes the check that lets a volunteered answer SKIP a question, on its REAL input (what routing
+  `postcall/tools/filing_eval` sizes the check that lets a volunteered answer SKIP a question, on its REAL input (what routing
   proposes; only ~15% of those candidates truly answer): wrong skips 9.6% -> 1.1% dev / 4.5% held-out.
 - **Gates the author cannot tune on** (the review: 'teacher-forced, scenario-bound, tuned on what they report'):
-  `apps/live_judge_eval` - the LARGE model writes the visit scenarios AND plays the rep, the real engine answers, every
+  `postcall/tools/live_judge_eval` - the LARGE model writes the visit scenarios AND plays the rep, the real engine answers, every
   bot line is judged for a false claim / a re-ask; `--set dev` to work on, `--set sealed` to REPORT only (2026-09-19
   sealed: 4.4% of bot lines, 16% re-asks). Same dev/sealed split for `outcome_eval` (invented outcomes 6.5% -> 1.1% dev,
   0.4% sealed), `identity_eval` (108/108 both) and `deviation_random --bank sealed` (no example phrases in the briefs;
-  91.3%). NEVER look at a sealed set's failures to change a prompt. `apps/label_export` writes the sheets for the
-  DOMAIN TEAM to label (`docs/nbq/labelling/`); `filing_eval --labels <csv>` then scores against THEIR labels - the
+  91.3%). NEVER look at a sealed set's failures to change a prompt. `postcall/tools/label_export` writes the sheets for the
+  DOMAIN TEAM to label (`docs/postcall/nbq/labelling/`); `filing_eval --labels <csv>` then scores against THEIR labels - the
   model reference calls 10% of skips wrong, several of them arguably right.
-- **Size ONE reading on domain truth, never on hand probes**: `python -m callbot.apps.answers_eval`
+- **Size ONE reading on domain truth, never on hand probes**: `python -m callbot.postcall.tools.answers_eval`
   (`--reading answers|second_look`, `--prompt-file`, `--repeats`) uses the scripts' own question/reply
   pairs plus out-of-step pairs cleaned by the large model. Eight hand probes once went 12/12 while the
-  script gate lost a point. `apps/second_look_probe` compares label pairs quickly (a floor, not a
-  measurement); `apps/replay_why WANTED GOT` shows the reply behind a gate confusion and how it was read.
+  script gate lost a point. `postcall/tools/second_look_probe` compares label pairs quickly (a floor, not a
+  measurement); `postcall/tools/replay_why WANTED GOT` shows the reply behind a gate confusion and how it was read.
 - **A failed model call reads as an EMPTY reply, which looks like a measurement.** Every gate prints
   `*** INVALID RUN ... ***` when any call failed (quota, network) and live turns carry `read_failures` -
   look for that line before believing a number. (An exhausted OpenAI balance once produced a plausible
@@ -303,22 +313,22 @@ A clean-slate core for INLEXZO/OS, built from the domain team's own 1,407 script
   grounding, filing) would have reported the OLD model's numbers under the new model's name. The `*_bank.json`
   files are the TEST SETS (written by the large model) and are shared on purpose, so two readers are compared on
   the same items.
-- **Live check over HTTP**: `python -m callbot.apps.debrief_call_check` (API running with
+- **Live check over HTTP**: `python -m callbot.postcall.tools.debrief_call_check` (API running with
   `DIALOGUE_CORE=debrief`) - a rep that answers the node actually asked, four deliberate off-script
   replies, per-turn wall-clock and the write-back. Read the transcript; the exit code only covers the
   call closing, the log + stage being written and no failed model call.
 - **Latency of a debrief turn (2026-09-21, `perf/turn-latency`) - the same readings, only EARLIER; never different ones.**
-  Measure with `apps/latency_profile` (every stage and model call of four real calls; `read` is ~80% of a turn).
+  Measure with `postcall/tools/latency_profile` (every stage and model call of four real calls; `read` is ~80% of a turn).
   (1) `DebriefRuntime.warm_up` at start-up: the first request of each model client paid 9-15 s, the first turn after a
   start took 30.4 s -> 1-2 s. (2) The memory reading is RE-AIMED once the first wave of `read` knows the branch
   (`read(on_wave1=)` -> `DebriefEngine._aim_after_wave1`): the start-of-turn guess cannot know the reply, so the opener and
   the reply after a pause changed the branch and `decide` waited 2-4 s; now opener decide 2.2 s -> 0-1.1 s, after a pause
   2.6-4.2 s -> 1.8 s, wall p90 4.3 -> 3.8 s. Its FIRST version was never joined: it re-folded a record already half-folded,
   heard a conversation one line longer than `decide` reads, and the cache key never matched - the unit test now asserts
-  every reading `decide` needs was started with the SAME key. Proof of neutrality: `apps/ahead_ab` (hear-ahead off vs on
+  every reading `decide` needs was started with the SAME key. Proof of neutrality: `postcall/tools/ahead_ab` (hear-ahead off vs on
   over one shared cache: 64 steps identical, 0 readings the turns needed that the plain run had not made; the guesses cost
   ~10% more readings). (3) A guess WAITS on the readings it starts, so it runs on its own workers (`Comprehender._ahead`):
-  in the shared pool, 24 calls at once hung EVERY call (16 with the re-aim) - found with `apps/load_check` (the real
+  in the shared pool, 24 calls at once hung EVERY call (16 with the re-aim) - found with `postcall/tools/load_check` (the real
   service, a fake model that sleeps like one, no key). Not done, a user decision: starting the 'Noted - ...' reflection
   and its check earlier (1.75 s + 1.0 s, read's longest chain) and the provider's priority tier.
 
@@ -349,8 +359,8 @@ OpenAI (gpt-5.4 / gpt-5.4-nano / gpt-5.4-mini, with `MEMORY_MODEL_ID=gpt-5.4-min
 `Settings.provider_for(role)`/`model_for(role)` dispatch; unset CLASSIFIER/EXTRACT/INCALL
 fall back to SMALL/LARGE.
 
-**Role sizing is MEASURED, not assumed** — `apps/gate_eval` (81 gate cases) and
-`apps/phrase_eval` (14 tree nodes, LLM-judged topic fidelity). Latest, gpt-5.4 family:
+**Role sizing is MEASURED, not assumed** — `legacy/tools/gate_eval` (81 gate cases) and
+`legacy/tools/phrase_eval` (14 tree nodes, LLM-judged topic fidelity). Latest, gpt-5.4 family:
 
 | | phrasing | gate answers | p50 |
 |---|---|---|---|
@@ -389,7 +399,7 @@ is equal to mini and ~116 ms faster.
   gate's legal answers, so it makes a constrained choice rather than inferring yes/no.
   **While the tree has open nodes it outranks the generic SURFACE and ACK_CONCERN detours**
   — a detour there pushes the pending gate a turn late and desyncs the tree from the
-  conversation (found by `apps/stress`). Brands without a graph keep `Product.followups`.
+  conversation (found by `legacy/tools/stress`). Brands without a graph keep `Product.followups`.
   **Trees are per (brand, ROLE)**: every file in `fixtures/jnj/query_graphs/` declares its
   own `product_id` + `roles`; `load_query_graphs()` scans the folder and
   `Product.graph_for_role(role)` selects by the calling rep's role. Adding a tree is dropping
@@ -410,7 +420,7 @@ is equal to mini and ~116 ms faster.
   alone counts only WITHOUT a `gate_answer`) undo the last recorded answer (`qg_history`) and
   apply `revised_answer` when the correction states it — and SAY the revision back like a
   volunteered answer, so a misread one is heard. The rule is measured on what ends up in the
-  record (`apps/correction_eval`, 19 cases: real corrections, look-alike answers, controls):
+  record (`legacy/tools/correction_eval`, 19 cases: real corrections, look-alike answers, controls):
   1/95 wrong once the revision hint also NAMES THE CURRENT question's subject ("no, still
   waiting" to "has it happened?" then reads as an answer, not a revision of "it's booked");
   2-4/95 before that. The alternative "never a correction when a pending answer is present"
@@ -457,7 +467,7 @@ is equal to mini and ~116 ms faster.
   debrief. An `affirm` answers an open question ("yes he is aware"). Discovery TOPICS may share
   the gate's evidence and the whole topic chain is offered ahead (`ahead_with_topics`); the
   immediate next OPEN question may take part of an open reply that says more than one thing.
-  The domain team's three calls are regression scripts: `docs/nbq/scripts/domain_*.txt`.
+  The domain team's three calls are regression scripts: `docs/postcall/nbq/scripts/domain_*.txt`.
   **Which answers may be taken in passing is TREE config, not a word-rule**: a node's
   `volunteerable` lists the answers that may come from a hint (the prescribing decision:
   `["yes"]` — "and he's going ahead" is taken, a "no" is always asked, because every
@@ -569,16 +579,16 @@ parallel speculation; qa_cli — `_bot_prompt`; qa_suite, live_demo, forensics).
   (gpt-5, ~50–110 s) and end-of-call writeback (gpt-5) are off the hot path (one-time / post-call).
 - **Not yet built:** the voice loop (ASR / endpointing / TTS) — the one real gap. Realistic
   end-to-end time-to-first-audio ~1.5–2.5 s. Remaining on-path win: extend speculation to more
-  divergent turns. See `docs/SOLUTION_DESIGN.md` §6.
+  divergent turns. See `docs/legacy/SOLUTION_DESIGN.md` §6.
 
 ## Testing
-`pytest` (488 tests, offline/mock — incl. `tests/integration/test_api.py`). For
+`pytest` (488 tests, offline/mock — incl. `tests/legacy/test_api.py`). For
 conversation quality, run `qa_suite` scenarios 0–19 (OS/IS reps × brands × themes ×
 barrier/clean) and judge: contextual_relevance, naturalness, off_domain, adverse_event,
 barrier_surfacing, access_engagement, samples_ack, no_repeat, response_time (flag non-first
 turn full > 2000 ms). Latest realistic run (§4a + rolling active): 20/20.
 
-**`apps/stress.py`** is the harness for the INLEXZO/OS query graph and is the one to run
+**`legacy/tools/stress.py`** is the harness for the INLEXZO/OS query graph and is the one to run
 after touching routing, the classifier prompt or the tree. It generates calls instead of
 replaying scripts: a **phrase bank** of natural variants per (node, answer) so the
 classifier must read meaning, a **responsive `RepSim`** that answers the node the bot

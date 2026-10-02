@@ -15,7 +15,7 @@ SUITES
             and compliance on every reply (no id leaks, no <think> blocks). Contract checks
             are HARD. Behaviour checks that depend on model judgement (off-domain declined,
             adverse event routed) are SOFT unless --strict.
-  journeys  The query-graph journeys from apps/stress, driven over HTTP: paraphrased reps,
+  journeys  The query-graph journeys from legacy/tools/stress, driven over HTTP: paraphrased reps,
             injected noise, tree coverage. Needs TEST_ENDPOINTS_ENABLED=true in .env so each
             scenario can reset state via POST /test/reset.
   all       smoke, then journeys.
@@ -329,7 +329,7 @@ class NeedsTestEndpoints(RuntimeError):
 
 
 def run_journeys(api: Api, rep: Report, args, verbose: bool) -> None:
-    from callbot.apps import stress
+    from callbot.legacy.tools import stress
 
     names = list(stress.JOURNEYS) if args.journeys == "all" else [
         n.strip() for n in args.journeys.split(",") if n.strip()]

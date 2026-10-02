@@ -15,6 +15,6 @@ if grep -qE '^(CLASSIFIER|MEMORY|SMALL|LARGE)_PROVIDER=openai' .env; then
 fi
 export PYTHONUTF8=1
 ./.venv/Scripts/python.exe -u training/generate_offscript.py --per-kind 100 >> training_data/_gen/run.log 2>&1
-./.venv/Scripts/python.exe -u -m callbot.apps.reading_replay --scripts 300 --dev --workers 8 >> training_data/_log/replay.out 2>&1
+./.venv/Scripts/python.exe -u -m callbot.postcall.tools.reading_replay --scripts 300 --dev --workers 8 >> training_data/_log/replay.out 2>&1
 ./.venv/Scripts/python.exe -u training/build_datasets.py > training_data/build.out 2>&1
 echo "labelling finished: $(date)" >> training_data/_gen/run.log

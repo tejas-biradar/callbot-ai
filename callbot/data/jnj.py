@@ -413,7 +413,7 @@ def build_jnj_dataset(seed: int = 42) -> JnjDataset:
     return ds
 
 
-# Per-(brand, role) conversation TREES from the domain team (see callbot/query_graph.py).
+# Per-(brand, role) conversation TREES from the domain team (see callbot/legacy/query_graph.py).
 # Every *.json in this folder declares its own `product_id` and `roles`, so adding a tree is
 # dropping in a file. A brand with no tree for the calling rep's role keeps its flat
 # `followups`.

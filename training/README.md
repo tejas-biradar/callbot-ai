@@ -1,13 +1,13 @@
 # Training data for the in-house models
 
-This folder builds the training data for the six models in `docs/SLM_PLAN.md` section 4.1 (five classifiers and one
+This folder builds the training data for the six models in `docs/postcall/SLM_PLAN.md` section 4.1 (five classifiers and one
 small LLM). Read that document first. This page covers where the data comes from, how it is labelled, what is missing
 and how to rebuild it.
 
 ## Where the data comes from
 
 The data is not written by hand, and it is not rebuilt from the scripts after the fact. The bot's real engine is run
-with a reading log switched on (`Comprehender.log_path` in `callbot/debrief/comprehend.py`). Each reading the engine
+with a reading log switched on (`Comprehender.log_path` in `callbot/core/comprehend.py`). Each reading the engine
 makes is written with its exact input (the system prompt and the user prompt), the task, the call and turn it belongs
 to, the model, and whether the call failed. A model trained on these items therefore sees the same input it will see in
 production.
@@ -16,7 +16,7 @@ There are two sources, and both go through the same engine:
 
 | Source | Script | Log | What it covers |
 |---|---|---|---|
-| The domain team's scripts | `callbot/apps/reading_replay.py` | `training_data/_log/readings.jsonl` | 300 held-out scripts, chosen to cover the most distinct (question, reply) pairs, plus the corpus dev split, tagged report-only |
+| The domain team's scripts | `callbot/postcall/tools/reading_replay.py` | `training_data/_log/readings.jsonl` | 300 held-out scripts, chosen to cover the most distinct (question, reply) pairs, plus the corpus dev split, tagged report-only |
 | Off-script lines | `training/generate_offscript.py` | `training_data/_log/generated.jsonl` | Rep behaviour the scripts do not contain (see below) |
 
 ### Why off-script lines are needed
@@ -128,14 +128,14 @@ sampled across tasks and labels, with the teacher's answer hidden. The gold set 
 
 ## What is never used here
 
-The sealed banks, the `deviation_eval` hand cases, the `docs/nbq/scripts/domain*.txt` scripts, the domain team's
+The sealed banks, the `deviation_eval` hand cases, the `docs/postcall/nbq/scripts/domain*.txt` scripts, the domain team's
 review calls and the live-gate dev file (SLM_PLAN 6.4). The generator uses its own prompts and never these sets.
 Generated items are training material only: never a test or gold item.
 
 ## How to rebuild
 
 ```bash
-PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.reading_replay --scripts 300 --dev   # script log (cached readings cost nothing)
+PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.postcall.tools.reading_replay --scripts 300 --dev   # script log (cached readings cost nothing)
 PYTHONUTF8=1 ./.venv/Scripts/python.exe training/generate_offscript.py --per-kind 100        # off-script lines + their readings
 PYTHONUTF8=1 ./.venv/Scripts/python.exe training/build_datasets.py                           # datasets, stats, labelling sheets
 ```

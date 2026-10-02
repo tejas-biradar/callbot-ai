@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from callbot.apps import flow_checks as fc
-from callbot.query_graph import QueryGraph
+from callbot.legacy.query_graph import QueryGraph
 
 TREE = Path("fixtures/jnj/query_graphs/inlexzo_os.json")
 

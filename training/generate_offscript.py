@@ -1,4 +1,4 @@
-"""Off-script training data (docs/SLM_PLAN.md 6.3): rep lines the domain scripts never contain, labelled by the teacher.
+"""Off-script training data (docs/postcall/SLM_PLAN.md 6.3): rep lines the domain scripts never contain, labelled by the teacher.
 
 The scripts are on-script by design: 97% of reply acts are 'answers', one rep ever asks to wait, every roster match is
 confirmed. This fills those gaps without hand-writing anything:
@@ -7,7 +7,7 @@ confirmed. This fills those gaps without hand-writing anything:
      far, the question just asked and the scripted answer, and one behaviour to act out (hold, question back,
      rejected roster match, correction, side effect in passing, answering ahead, field vocabulary, ...);
   2. the line is put into the held-out script at that point and replayed through the REAL engine with the reading log
-     on (`apps/reading_replay.LoggingReplay`), so every reading gets the exact production input and the teacher's
+     on (`postcall/tools/reading_replay.LoggingReplay`), so every reading gets the exact production input and the teacher's
      reading as its label. The replay stops one turn after the insertion: later turns would no longer fit the script.
 
     PYTHONUTF8=1 ./.venv/Scripts/python.exe training/generate_offscript.py --per-kind 10          # pilot
@@ -35,13 +35,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from callbot.apps.reading_replay import LoggingReplay, covering_order, finished  # noqa: E402
-from callbot.apps.replay_eval import label  # noqa: E402
-from callbot.debrief import comprehend  # noqa: E402
-from callbot.debrief.comprehend import LOG_CONTEXT, Comprehender  # noqa: E402
-from callbot.debrief.corpus import Script, Turn, load_corpus  # noqa: E402
-from callbot.debrief.inventory import Inventory  # noqa: E402
-from callbot.debrief.tree import DEFAULT_PATH as TREE_PATH  # noqa: E402
+from callbot.postcall.tools.reading_replay import LoggingReplay, covering_order, finished  # noqa: E402
+from callbot.postcall.tools.replay_eval import label  # noqa: E402
+from callbot.postcall import comprehend  # noqa: E402
+from callbot.core.comprehend import LOG_CONTEXT, Comprehender  # noqa: E402
+from callbot.postcall.corpus import Script, Turn, load_corpus  # noqa: E402
+from callbot.postcall.inventory import Inventory  # noqa: E402
+from callbot.core.tree import DEFAULT_PATH as TREE_PATH  # noqa: E402
 
 GEN_DIR = ROOT / "training_data" / "_gen"
 LINES = GEN_DIR / "lines.jsonl"
@@ -135,8 +135,8 @@ def barrier_items() -> list[dict]:
 
 def barrier_question(tree, bind: dict) -> str:
     """The question as the bot says it for this binding (the tree's own wordings, the record's conditions)."""
-    from callbot.debrief.engine import question_for
-    from callbot.debrief.record import VisitRecord
+    from callbot.postcall.engine import question_for
+    from callbot.core.record import VisitRecord
     r = VisitRecord()
     r.account_barriers = [bind]
     return question_for(r, tree, "account_barrier_1")
@@ -286,7 +286,7 @@ def main() -> int:
     by_id = {s.id: s for s in held}
 
     # 1. lines: 3 per generation call, positions drawn at random (seeded) across the held-out scripts
-    from callbot.debrief.tree import DebriefTree
+    from callbot.core.tree import DebriefTree
     tree = DebriefTree.load()
     items = barrier_items()
     jobs = []

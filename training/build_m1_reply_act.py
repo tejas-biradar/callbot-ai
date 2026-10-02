@@ -1,4 +1,4 @@
-"""Training data for M1 REPLY ACT (docs/SLM_PLAN.md sections 4-7; rules in training/BRIEF.md).
+"""Training data for M1 REPLY ACT (docs/postcall/SLM_PLAN.md sections 4-7; rules in training/BRIEF.md).
 
 One item = one head on one rep reply. Input (what the model receives at inference, section 5):
   question  the bot's last line, as spoken
@@ -43,14 +43,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from callbot.config import Settings  # noqa: E402
-from callbot.debrief import comprehend as C  # noqa: E402
-from callbot.debrief.comprehend import Comprehender  # noqa: E402
-from callbot.debrief.corpus import load_corpus  # noqa: E402
-from callbot.debrief.engine import fold  # noqa: E402
-from callbot.debrief.inventory import Inventory  # noqa: E402
-from callbot.debrief.policy import RE_ASKS_PENDING  # noqa: E402
-from callbot.debrief.record import MoveReading, PlacementReading, VisitRecord  # noqa: E402
-from callbot.debrief.tree import DebriefTree  # noqa: E402
+from callbot.postcall import comprehend as C  # noqa: E402
+from callbot.core.comprehend import Comprehender  # noqa: E402
+from callbot.postcall.corpus import load_corpus  # noqa: E402
+from callbot.postcall.engine import fold  # noqa: E402
+from callbot.postcall.inventory import Inventory  # noqa: E402
+from callbot.postcall.policy import RE_ASKS_PENDING  # noqa: E402
+from callbot.core.record import MoveReading, PlacementReading, VisitRecord  # noqa: E402
+from callbot.core.tree import DebriefTree  # noqa: E402
 from callbot.llm.factory import build_llm_from_settings  # noqa: E402
 
 OUT = ROOT / "training_data" / "m1_reply_act"

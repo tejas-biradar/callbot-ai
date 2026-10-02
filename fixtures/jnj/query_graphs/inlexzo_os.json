@@ -41,7 +41,7 @@
     "likely_source_note": "'likely' values are domain priors for launch-phase INLEXZO (early commercial cases, PA pending). Replace with measured answer frequencies per gate once calls are logged."
   },
   "metrics_to_track": [
-    "speculation_hit_rate: share of turns where the pre-phrased reply was reused (NOT currently recorded by apps/latency.py or apps/api.py - add first)",
+    "speculation_hit_rate: share of turns where the pre-phrased reply was reused (NOT currently recorded by legacy/tools/latency.py or apps/api.py - add first)",
     "gate_turn_share: share of CAPTURE turns that land on a gate node (closed-answer reads)",
     "phraser_prompt_tokens: size of the open-pool prompt per turn (expect a drop from ~5 topics + continuity to <= pool_cap)",
     "wall_clock_p50 / p90 per node kind: gate vs capture vs topic"

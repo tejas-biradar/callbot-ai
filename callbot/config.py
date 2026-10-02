@@ -6,7 +6,7 @@ Defaults to the `mock` provider so the system runs fully offline with no keys.
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     debrief_barrier_position: str = "start"   # start = right after the identity is confirmed (domain request 2026-09-29); end = before the close
     debrief_detection_min_confidence: float = 0.8   # a detection-engine barrier nobody reviewed is spoken only at or above this
     debrief_max_followups: int = -1           # follow-up questions after the open question: -1 = the tree's budget, 0 = no limit
+    # the PRE-CALL prep (callbot/precall/, endpoints /precalls): independent of DIALOGUE_CORE; off unless set in .env
+    precall_enabled: bool = True              # PRECALL_ENABLED=false turns the /precalls route off
+    precall_tree_path: str = "fixtures/jnj/precall/inlexzo_os_precall_tree.json"
     # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"
@@ -148,12 +151,22 @@ class Settings(BaseSettings):
     # state-mutating: off by default, and loopback-only even when on.
     test_endpoints_enabled: bool = False
 
-    # Which dialogue core answers a call. `debrief` = the tree-walk core (callbot/debrief): ONE
+    # Which dialogue core answers a call. `debrief` = the tree-walk core (callbot/postcall): ONE
     # domain-authored tree file, a visit record, the domain team's own question wordings.
     # `legacy` = the phase x intent manager with the query-graph cursor. Brands without a debrief
     # tree always use `legacy`.
     dialogue_core: str = "legacy"
-    debrief_tree_path: str = "fixtures/jnj/debrief/inlexzo_os_tree.json"
+    debrief_tree_path: str = "fixtures/jnj/postcall/inlexzo_os_tree.json"
+
+    @field_validator("debrief_tree_path")
+    @classmethod
+    def _moved_tree(cls, v: str) -> str:
+        """The post-call tree moved from fixtures/jnj/debrief/ to fixtures/jnj/postcall/ (2026-10-02): an old path still set
+        in a .env or the OS environment is pointed at the new folder instead of failing at start-up."""
+        old = (v or "").replace("\\", "/")
+        if "fixtures/jnj/debrief/" in old:
+            return old.replace("fixtures/jnj/debrief/", "fixtures/jnj/postcall/")
+        return v
     debrief_richness: int = 0            # 0 = the tree's default; 1 essentials .. 3 full debrief
 
     # ---- rolling extraction (§10): background, every N turns, OFF the latency path ----

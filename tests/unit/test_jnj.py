@@ -108,7 +108,7 @@ def test_account_barriers_pulled_into_context_via_graph():
 
 
 def test_barriers_make_agenda_grounded_even_without_history():
-    from callbot.agenda_generator import TemplateAgendaGenerator
+    from callbot.legacy.agenda_generator import TemplateAgendaGenerator
     from callbot.store import NetworkxGraphStore
 
     ds = build_jnj_dataset()

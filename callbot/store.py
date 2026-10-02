@@ -133,7 +133,7 @@ class NetworkxGraphStore(GraphStore, StorePersistence):
         # (hcp_id, product) -> query-graph stage; survives between calls in this hot store.
         self._product_stage: dict[tuple[str, str], str] = {}
         # (hcp_id, product) -> the STATE OF PLAY after the last call: an opaque JSON document owned by the dialogue core
-        # (debrief/record.py:OnFile). The store persists it; it never interprets it.
+        # (core/record.py:OnFile). The store persists it; it never interprets it.
         self._visit_state: dict[tuple[str, str], dict] = {}
 
         # rep_id -> list[hcp_id]  (loaded from Rep.hcp_ids on hydrate)

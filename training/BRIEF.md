@@ -1,12 +1,12 @@
 # SUPERSEDED (2026-09-26) - do not build datasets from this brief
 
-An independent review of this brief and `docs/SLM_PLAN.md` found that the data it produces cannot decide a model swap:
+An independent review of this brief and `docs/postcall/SLM_PLAN.md` found that the data it produces cannot decide a model swap:
 the scripts are ~88% duplicate replies (2,384 distinct in 19,945 turns), test labels would come from the teacher
 itself, the training data overlapped the gates, and there is no real adverse-event data. The eight builders were
 stopped. Their scripts (`training/build_m*.py`) are kept only as references for label rules and perturbations; their
 output in `training_data/` is not to be used for training or evaluation and is not committed.
 
-What replaces this brief: `docs/SLM_PLAN.md` revision 2 - Phase 0 (one logging replay through the real engine, 6.1),
+What replaces this brief: `docs/postcall/SLM_PLAN.md` revision 2 - Phase 0 (one logging replay through the real engine, 6.1),
 the dataset rules (6.3: deduplicate and cluster before splitting, label provenance, other-family generation, ASR
 noise), the never-trained list held by the lead (6.4), and the gold set (7.1). Section 12 lists the review findings.
 
@@ -16,7 +16,7 @@ The original brief follows, for the record.
 
 # Training-data brief (shared by all eight builders)
 
-Read `docs/SLM_PLAN.md` first (sections 3-7). You build the training data for ONE model (M1..M8). Work only inside
+Read `docs/postcall/SLM_PLAN.md` first (sections 3-7). You build the training data for ONE model (M1..M8). Work only inside
 `training/` and `training_data/<your model dir>/`. Repository root: `C:\sb\products\callbot\callbot-ai`.
 
 ## Hard rules
@@ -30,7 +30,7 @@ Read `docs/SLM_PLAN.md` first (sections 3-7). You build the training data for ON
 - Shell: Git Bash. Run Python as `PYTHONUTF8=1 ./.venv/Scripts/python.exe ...` from the repo root.
 - Model-call budget per builder: **at most 3,000 teacher calls** (gpt-5.4-mini, via the production reading methods)
   and **at most 300 generation calls** (gpt-5.4, for new rep replies). Run with **at most 4 threads**. Check
-  `callbot.debrief.comprehend.FAILURES` after every run and report failed calls; a failed call returns an empty
+  `callbot.core.comprehend.FAILURES` after every run and report failed calls; a failed call returns an empty
   reading and must NOT become a label (drop those items).
 - Use your own reading cache so parallel builders do not write the same file:
   `Comprehender(..., cache_path="training_data/<your dir>/.cache/readings.jsonl")`.
@@ -39,17 +39,17 @@ Read `docs/SLM_PLAN.md` first (sections 3-7). You build the training data for ON
 
 | Source | How to load | Notes |
 |---|---|---|
-| Domain scripts, 1,407 calls | `from callbot.debrief.corpus import load_corpus` -> `Script(id, brand, role, rep, turns=[Turn(ai, user)])`; `script.split` is `dev` (id % 5 == 0) or `heldout` | In each `Turn`, `ai` is the bot line and `user` is the rep's reply TO it. Map a bot line to its tree question with `Inventory.load().match(ai_line)` -> `(node_id, variant, slots)` or None (`callbot.debrief.inventory`). Clean, on-script language. |
-| The tree | `from callbot.debrief.tree import DebriefTree; tree = DebriefTree.load()`; raw JSON at `fixtures/jnj/debrief/inlexzo_os_tree.json` | Label sets: `tree.moves`, `tree.events`, placement `flags` / phases, each node's `outcomes` / `tells`, `tree.questions[id]` (`asks_for`, `premise`, `parts`), `facts`. Build labels FROM the tree, never hard-code them. |
+| Domain scripts, 1,407 calls | `from callbot.postcall.corpus import load_corpus` -> `Script(id, brand, role, rep, turns=[Turn(ai, user)])`; `script.split` is `dev` (id % 5 == 0) or `heldout` | In each `Turn`, `ai` is the bot line and `user` is the rep's reply TO it. Map a bot line to its tree question with `Inventory.load().match(ai_line)` -> `(node_id, variant, slots)` or None (`callbot.postcall.inventory`). Clean, on-script language. |
+| The tree | `from callbot.core.tree import DebriefTree; tree = DebriefTree.load()`; raw JSON at `fixtures/jnj/postcall/inlexzo_os_tree.json` | Label sets: `tree.moves`, `tree.events`, placement `flags` / phases, each node's `outcomes` / `tells`, `tree.questions[id]` (`asks_for`, `premise`, `parts`), `facts`. Build labels FROM the tree, never hard-code them. |
 | Test banks (dev halves only) | `.debrief_cache/answers_bank.json`, `outcome_bank.json`, `identity_bank.json`, `filing_bank.json`, `facts_bank.json`, `deviation_bank.json` | Written by the large model. Use only keys starting `dev`. Look at the structure before using. |
 | Domain team review calls (11) | `../feedbacks/*.json`, `../feedbacks/feedback2/*.json`, `feedback4/`, `feedback6/` (+ `.md` with reviewer notes) | `events` list; `type == "turn"` items have `rep`, `bot`, `raw.debrief` (`node`, `move`, `events`, `filed`, ...). The hardest real cases. **Test split only.** |
 | Live-gate transcripts (dev) | `training_data/_sources/live_dev_{a,b,c,d}.json` | `calls[*].lines[*]` with `node`, `bot`, `rep`; `flags` = judged errors. Off-script language written by the large model playing reps. |
-| Off-script behaviour seen live | `docs/nbq/scripts/*.txt` (rep lines), `callbot/apps/deviation_eval.py` (hand cases) | e.g. "sure" to a spelling request, "is this for the new patient or the old one?", "not at the moment" to a site question. |
+| Off-script behaviour seen live | `docs/postcall/nbq/scripts/*.txt` (rep lines), `callbot/postcall/tools/deviation_eval.py` (hand cases) | e.g. "sure" to a spelling request, "is this for the new patient or the old one?", "not at the moment" to a site question. |
 
 The teacher is the PRODUCTION reading method with its exact prompt, e.g. `Comprehender.move`, `.events`, `.answers`,
 `.outcome`, `.identity`, `.match_reply`, `.placement`, `._route_raw`, `._makes_pointless`, `._check`, `.reflect`,
-`.summarise`, `.waits`, `.asks_about`, `.said` (`callbot/debrief/comprehend.py`). Build a Comprehender like
-`DebriefRuntime` does (`callbot/debrief/service.py`): classifier model for readings, small for `speaker`, memory for
+`.summarise`, `.waits`, `.asks_about`, `.said` (`callbot/core/comprehend.py`). Build a Comprehender like
+`DebriefRuntime` does (`callbot/postcall/service.py`): classifier model for readings, small for `speaker`, memory for
 `memory`, compliance guard from `callbot.container.build_system(settings).compliance.guard_output`.
 
 ## Labels: be smart, not bulk
@@ -82,7 +82,7 @@ Items from the same call must land in the same split.
 - `review.csv`: disagreements and doubtful items for a human (id, input summary, rule label, teacher label, why).
 - `stats.json`: counts per split x head x label, per source, per label_source; teacher calls used; failed calls.
 - `README.md` (plain English, no hype): what the model is for, the input fields and why each is there (the context
-  from `docs/SLM_PLAN.md` section 5), the label set and where it comes from, sources and counts, how labels were made,
+  from `docs/postcall/SLM_PLAN.md` section 5), the label set and where it comes from, sources and counts, how labels were made,
   known gaps and risks, how to rebuild.
 - The builder script `training/build_<mX>_<name>.py`, runnable end to end (`--limit N` for a quick run,
   `--budget N` for teacher calls). Run it once fully within budget.
