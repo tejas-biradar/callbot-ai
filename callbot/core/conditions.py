@@ -33,7 +33,8 @@ ON_FILE = ("counts", "stage", "open_item", "any")            # plus `answered:<n
 # (phase / flag) licenses a wording, it never ranks it.
 CONVERSATIONAL = ("said", "outcome", "answered", "event", "on_file")
 KNOWN = ("identified", "started", "hcp_name", "account", "location", "match_rejected",
-         "others_named", "others_all_matched", "others_two")     # other physicians the rep named / the roster lookup found
+         "others_named", "others_all_matched", "others_two",     # other physicians the rep named / the roster lookup found
+         "visit_content")                                        # something about the visit beyond who was seen is on record
 
 
 def holds(cond: str, record, present: set[str]) -> bool:
@@ -60,6 +61,10 @@ def holds(cond: str, record, present: set[str]) -> bool:
         others = record.others
         return {"others_named": bool(others), "others_two": len(others) == 2,
                 "others_all_matched": bool(others) and all(o.get("matched") is True for o in others)}.get(arg, False)
+    if kind == "known" and arg == "visit_content":
+        # patients placed, a flag, or an answer to any question past the identity and the opener
+        content = [n for n, w in record.said.items() if w and not n.startswith("id_") and n not in ("greet_ready", "opener_broad", "close")]
+        return bool(record.cases or record.flags or content)
     if kind == "known":
         value = getattr(record, arg, None) if arg in ("identified", "started") else getattr(record.identity, arg, None)
         return value is not None and value != "" and value is not False

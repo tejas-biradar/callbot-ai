@@ -6,6 +6,7 @@ server, the `/ui` page and the CLI), tests and the code layout. This folder hold
 | Folder / file | What's in it |
 |---|---|
 | [`FASTAPI.md`](FASTAPI.md) | the service: setup, start-up, container, testing, every endpoint with examples, the debrief's payloads, troubleshooting, before real users |
+| [`API_FOR_UI.md`](API_FOR_UI.md) | a brief for building a UI: every endpoint a UI needs, request/response shapes, streaming, errors, a suggested layout |
 | [`ACCOUNT_BARRIERS.md`](ACCOUNT_BARRIERS.md) | barriers documented at accounts: the rules, the review, and (appendix) the fixture fields, settings and API - used by both flows |
 | [`precall/PRECALL.md`](precall/PRECALL.md) | the **pre-call prep**: the conversation, how a reply becomes the plan, endpoints, CLI, HCPs to try, what is open |
 | [`precall/CODE_WALKTHROUGH.md`](precall/CODE_WALKTHROUGH.md) | one pre-call prep through the code, file by file |

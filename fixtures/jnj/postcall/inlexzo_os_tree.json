@@ -145,8 +145,12 @@
  "questions": {
   "_why": "What each question ASKS FOR and what it PRESUMES, stated once per question in plain words. The bot decides what to say next by reading the whole conversation against these - what the rep has already given, what is still missing, and whether the rep ruled out what the question presumes - instead of emitting the question because its id came up next. DRAFT wording by engineering (2026-09-19): please correct it; it is the bot's understanding of your question. A question that asks for TWO things lists them as `parts`, each with its own wording (DRAFT): when the rep already gave one, the bot asks only for the other. `after_heard` names the wording to use when the bot has just said back what the rep already raised on that question ('Any OTHER challenges ...'), so it does not list as an example the very thing it just said back. `answered_by_outcome`: a 'whether' question is answered as soon as the rep's words STATE one of its outcomes. DRAFT `after_heard` wordings (your own wording with 'other' added) are marked here for your approval: pipeline_barriers, addl_patient_barrier.",
   "opener_broad": {
-   "asks_for": "the rep's own account of the visit: the doctor's treatment approach, any barriers, and current or upcoming INLEXZO patients",
-   "premise": ""
+   "asks_for": "the rep's own account of the visit - what it was about, whatever that was (the doctor's treatment approach, barriers, current or upcoming INLEXZO patients, or something else such as educating the staff)",
+   "premise": "",
+   "after_heard": [
+    "Did any patients come up as well?"
+   ],
+   "after_heard_why": "draft: the rep already said what the visit was about (said back first, 'You mentioned ...'); the broad opener asked again made the rep repeat themselves (frustrated transcript 6)"
   },
   "maintenance_clarify": {
    "asks_for": "whether 'maintenance' meant BCG maintenance, and whether that patient is post BCG failure or still responding on BCG",
@@ -628,7 +632,7 @@
   {
    "id": "opener_broad",
    "level": 0,
-   "topic": "the visit in the rep's own words: treatment approach, barriers, current and upcoming patients",
+   "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
    "ask": [
     "What are the key notes on treatment paradigm, account barriers, and whether there are current or upcoming INLEXZO cases?",
     "What came up around treatment paradigm, practical barriers, and current or upcoming INLEXZO patient opportunities for this HCP?",
@@ -1242,6 +1246,14 @@
    "outcomes": {
     "yes": "a clear yes / confirmation",
     "no": "a clear no"
+   },
+   "builds_on": {
+    "I have the main points. Are we ready to finish?": {
+     "assumes": "something about the visit beyond who was seen is on record",
+     "needs": [
+      "known:visit_content"
+     ]
+    }
    }
   }
  ],
@@ -2401,6 +2413,13 @@
     "Okay - what should I correct?"
    ]
   },
+  "signoff_unconfirmed": {
+   "draft": true,
+   "when": "the recap was still being corrected when the close ran out of asks: the note is saved WITH the latest correction and the rep is told so - never 'The note is closed' after 'No, that recap is still wrong' (frustrated-transcript replay #2)",
+   "say": [
+    "Thanks {rep}. I've added your correction - please review the note before you submit it."
+   ]
+  },
   "signoff": {
    "draft": true,
    "when": "the rep confirmed the note: the last spoken line of the call",
@@ -2703,6 +2722,7 @@
  "recap": {
   "why": "The nodes read back before closing, each as '<Label>: <the rep's latest words on it>' - whole when short, else its first sentences up to max_words. Nothing is generated.",
   "nodes": {
+   "opener_broad": "the visit",
    "decision_status": "decision",
    "access_blocker": "blocker",
    "pipeline_next_status": "next patient",

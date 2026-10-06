@@ -206,6 +206,13 @@ def decide(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None, ri
         already_asked = node_id in record.asked
         # a final 'anything else?' is never answered by EARLIER words - once it has been asked, the rep's reply can answer it
         catch_all = bool(node and node.ask_always) and not already_asked
+        if catch_all and node_id == tree.opening_question() and h.get("words") and h.get("gives") in ("PART", "ALL"):
+            # The open question is still ASKED, but what the rep already told about the visit is the visit: it goes in the
+            # note. 'yes that is the same - he's very interested, his concern is cost, buy-and-bill ...' said with the
+            # roster confirmation shaped the next line and was then lost from the log (demo run, 2026-10-06).
+            words = _as_sentences(h["words"])
+            if words not in record.said.get(node_id, []):
+                record.said.setdefault(node_id, []).append(words)
         identity = node_id.startswith("id_")                # the roster confirmation says the identity back; no say-back here
         if h.get("ruled_out") and not catch_all:
             record.not_applicable[node_id] = dict(h["ruled_out"])
@@ -274,7 +281,11 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     # asked ONCE, explicitly, never assumed (live, 'No, that's it' was taken as 'no candidate' and the bot built on it).
     before = asked[: asked.index("opener_broad")] if "opener_broad" in asked else asked   # the open question may be taken
     raised = any(n.startswith("account_barrier_") for n in before)
-    if raised and not present and "patients_check" not in asked and tree.node("patients_check") is not None:
+    # An opener the rep answered with something else entirely ('it was about educating the nurse care coordinators') also
+    # leaves the patient picture empty: with nothing placed and no flag set, no branch applies and the walk would close
+    # the note having asked about neither patients nor barriers. The patients question is asked once, explicitly.
+    opened = "opener_broad" in asked or "opener_broad" in record.taken
+    if (raised or opened) and not present and "patients_check" not in asked and tree.node("patients_check") is not None:
         return "patients_check"
     # The follow-up budget (domain request: the next 3-5 questions): within it the domain's level-1 questions come
     # first, then level 2 in tree order; once it is spent only exempt questions are asked (`_exempt`).

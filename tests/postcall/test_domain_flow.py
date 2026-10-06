@@ -387,6 +387,18 @@ def test_after_the_open_question_an_empty_patient_picture_is_asked_once_never_as
     placed = _confirmed([B1], cases=[Case(who="on treatment", phase="M", count=1)])
     placed.asked += ["account_barrier_1", "opener_broad"]
     assert next_node(placed, tree) != "patients_check"
+    # the broad opener answered with something else entirely ('it was about educating the nurse care coordinators',
+    # frustrated transcript 6): nothing placed, no flag - the patients question is asked once, never assumed
     plain = _confirmed([], cases=[])
     plain.asked.append("opener_broad")
-    assert next_node(plain, tree) != "patients_check"       # the broad opener already asks about patients
+    assert next_node(plain, tree) == "patients_check"
+    plain.asked.append("patients_check")
+    assert next_node(plain, tree) != "patients_check"
+    # an opener that DID say where things stand (patients placed, or 'no current patients') is not asked again
+    said = _confirmed([], cases=[Case(who="on treatment", phase="M", count=1)])
+    said.asked.append("opener_broad")
+    assert next_node(said, tree) != "patients_check"
+    none = _confirmed([], cases=[])
+    none.flags = ["no_current_patients"]
+    none.asked.append("opener_broad")
+    assert next_node(none, tree) != "patients_check"

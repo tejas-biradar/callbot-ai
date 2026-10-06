@@ -511,6 +511,10 @@ class Comprehender:
                     c.phase = "U"
         if any(c.phase == "U" for c in got.cases) and not self._speaks_of_a_patient(reply):
             got.cases = [c for c in got.cases if c.phase != "U"]
+        # 'rep_unsure' switches off whole branches (the doctor's treatment approach), so it needs the rep to SAY they do not
+        # know of opportunities. 'it was about educating the nurse care coordinators' was read as it, and the walk closed.
+        if "rep_unsure" in got.flags and not self._rep_says_unsure(reply):
+            got.flags = [f for f in got.flags if f != "rep_unsure"]
         # A count is read back to the rep as theirs ('4 identified, 3 started'), so it needs the same proof as any other
         # claim. Live, 'four active patients, two in induction, one who just finished' became '4 identified, 3 started'.
         if got.identified is not None and not _in_reply(got.identified_quote, reply):
@@ -529,6 +533,14 @@ class Comprehender:
                   "saying they are BCG-unresponsive - or if the patient is hypothetical ('if one comes up'). Patients already ON "
                   "INLEXZO do not count either way. Return JSON.")
         return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "ESTABLISHED"
+
+    def _rep_says_unsure(self, reply: str) -> bool:
+        """Does the rep say their OWN knowledge of patient opportunities is limited ('not sure', 'I don't know of any')?"""
+        system = ("A sales rep describes a doctor visit. outcome = \"SAYS_UNSURE\" if the rep says THEY do not know, are not sure, "
+                  "or have no information about the doctor's patient opportunities ('not sure if he has any', 'I don't know "
+                  "of any', 'didn't get into patients so I can't say'). outcome = \"DOES_NOT_SAY\" otherwise - also when the "
+                  "rep only says what the visit was about, or that there are no patients. Return JSON.")
+        return self._call(system, f'The rep said: "{reply}"', OutcomeReading).outcome.strip().upper() == "SAYS_UNSURE"
 
     def _speaks_of_a_patient(self, reply: str) -> bool:
         system = ("A sales rep describes a doctor's patients. outcome = \"A_PATIENT\" if the rep speaks of a PARTICULAR patient, or "

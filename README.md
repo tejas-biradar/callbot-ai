@@ -153,6 +153,7 @@ tests/            postcall/ · precall/ · legacy/ · unit/ + integration/ (shar
 | You want to ... | Read |
 |---|---|
 | run the service, use every endpoint, deploy it (container, settings, troubleshooting) | [`docs/FASTAPI.md`](docs/FASTAPI.md) |
+| **build a UI** on the API: every endpoint a UI needs, request/response shapes, streaming, a suggested layout | [`docs/API_FOR_UI.md`](docs/API_FOR_UI.md) |
 | understand the **pre-call prep**: the conversation, the rules, what is saved | [`docs/precall/PRECALL.md`](docs/precall/PRECALL.md) |
 | follow one pre-call prep through the code, file by file | [`docs/precall/CODE_WALKTHROUGH.md`](docs/precall/CODE_WALKTHROUGH.md) |
 | understand the **post-call debrief**'s design | [`docs/postcall/DEBRIEF_SOLUTION_DESIGN.md`](docs/postcall/DEBRIEF_SOLUTION_DESIGN.md) |

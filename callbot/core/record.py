@@ -319,6 +319,7 @@ class VisitRecord(BaseModel):
     volunteered: list[str] = Field(default_factory=list)      # nodes the rep spoke to before being asked
     facts: dict[str, list[str]] = Field(default_factory=dict) # what the rep SAID that a question may build on -> the words
     unscripted: list[str] = Field(default_factory=list)       # visit information the tree has no place for
+    unscripted_said: dict[str, str] = Field(default_factory=dict)  # unscripted reply -> its checked restatement ('Noted - ...')
     corrections: list[str] = Field(default_factory=list)
     corrected: list[str] = Field(default_factory=list)     # nodes whose latest words are a correction
     reask: str = ""                                           # a node asked but not answered: asked once more
@@ -429,7 +430,7 @@ class VisitRecord(BaseModel):
                 if (summaries or {}).get(node):                 # a long answer, restated faithfully (engine.summaries)
                     parts.append(f"{label[:1].upper()}{label[1:]}: {summaries[node]}")
                     continue
-                for sentence in _re.split(r"(?<=[.!?])\s+", words.strip()):
+                for sentence in _recap_sentences(words):
                     if kept and len(" ".join(kept + [sentence]).split()) > int(spec.get("max_words", 28)):
                         break
                     kept.append(sentence)
@@ -439,8 +440,14 @@ class VisitRecord(BaseModel):
         for b in self.account_barriers:
             if self.outcomes.get(f"account_barrier_{b.get('slot')}") == "no_update" and b.get("say"):
                 parts.append(str(spec.get("next_visit") or "For your next visit: {barrier}").format(barrier=b["say"]))
-        if self.unscripted:
-            n = len(self.unscripted)
+        # What the tree has no place for is read back by its checked restatement - 'I also noted 1 other point' read back
+        # nothing the rep could confirm (frustrated transcript 6: the insurance barrier). Without one it is only counted.
+        named = [_re.sub(r"^(noted|understood|got it)\s*[-,:]\s*", "", self.unscripted_said[u], flags=_re.I).rstrip('.')
+                 for u in self.unscripted if self.unscripted_said.get(u)]
+        if named:
+            parts.append("You also mentioned: " + "; ".join(named))
+        n = len(self.unscripted) - len(named)
+        if n > 0:
             parts.append(f"I also noted {n} other point{'s' if n > 1 else ''} you mentioned")
         return ". ".join(parts) + "." if parts else ""
 
@@ -450,3 +457,19 @@ class VisitRecord(BaseModel):
         # with counts on record the groups they describe are not repeated; a patient still being evaluated is
         who = [c.who for c in self.cases if c.who and (not counts or c.phase == "U")]
         return "; ".join(x for x in [counts] + who if x)
+
+
+_TITLES = ("dr", "mr", "mrs", "ms", "st", "prof", "vs", "e.g", "i.e")
+
+
+def _recap_sentences(words: str) -> list[str]:
+    """The rep's sentences, for the recap's word budget - a title is not a sentence end: 'Dr. Irene Kowalski said ...' was
+    cut to 'The visit: Dr.' (frustrated-transcript replay #5)."""
+    import re as _re
+    out: list[str] = []
+    for piece in _re.split(r"(?<=[.!?])\s+", (words or "").strip()):
+        if out and out[-1].rsplit(" ", 1)[-1].rstrip(".").lower() in _TITLES and out[-1].endswith("."):
+            out[-1] = f"{out[-1]} {piece}"
+        else:
+            out.append(piece)
+    return [p for p in out if p]

@@ -269,6 +269,8 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     if (move == "more_info" and not at_opener and not reading.filed and reading.placement is None
             and reply not in record.said.get("opener_broad", [])):
         record.unscripted.append(reply)
+        if reading.reflection:
+            record.unscripted_said[reply] = reading.reflection
     if upfront and not reading.outcome and move not in ("question", "off_topic", "stop", "correction"):
         # "Any update?" answered with the visit ('yeah so we covered a lot, she's got two ...'), or with nothing that
         # states a status: the content was read above (placement, routing, unscripted); the barrier is not re-asked now
@@ -355,6 +357,8 @@ def _take_closure(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
     if (reading.says_more and not reading.filed and node_id in tree.frame and reply not in record.unscripted
             and reply not in record.said.get("opener_broad", [])):
         record.unscripted.append(reply)                        # 'yes, and also ...': the 'also' is kept word for word
+        if reading.reflection:
+            record.unscripted_said[reply] = reading.reflection
     if node_id == "close" and reading.outcome == "yes":
         # 'yes, close it - and no training is needed': the rep SAID yes. What they added is kept and said back, and the
         # note is closed; reading the whole recap out again (live gate) was the robot, not the listener.
@@ -854,7 +858,11 @@ class DebriefEngine:
         ADDED while confirming ('yes - and no training is needed') is said back first, so they hear it was captured."""
         last = getattr(self, "last_reading", None)
         noted = self._bridge("noted", reflection=last.reflection) if (last is not None and last.says_more) else ""
-        return " ".join(x for x in (noted, self._bridge("signoff", rep=self._slots()["rep"])) if x)
+        # the last recap was NOT confirmed (the close ran out of asks while the rep was still correcting it): the note is
+        # kept with their correction, and they are told so - 'The note is closed' after 'No, that is still wrong' was false
+        unconfirmed = self.record.reopen and not self.record.closed and not self.record.wants_to_stop
+        line = (self._bridge("signoff_unconfirmed", rep=self._slots()["rep"]) if unconfirmed else "")             or self._bridge("signoff", rep=self._slots()["rep"])
+        return line if unconfirmed else " ".join(x for x in (noted, line) if x)
 
     def _start_hearing_ahead(self, asked: str, question: str, reply: str, spoken: Optional[str] = None) -> None:
         """Guess the next questions on a COPY of the record (the one just asked taken as answered) and start their memory
