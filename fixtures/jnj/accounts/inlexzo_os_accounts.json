@@ -353,8 +353,8 @@
    "documented": "ASC has no buy-and-bill process set up for INLEXZO; office manager unsure whether the J-code is on their fee schedule.",
    "say": "no buy-and-bill process for INLEXZO at the surgery center yet",
    "as_of": "2026-08-21",
-   "logged_by": "",
-   "source": "field reimbursement manager",
+   "logged_by": "os_002",
+   "source": "another rep",
    "status": "open"
   },
   {

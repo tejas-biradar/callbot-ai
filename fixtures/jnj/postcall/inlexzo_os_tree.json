@@ -457,6 +457,14 @@
   "patients_check": {
    "asks_for": "whether the doctor has patients on INLEXZO, eligible, being evaluated or coming up - or none",
    "premise": ""
+  },
+  "barrier_route_1": {
+   "asks_for": "which route the doctor will use to get INLEXZO for patients while there is no buy-and-bill - specialty pharmacy, another route, or not decided yet",
+   "premise": ""
+  },
+  "barrier_route_2": {
+   "asks_for": "which route the doctor will use to get INLEXZO for patients while there is no buy-and-bill - specialty pharmacy, another route, or not decided yet",
+   "premise": ""
   }
  },
  "frame": [
@@ -795,7 +803,10 @@
     "Before we wrap up - the account's file flags {barrier_1} as a possible issue. Is that the case there?",
     "Before we wrap up - the account's file flags {barrier_1} as a possible issue. Is that the case with {dr}?",
     "Before we wrap up - last time you logged {barrier_1}. Any update on that from this visit?",
-    "Before we wrap up - last time you logged {barrier_1}. Any update on that from {dr}?"
+    "Before we wrap up - last time you logged {barrier_1}. Any update on that from {dr}?",
+    "Before we start - another rep logged {barrier_1_when}: {barrier_1}. Any update on that?",
+    "Before we start - another rep logged {barrier_1_when}: {barrier_1}. Any update on that from {dr}?",
+    "Before we wrap up - another rep logged {barrier_1_when}: {barrier_1}. Did that come up with {dr}?"
    ],
    "informs": [],
    "outcomes": {
@@ -878,7 +889,8 @@
       "barrier:1_early",
       "not:barrier:1_mine",
       "not:barrier:1_detected",
-      "not:barrier:1_doctor"
+      "not:barrier:1_doctor",
+      "not:barrier:1_otherrep"
      ]
     },
     "Before we start - the account's file has {barrier_1}. Any update on that from {dr}?": {
@@ -888,7 +900,8 @@
       "barrier:1_early",
       "not:barrier:1_mine",
       "not:barrier:1_detected",
-      "barrier:1_doctor"
+      "barrier:1_doctor",
+      "not:barrier:1_otherrep"
      ]
     },
     "Before we start - the account's file flags {barrier_1} as a possible issue. Is that the case there?": {
@@ -960,7 +973,8 @@
       "not:barrier:1_early",
       "not:barrier:1_mine",
       "not:barrier:1_detected",
-      "not:barrier:1_doctor"
+      "not:barrier:1_doctor",
+      "not:barrier:1_otherrep"
      ]
     },
     "Before we wrap up, one item on the account's file: {barrier_1}. Any update on that from {dr}?": {
@@ -970,7 +984,8 @@
       "not:barrier:1_early",
       "not:barrier:1_mine",
       "not:barrier:1_detected",
-      "barrier:1_doctor"
+      "barrier:1_doctor",
+      "not:barrier:1_otherrep"
      ]
     },
     "Before we wrap up - the account's file flags {barrier_1} as a possible issue. Is that the case there?": {
@@ -1008,8 +1023,58 @@
       "barrier:1_last",
       "barrier:1_doctor"
      ]
+    },
+    "Before we start - another rep logged {barrier_1_when}: {barrier_1}. Any update on that?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:1",
+      "barrier:1_early",
+      "barrier:1_otherrep",
+      "barrier:1_dated",
+      "not:barrier:1_doctor"
+     ]
+    },
+    "Before we start - another rep logged {barrier_1_when}: {barrier_1}. Any update on that from {dr}?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:1",
+      "barrier:1_early",
+      "barrier:1_otherrep",
+      "barrier:1_dated",
+      "barrier:1_doctor"
+     ]
+    },
+    "Before we wrap up - another rep logged {barrier_1_when}: {barrier_1}. Did that come up with {dr}?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:1",
+      "not:barrier:1_early",
+      "barrier:1_otherrep",
+      "barrier:1_dated"
+     ]
     }
-   }
+   },
+   "children": [
+    {
+     "id": "barrier_route_1",
+     "level": 1,
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "ask": [
+      "Since there's no buy-and-bill there yet, how is {dr} planning to get INLEXZO for patients - specialty pharmacy, or another route?"
+     ],
+     "informs": [],
+     "when": [
+      "still_open",
+      "partly_resolved",
+      "unread"
+     ],
+     "needs": [
+      "barrier:1_buyandbill"
+     ],
+     "draft": true,
+     "why": "draft (client demo feedback, 2026-10-08): the question flow changes with the barrier the rep raised - a buy-and-bill gap that is still open asks which route instead; skipped when the rep already said it"
+    }
+   ]
   },
   {
    "id": "account_barrier_2",
@@ -1033,7 +1098,10 @@
     "One more, one item on the account's file: {barrier_2}. Any update on that from this visit?",
     "One more, one item on the account's file: {barrier_2}. Any update on that from {dr}?",
     "One more - last time you logged {barrier_2}. Any update on that from this visit?",
-    "One more - last time you logged {barrier_2}. Any update on that from {dr}?"
+    "One more - last time you logged {barrier_2}. Any update on that from {dr}?",
+    "Before we start - another rep logged {barrier_2_when}: {barrier_2}. Any update on that one?",
+    "Before we start - another rep logged {barrier_2_when}: {barrier_2}. Any update on that one from {dr}?",
+    "Before we wrap up - another rep logged {barrier_2_when}: {barrier_2}. Did that one come up with {dr}?"
    ],
    "informs": [],
    "outcomes": {
@@ -1116,7 +1184,8 @@
       "barrier:2_early",
       "not:barrier:2_mine",
       "not:barrier:2_detected",
-      "not:barrier:2_doctor"
+      "not:barrier:2_doctor",
+      "not:barrier:2_otherrep"
      ]
     },
     "One more - the account's file has {barrier_2}. Any update on that from {dr}?": {
@@ -1126,7 +1195,8 @@
       "barrier:2_early",
       "not:barrier:2_mine",
       "not:barrier:2_detected",
-      "barrier:2_doctor"
+      "barrier:2_doctor",
+      "not:barrier:2_otherrep"
      ]
     },
     "One more - the account's file flags {barrier_2} as a possible issue. Is that the case there?": {
@@ -1198,7 +1268,8 @@
       "not:barrier:2_early",
       "not:barrier:2_mine",
       "not:barrier:2_detected",
-      "not:barrier:2_doctor"
+      "not:barrier:2_doctor",
+      "not:barrier:2_otherrep"
      ]
     },
     "One more, one item on the account's file: {barrier_2}. Any update on that from {dr}?": {
@@ -1208,7 +1279,8 @@
       "not:barrier:2_early",
       "not:barrier:2_mine",
       "not:barrier:2_detected",
-      "barrier:2_doctor"
+      "barrier:2_doctor",
+      "not:barrier:2_otherrep"
      ]
     },
     "One more - last time you logged {barrier_2}. Any update on that from this visit?": {
@@ -1228,8 +1300,58 @@
       "barrier:2_last",
       "barrier:2_doctor"
      ]
+    },
+    "Before we start - another rep logged {barrier_2_when}: {barrier_2}. Any update on that one?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:2",
+      "barrier:2_early",
+      "barrier:2_otherrep",
+      "barrier:2_dated",
+      "not:barrier:2_doctor"
+     ]
+    },
+    "Before we start - another rep logged {barrier_2_when}: {barrier_2}. Any update on that one from {dr}?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:2",
+      "barrier:2_early",
+      "barrier:2_otherrep",
+      "barrier:2_dated",
+      "barrier:2_doctor"
+     ]
+    },
+    "Before we wrap up - another rep logged {barrier_2_when}: {barrier_2}. Did that one come up with {dr}?": {
+     "assumes": "a documented barrier logged by ANOTHER rep at this account (client demo feedback, 2026-10-08: surface a counterpart's information, and say whose it is)",
+     "needs": [
+      "barrier:2",
+      "not:barrier:2_early",
+      "barrier:2_otherrep",
+      "barrier:2_dated"
+     ]
     }
-   }
+   },
+   "children": [
+    {
+     "id": "barrier_route_2",
+     "level": 1,
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "ask": [
+      "With no buy-and-bill there yet, which route is {dr} planning to use for INLEXZO - specialty pharmacy, or something else?"
+     ],
+     "informs": [],
+     "when": [
+      "still_open",
+      "partly_resolved",
+      "unread"
+     ],
+     "needs": [
+      "barrier:2_buyandbill"
+     ],
+     "draft": true,
+     "why": "draft (client demo feedback, 2026-10-08): the question flow changes with the barrier the rep raised - a buy-and-bill gap that is still open asks which route instead; skipped when the rep already said it"
+    }
+   ]
   },
   {
    "id": "close",
@@ -2569,6 +2691,34 @@
     "Coming back to {label} - any update on that from this visit?",
     "Coming back to the item on the file, {say} - any update on that from this visit?"
    ]
+  },
+  "barrier_matched_other": {
+   "draft": true,
+   "when": "the rep brought up an item already on the account's file, logged by a counterpart",
+   "say": [
+    "That matches what {who} logged {when}: {say}."
+   ]
+  },
+  "barrier_matched_mine": {
+   "draft": true,
+   "when": "the rep brought up an item they had logged themselves",
+   "say": [
+    "That matches what you logged {when}: {say}."
+   ]
+  },
+  "barrier_matched_file": {
+   "draft": true,
+   "when": "the rep brought up an item on the account's file (source not said)",
+   "say": [
+    "That matches the account's file: {say}."
+   ]
+  },
+  "barrier_matched_still_open": {
+   "draft": true,
+   "when": "after 'That matches what ... logged': the item is still open",
+   "say": [
+    "It's still open, so I'll keep it on the account's file."
+   ]
   }
  },
  "moves": {
@@ -2723,6 +2873,8 @@
   "why": "The nodes read back before closing, each as '<Label>: <the rep's latest words on it>' - whole when short, else its first sentences up to max_words. Nothing is generated.",
   "nodes": {
    "opener_broad": "the visit",
+   "barrier_route_1": "route instead of buy-and-bill",
+   "barrier_route_2": "route instead of buy-and-bill",
    "decision_status": "decision",
    "access_blocker": "blocker",
    "pipeline_next_status": "next patient",
@@ -2742,5 +2894,184 @@
  "budget": {
   "why": "Domain request 2026-09-29: after the open question the bot asks the next 3-5 questions, not every question of the branch. Level-1 questions first, then level 2 in tree order. Exempt: identity and other-physician flows, event follow-ups, re-asks, clarifications, catch-all sweeps.",
   "max_followups": 5
+ },
+ "flow_labels": {
+  "_note": "How each question is named when it is shown rather than spoken. `label`: 2-4 words. `sentence`: one plain line saying what the question finds out. DRAFTS by engineering, for domain approval. Never spoken; the spoken wordings are the nodes' own. {barrier} / {contact} are filled from the call; a question without an entry falls back to its recap name, then its topic.",
+  "id_who": {
+   "label": "Who you visited",
+   "sentence": "Which doctor and account you saw"
+  },
+  "id_name": {
+   "label": "Doctor's full name",
+   "sentence": "The doctor's first and last name"
+  },
+  "id_confirm_match": {
+   "label": "Confirm the doctor",
+   "sentence": "Check we found the right doctor"
+  },
+  "id_what_differs": {
+   "label": "What differs",
+   "sentence": "What's different from the doctor we found"
+  },
+  "id_spell_last": {
+   "label": "Spell the last name",
+   "sentence": "How the doctor's last name is spelled"
+  },
+  "id_city_state": {
+   "label": "City and state",
+   "sentence": "Which city and state the account is in"
+  },
+  "id_confirm_as_provided": {
+   "label": "Confirm as given",
+   "sentence": "Check the doctor and account as you gave them"
+  },
+  "opener_broad": {
+   "label": "The visit",
+   "sentence": "What the visit was about, in your words"
+  },
+  "patients_check": {
+   "label": "Patients",
+   "sentence": "Whether the doctor has a patient for INLEXZO"
+  },
+  "account_barrier_1": {
+   "label": "Update on {barrier}",
+   "sentence": "Whether {barrier} is still a problem"
+  },
+  "account_barrier_2": {
+   "label": "Update on {barrier}",
+   "sentence": "Whether {barrier} is still a problem"
+  },
+  "barrier_route_1": {
+   "label": "Route instead of buy-and-bill",
+   "sentence": "How the doctor gets INLEXZO without buy-and-bill"
+  },
+  "barrier_route_2": {
+   "label": "Route instead of buy-and-bill",
+   "sentence": "How the doctor gets INLEXZO without buy-and-bill"
+  },
+  "decision_status": {
+   "label": "Decision",
+   "sentence": "Whether the doctor is going ahead with INLEXZO"
+  },
+  "access_blocker": {
+   "label": "Access blocker",
+   "sentence": "What exactly is blocking access or approval"
+  },
+  "insertion_scheduled": {
+   "label": "Insertion scheduled",
+   "sentence": "Whether an insertion is on the calendar"
+  },
+  "insertion_timing_site": {
+   "label": "Timing and site",
+   "sentence": "When and where the next insertion happens"
+  },
+  "site_and_support": {
+   "label": "Site and support",
+   "sentence": "Where the insertion happens, and who helps"
+  },
+  "insertion_support": {
+   "label": "Day-of support",
+   "sentence": "What support is needed on the day"
+  },
+  "pipeline_next_status": {
+   "label": "Next patient",
+   "sentence": "Which patient is next, and what's pending"
+  },
+  "pipeline_barriers": {
+   "label": "Barriers",
+   "sentence": "What could delay the upcoming patients"
+  },
+  "bcg_status_confirm": {
+   "label": "BCG-unresponsive now",
+   "sentence": "Whether any of them is BCG-unresponsive now"
+  },
+  "education_topics": {
+   "label": "Education asks",
+   "sentence": "Which education topics the account asked for"
+  },
+  "future_barrier": {
+   "label": "Future barrier",
+   "sentence": "What would hold up a patient once eligible"
+  },
+  "no_candidate_barrier": {
+   "label": "Why no candidate",
+   "sentence": "Why there's no suitable patient right now"
+  },
+  "current_patient_status": {
+   "label": "Current patient",
+   "sentence": "Whether the current patient is continuing"
+  },
+  "other_patients": {
+   "label": "Possible new patients",
+   "sentence": "Whether any other possible patients came up"
+  },
+  "addl_patient_bcg_status": {
+   "label": "Other patient's BCG status",
+   "sentence": "Whether the other patient is BCG-unresponsive"
+  },
+  "addl_patient_barrier": {
+   "label": "Other patient's barrier",
+   "sentence": "What's holding up the other patient"
+  },
+  "maintenance_clarify": {
+   "label": "Maintenance phase",
+   "sentence": "What 'maintenance' meant, and the BCG status"
+  },
+  "profile_criteria": {
+   "label": "Patient profile",
+   "sentence": "Which patients the doctor sees as a fit"
+  },
+  "profile_post_bcg": {
+   "label": "After BCG failure",
+   "sentence": "What the doctor does once BCG stops working"
+  },
+  "challenge_sweep": {
+   "label": "Other challenges",
+   "sentence": "Any other challenge that could get in the way"
+  },
+  "account_challenges": {
+   "label": "Account challenges",
+   "sentence": "What could hold up procedures at this account"
+  },
+  "other_hcps_names": {
+   "label": "Other physicians' names",
+   "sentence": "The other physicians' full names"
+  },
+  "other_hcps_confirm": {
+   "label": "Confirm other physicians",
+   "sentence": "Check we found the right other physicians"
+  },
+  "other_hcps_status": {
+   "label": "Other physicians' patients",
+   "sentence": "How the other physicians' patients are doing"
+  },
+  "other_hcps_recent_insertion": {
+   "label": "Recent insertion",
+   "sentence": "Where the last insertion was, and support needed"
+  },
+  "closing_insights": {
+   "label": "Anything else",
+   "sentence": "Anything else worth logging"
+  },
+  "ae_reported": {
+   "label": "Adverse event reported",
+   "sentence": "Whether the side effect was reported to the company"
+  },
+  "pqc_reported": {
+   "label": "Quality issue reported",
+   "sentence": "Whether the product issue was reported"
+  },
+  "ae_education_clarify": {
+   "label": "AE education ask",
+   "sentence": "Whether the AE question was general or about one case"
+  },
+  "blocker_step": {
+   "label": "Blocked step",
+   "sentence": "Which step of the process got stuck"
+  },
+  "close": {
+   "label": "Recap and close",
+   "sentence": "Read the note back for you to confirm"
+  }
  }
 }

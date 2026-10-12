@@ -401,9 +401,18 @@ def hear_for(record: VisitRecord, tree: DebriefTree, comprehender, node_id: str)
         # decides that, with the rep's words as proof ("wasn't ready to put anything on the calendar" = not scheduled). The
         # memory reading's own PART/ALL flipped between runs on exactly those words.
         got = comprehender.outcome(node, question, h["words"].replace(" ... ", ". "), options)
-        item = next((b.get("say", "") for b in record.account_barriers if f"account_barrier_{b.get('slot')}" == node_id), "")
+        bound = next((b for b in record.account_barriers if f"account_barrier_{b.get('slot')}" == node_id), {})
+        item = bound.get("say", "")
+
+        def same_item(words: str) -> bool:
+            # the stricter reading (the item's TOPIC, a quote as proof) when there is one: 'about_item' took 'planned for
+            # next month at the surgery center' as an update on 'no buy-and-bill process at the surgery center' (demo run)
+            if callable(getattr(comprehender, "raises_item", None)):
+                return comprehender.raises_item(item, words, bound.get("label", ""))
+            return comprehender.about_item(item, words)
         if got and item and (tree.questions.get(node_id) or {}).get("taken_needs_same_item") \
-                and callable(getattr(comprehender, "about_item", None)) and not comprehender.about_item(item, h["words"]):
+                and (callable(getattr(comprehender, "raises_item", None)) or callable(getattr(comprehender, "about_item", None))) \
+                and not same_item(h["words"]):
             # words about something ELSE are not an answer to this item: it is asked (a wrong 'resolved' on the account's
             # file and a question the rep never heard is the costliest mistake this question can make)
             got, h = "", {**h, "words": "", "gives": "NOTHING", "restated": ""}
@@ -447,6 +456,11 @@ def _sentences(words: str) -> list[str]:
     return [" ".join(re.findall(r"[a-z0-9']+", p.lower())) for p in re.split(r"\.\.\.|…|(?<=[.!?;])\s+", words or "") if p.strip()]
 
 
+# who logged a documented barrier, as said aloud when the rep raises the same item (`_barrier_matched_line`)
+_COUNTERPART = {"field reimbursement manager": "the field reimbursement manager", "account manager": "the account manager",
+                "another rep": "another rep", "rep call note": "another rep", "msl": "the MSL"}
+
+
 def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
@@ -484,6 +498,7 @@ class DebriefEngine:
         self.pronouns: tuple[str, str] = ("", "")      # ("she", "her") from the roster, when it has them
         self.recap_on_close = True                     # read the note back before the close question
         self.roster_hit: Optional[dict] = None
+        self.barrier_matches: list[str] = []           # account-barrier nodes the rep raised unasked (matched to the file)
         self._summaries: dict[tuple[str, str], object] = {}   # (node, words) -> the restatement being prepared
         self.turn_ms = 0
 
@@ -622,6 +637,60 @@ class DebriefEngine:
         node = self.tree.node(node_id)
         return self._bridge("clarify_plain", topic=node.topic if node is not None else "")
 
+    def _start_barrier_match(self, asked: str, reply: str) -> dict:
+        """A documented barrier the bot has not raised yet, brought up by the REP: read in PARALLEL with the reply (off the
+        turn's critical path) whether the words are about that same item, and where it stands. The bot then says it was
+        already on the account's file, and who logged it ('that matches what the field reimbursement manager logged in
+        August') - the account's intelligence, not only this call's (client demo feedback, 2026-10-08)."""
+        rec, comp = self.record, self.comprehender
+        pool = getattr(comp, "_pool", None)
+        if (pool is None or not rec.account_barriers or not (reply or "").strip()
+                or not callable(getattr(comp, "raises_item", None)) or not callable(getattr(comp, "outcome", None))):
+            return {}
+        if not (rec.identity.confirmed or asked in ("id_confirm_match", "id_confirm_as_provided")):
+            return {}
+        out = {}
+        for b in rec.account_barriers:
+            nid = f"account_barrier_{b.get('slot')}"
+            node = self.tree.node(nid)
+            if node is None or nid == asked or nid in rec.asked or nid in rec.taken or nid in rec.not_applicable:
+                continue
+            out[nid] = (pool.submit(comp.raises_item, b.get("say", ""), reply, b.get("label", "")),
+                        pool.submit(comp.outcome, node, question_for(rec, self.tree, nid), reply))
+        return out
+
+    def _take_barrier_match(self, matching: dict, reply: str) -> None:
+        rec = self.record
+        if not matching or not rec.identity.confirmed or rec.identity.match_rejected or rec.identity.doctor_changed:
+            return
+        for nid, (f_about, f_outcome) in matching.items():
+            try:
+                if not f_about.result():
+                    continue
+                outcome = f_outcome.result() or ""
+            except Exception:
+                continue
+            rec.taken.append(nid)
+            rec.said.setdefault(nid, []).append(reply)
+            if outcome:
+                rec.outcomes[nid] = outcome
+            rec.say_back.append({"node": nid, "matched": True, "restated": "", "words": reply, "topic": ""})
+            self.barrier_matches.append(nid)
+            return                                       # one barrier per reply: the line names one record
+
+    def _barrier_matched_line(self, b: dict, nid: str) -> str:
+        """'That matches what the field reimbursement manager logged in August: <the record>.' + the status to be written."""
+        say, when = (b.get("say") or "").strip().rstrip("."), b.get("when") or ""
+        if b.get("mine"):
+            line = self._bridge("barrier_matched_mine", when=when, say=say)
+        elif b.get("source") in _COUNTERPART:
+            line = self._bridge("barrier_matched_other", who=_COUNTERPART[b["source"]], when=when, say=say)
+        else:
+            line = self._bridge("barrier_matched_file", say=say)
+        name = {"resolved": "barrier_resolved" if b.get("mine") else "barrier_reported_resolved",
+                "partly_resolved": "barrier_partly", "still_open": "barrier_matched_still_open"}.get(self.record.outcomes.get(nid, ""), "")
+        return " ".join(x for x in (line, self._bridge(name) if name else "") if x)
+
     def _barrier_taken_line(self, taken: dict) -> str:
         """A documented barrier NOT asked because the rep had already said where it stands: what is said is the STATUS that
         will be written to the account (a quote of the rep's words would not tell them what we understood)."""
@@ -629,6 +698,8 @@ class DebriefEngine:
         if not node.startswith("account_barrier_"):
             return ""
         b = next((x for x in self.record.account_barriers if f"account_barrier_{x.get('slot')}" == node), {})
+        if taken.get("matched"):
+            return self._barrier_matched_line(b, node)
         status = _BARRIER_STATUS.get(self.record.outcomes.get(node, ""), "")
         if not status:
             return ""
@@ -925,8 +996,10 @@ class DebriefEngine:
         spoken = self._spoken
         self._asked_now = asked
         self._start_hearing_ahead(asked, question, reply, spoken)
+        matching = self._start_barrier_match(asked, reply)
         reading = fold(self.record, self.tree, self.comprehender, asked, question, reply,
                        on_wave1=self._aim_after_wave1(asked, question, reply, spoken), spoken=spoken)
+        self._take_barrier_match(matching, reply)
         self.last_reading, self.turn_ms = reading, reading.ms
         self._prepare_recap()
         return self._next(reading, reply)

@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    # Browser origins allowed to call the API cross-origin (the dev UI runs on a different port, so
+    # without this the browser blocks every response for lack of an Access-Control-Allow-Origin header).
+    # Comma-separated; "*" allows any origin. Defaults cover the local dev UI. Override in .env (CORS_ALLOW_ORIGINS).
+    cors_allow_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     # Azure OpenAI: *_MODEL_ID is the DEPLOYMENT name; auth = key + resource endpoint.
     azure_openai_api_key: str = ""
     azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com
@@ -210,6 +214,11 @@ class Settings(BaseSettings):
 
     def warm_rep_list(self) -> list[str]:
         return [r.strip() for r in self.warm_reps.split(",") if r.strip()]
+
+    def cors_origin_list(self) -> list[str]:
+        """Allowed browser origins for CORS. '*' (any token) means allow all origins."""
+        items = [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+        return ["*"] if "*" in items else items
 
     def provider_for(self, role: str) -> str:
         """Return provider name for role: 'large' | 'small' | 'incall'."""

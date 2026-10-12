@@ -91,7 +91,8 @@ def test_another_teams_barrier_reads_the_same_and_a_resolved_from_this_rep_is_on
     c = make_client("Dr. Rachel Feldman", "resolved")               # Feldman is aligned to os_001 AND os_002
     turns, end = _call(c, "os_002", "Met with Dr. Rachel Feldman at Lakeshore")
     line = next(t["reply"] for t in turns if t["debrief"]["node"] == "account_barrier_1")
-    assert "the account's file has the Blue Cross" in line and "you logged" not in line.lower(), line
+    # another rep's note is said as theirs (client demo feedback, 2026-10-08) - never as 'you logged'
+    assert "another rep logged in September: the Blue Cross" in line and "you logged" not in line.lower(), line
     after = turns[[t["debrief"]["node"] for t in turns].index("account_barrier_1") + 1]["reply"]
     assert after.startswith("Good to hear - I'll update that on the account's file."), after
     rec = c.get("/accounts/acct_us_uro_01/barriers").json()
@@ -184,3 +185,53 @@ def test_the_doctors_own_open_item_from_the_reps_last_call_is_raised_up_front_as
     assert "Last time you logged that the ASC has no buy-and-bill process yet" in first["reply"], first["reply"]
     after = [t["debrief"]["node"] for t in turns]
     assert after[after.index("account_barrier_1") + 1] == "opener_broad"
+
+
+_STATUSES = {"queued", "current", "answered", "no_answer", "skipped", "left_out", "dropped"}
+
+
+def test_every_response_carries_the_question_flow_for_a_ui(make_client):
+    """The `flow` block: a queue at the start, one current question per line, the account's
+    barrier added as NEW with who logged it, a card on the turn it is spoken, and nothing left queued once closed."""
+    c = make_client("Dr. Elena Marsh", "still_open")
+    start = c.post("/calls", json={"rep_id": "os_001"}).json()
+    sid, flow = start["session_id"], start["flow"]
+    assert flow["turn"] == 0 and [q["status"] for q in flow["questions"]].count("queued") >= 3
+    assert {"opener_broad", "close"} <= {q["id"] for q in flow["questions"]}
+    assert not any(q["new"] for q in flow["questions"])
+    seen_card = False
+    for u in ["Yes, ready.", "I saw Dr. Elena Marsh at Lakeshore Urology"] + ["Nothing more on that."] * 30:
+        r = c.post(f"/calls/{sid}/turn", json={"utterance": u}).json()
+        f = r["flow"]
+        assert {q["status"] for q in f["questions"]} <= _STATUSES
+        assert all(q["sentence"] and "{" not in q["sentence"] + q["label"] for q in f["questions"]), f["questions"]
+        cur = [q["id"] for q in f["questions"] if q["status"] == "current"]
+        assert cur == ([f["current"]] if f["current"] else []), (cur, f["current"])
+        if r["debrief"]["node"] == "account_barrier_1":
+            q = next(q for q in f["questions"] if q["id"] == "account_barrier_1")
+            assert q["new"] and "logged by you" in q["because"] and q["section"] == "account_file", q
+            card = next(a for a in f["account_file"] if a["id"] == "bar_01a")
+            assert card["label"] and card["label"] in q["sentence"] and card["label"] in q["label"], (q, card)
+            assert card["this_turn"] and card["who"] == "you" and card["how"] == "asked", card
+            seen_card = True
+        if r["closed"]:
+            break
+    assert seen_card and r["closed"]
+    assert not [q for q in f["questions"] if q["status"] in ("queued", "current")]
+    assert c.get(f"/calls/{sid}").json()["flow"]["turn"] == f["turn"]
+
+
+def test_every_question_a_ui_can_show_has_a_label_and_a_sentence():
+    """`flow_labels` in both trees: each question the panel can show has a short label and a one-line sentence."""
+    from callbot.core.tree import DebriefTree
+    from callbot.postcall.service import _NOT_SHOWN as POST_HIDDEN
+    from callbot.precall.service import TREE as PRE_TREE, _NOT_SHOWN as PRE_HIDDEN
+    from callbot.core.tree import DEFAULT_PATH
+    for path, hidden in ((DEFAULT_PATH, POST_HIDDEN), (PRE_TREE, PRE_HIDDEN)):
+        tree = DebriefTree.load(path)
+        ids = {n.id for n in tree.nodes()} - set(hidden)
+        missing = sorted(i for i in ids if not (tree.flow_labels.get(i) or {}).get("sentence")
+                         or not tree.flow_labels[i].get("label"))
+        assert not missing, (path, missing)
+        assert set(tree.flow_labels) <= {n.id for n in tree.nodes()}, (path, set(tree.flow_labels) - ids)
+        assert all(len(e["sentence"]) <= 60 for e in tree.flow_labels.values()), path

@@ -93,6 +93,7 @@ class DebriefTree:
     bridges: dict[str, dict] = field(default_factory=dict)    # the glue said around a tree question
     questions: dict[str, dict] = field(default_factory=dict)  # question id -> {asks_for, premise}: what the question IS
     budget: dict = field(default_factory=dict)                # {max_followups}: how many follow-up questions a call asks
+    flow_labels: dict[str, dict] = field(default_factory=dict)  # question id -> {label, sentence}: what a UI shows, never spoken
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_PATH) -> "DebriefTree":
@@ -113,10 +114,12 @@ class DebriefTree:
                    fact_opposites=dict(((d.get("facts") or {}).get("opposites") or {}).get("said") or {}),
                    persist=dict(d.get("persist") or {}), recap=dict(d.get("recap") or {}),
                    questions={k: dict(v) for k, v in (d.get("questions") or {}).items() if not k.startswith("_")},
-                   budget=dict(d.get("budget") or {}))
+                   budget=dict(d.get("budget") or {}),
+                   flow_labels={k: dict(v) for k, v in (d.get("flow_labels") or {}).items() if not k.startswith("_")})
 
     def nodes(self) -> Iterator[Node]:
-        yield from self.frame.values()
+        for n in self.frame.values():
+            yield from n.walk()                       # a frame node may have children (a documented barrier's follow-up)
         for b in self.branches:
             for n in b.nodes:
                 yield from n.walk()

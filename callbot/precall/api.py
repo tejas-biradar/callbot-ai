@@ -90,7 +90,7 @@ def start(req: PrepStartReq, request: Request):
                             "models": {r: f"{st.provider_for(r)}:{st.model_for(r)}" for r in ("classifier", "small", "memory")}})
     log.greeting(greeting)
     _sessions(request)[sid] = {"call": call, "review": log}
-    return {"session_id": sid, "rep_id": req.rep_id, "greeting": greeting, "core": "precall"}
+    return {"session_id": sid, "rep_id": req.rep_id, "greeting": greeting, "core": "precall", "flow": call.last_flow}
 
 
 @router.get("/reps")
@@ -143,7 +143,8 @@ def turn_stream(sid: str, req: PrepTurnReq, request: Request):
 
 @router.get("/{sid}")
 def get_state(sid: str, request: Request):
-    return {"session_id": sid, **_get(request, sid)["call"].state()}
+    call = _get(request, sid)["call"]
+    return {"session_id": sid, **call.state(), "flow": call.last_flow}
 
 
 @router.post("/{sid}/end")

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from callbot.core.comprehend import FAILURES, Comprehender
+from callbot.core.flow_view import ANSWERED, LEFT_OUT, NO_ANSWER, SKIPPED, FlowView, tree_labels, who_logged
 from callbot.postcall.engine import DebriefEngine
 from callbot.postcall.inventory import Inventory
 from callbot.postcall.policy import RE_ASKS_PENDING, Env
@@ -27,6 +28,9 @@ from callbot.core.tree import DEFAULT_PATH, DebriefTree
 FLOW_NBQ = "fixtures/jnj/query_graphs/inlexzo_os.json"
 _MOVES = {"more_info": "the rep said something the question did not ask for", "correction": "the rep corrected something said earlier",
           "question": "the rep asked the bot something", "off_topic": "not about the visit", "stop": "the rep wants to stop"}
+# never shown in the question flow: the ready check, pauses and repeats, the roster lookup, the clarifications
+_NOT_SHOWN = ("greet_ready", "pause", "presence_repeat", "truncated_clarify", "no_identifiers", "id_lookup")
+_ID_SHOWN = ("id_who", "id_confirm_match")     # identity steps projected ahead; the others are shown once asked
 _PHASE = {"U": "being evaluated", "B": "eligible, decision open", "C": "decided / in execution", "M": "on treatment", "D": "discontinued"}
 
 
@@ -115,6 +119,9 @@ class DebriefCall:
         self.turn_ms: list[int] = []
         self.read_ms: list[int] = []
         self._cases_seen: list = []
+        self.flow = FlowView("debrief")
+        self.last_flow: dict = {}
+        self._lines: dict[str, str] = {}
 
     # ---- the roster: the rep's own HCPs ----
     def _account(self, hcp_id: str) -> tuple[str, str]:
@@ -174,7 +181,12 @@ class DebriefCall:
                               "mine": bool(b.logged_by) and b.logged_by == self.rep_id and b.source == "rep call note",
                               "last": False, "about_doctor": b.hcp_id == hcp_id, "detected": b.source == DETECTION,
                               "when": spoken_when(b.as_of), "label": label_for(b.category), "documented": b.documented,
+                              "category": b.category,
                               "as_of": b.as_of, "source": b.source})
+        # Among the account's barriers, one logged by a COUNTERPART (an FRM, the account manager, another rep) comes before
+        # the rep's own note: the rep already knows what they logged - what someone else at the account logged is the news
+        # (client demo feedback, 2026-10-08). The doctor's own open items from the last visit keep their place first.
+        cands.sort(key=lambda c: (c.get("source") != "visit file", bool(c.get("mine"))))
         rec.account_barriers = [{**c, "slot": i + 1} for i, c in enumerate(cands[: min(2, self.rt.barriers_per_call)])]
         rec.max_followups = self.rt.max_followups
 
@@ -218,12 +230,162 @@ class DebriefCall:
     def open(self) -> str:
         line = self.engine.open() or ""
         self.transcript.append(("bot", line))
+        self.view(self.engine._last[0] if line else "", line)
         return line
+
+    # ---- the question flow, for a UI ----
+    def _upcoming(self, current: str) -> list[str]:
+        """The questions the walk would ask next, in order, if every one were answered plainly - on a COPY of the record.
+        A projection, not a promise: what the rep says next changes it, and that change is what the UI shows."""
+        from callbot.postcall.policy import next_node
+        rec, tree = self.engine.record, self.rt.tree
+        if rec.closed or getattr(self, "_closed", False):
+            return []
+        sim = rec.model_copy(deep=True)
+        sim.reask, sim.events_open = "", []
+        if current and current not in sim.asked:
+            sim.asked.append(current)
+        out: list[str] = []
+        for _ in range(40):
+            nid = next_node(sim, tree, self.engine.env, self.engine.richness)
+            if nid is None:
+                break
+            sim.asked.append(nid)
+            if nid in _NOT_SHOWN or (nid.startswith("id_") and nid not in _ID_SHOWN) or nid == current or nid in out:
+                continue
+            out.append(nid)
+            if nid == "close":
+                break
+        return out
+
+    def _resolved(self, current: str) -> dict[str, tuple[str, str, str]]:
+        """Every question no longer open: answered, not answered, skipped (and why) or left out by the budget."""
+        rec, out = self.engine.record, {}
+
+        def last(nid: str) -> str:
+            # every reply filed under it, oldest first (the opener collects the follow-up words too)
+            return " / ".join(dict.fromkeys(w for w in rec.said.get(nid) or [] if w)) or (rec.heard.get(nid) or {}).get("words", "")
+        for nid in dict.fromkeys(rec.asked):
+            if nid in _NOT_SHOWN or nid == current or nid == rec.reask:
+                continue
+            out[nid] = (NO_ANSWER, "not_answered", "") if nid in rec.unanswered else (ANSWERED, "", last(nid))
+        for nid in rec.taken:
+            if nid not in rec.asked:
+                out[nid] = (SKIPPED, "rep_raised_it" if nid in self.engine.barrier_matches else "already_answered", last(nid))
+        for nid in rec.volunteered:
+            if nid not in rec.asked and nid not in out:
+                out[nid] = (SKIPPED, "already_answered", last(nid))
+        for nid, why in rec.not_applicable.items():
+            if nid not in rec.asked:
+                out[nid] = (SKIPPED, "not_applicable", (why or {}).get("words", ""))
+        for nid in rec.cut:
+            if nid not in rec.asked and nid not in out:
+                out[nid] = (LEFT_OUT, "budget", "")
+        return {k: v for k, v in out.items() if self.rt.tree.node(k) is not None}
+
+    def _info(self, nid: str) -> tuple[str, str, str, str]:
+        tree = self.rt.tree
+        n = tree.node(nid)
+        topic = n.topic if n else nid
+        b = self._bound(nid) if nid.startswith("account_barrier_") else {}
+        label, sentence = tree_labels(tree, nid, {"barrier": b.get("label") or "the barrier on file"})
+        if nid.startswith("account_barrier_"):
+            section = "account_file"
+        elif nid in tree.identity_nodes():
+            section = "identity"
+        elif nid == "close":
+            section = "close"
+        elif any(e.node == nid for e in tree.events.values()):
+            section = "event"
+        else:
+            section = "debrief"
+        return label, sentence, topic, section
+
+    def _bound(self, nid: str) -> dict:
+        return next((b for b in self.engine.record.account_barriers if f"account_barrier_{b.get('slot')}" == nid), {})
+
+    def _because(self, nid: str) -> str:
+        """Why a question joined the flow after the call began, in plain words."""
+        rec, tree = self.engine.record, self.rt.tree
+        if nid.startswith("account_barrier_"):
+            b = self._bound(nid)
+            return f"on the account's file, logged by {who_logged(b)}" + (f" {b['when']}" if b.get("when") else "")
+        n = tree.node(nid)
+        for b in rec.account_barriers:
+            parent = tree.node(f"account_barrier_{b.get('slot')}")
+            if parent is not None and n is not None and any(c.id == nid for c in parent.children):
+                raised = f"account_barrier_{b.get('slot')}" in self.engine.barrier_matches
+                what = b.get("label") or "the barrier on file"
+                return f"the rep raised {what}, and it is still open" if raised else f"{what} is still open"
+        if any(e.node == nid for e in tree.events.values()):
+            return "an event the rep just mentioned"
+        said = next((t for s, t in reversed(self.transcript) if s == "rep"), "")
+        return f"opened by what the rep said: \"{said[:140]}\"" if said else "opened by what the rep said"
+
+    def _account_file(self, current: str = "") -> list[dict]:
+        """What came from earlier calls and the account's records: the barriers bound to this call and what of the last
+        visit's file was said back. The reimbursement team's records are never bound, so never here."""
+        rec, out = self.engine.record, []
+        for b in rec.account_barriers:
+            nid = f"account_barrier_{b.get('slot')}"
+            matched = nid in self.engine.barrier_matches
+            how = "matched" if matched else ("asked" if nid in rec.asked or nid == current else ("covered" if nid in rec.taken else "not_raised"))
+            out.append({"id": b.get("id", nid), "node": nid, "kind": "barrier", "text": (b.get("say") or "").rstrip("."),
+                        "label": b.get("label", ""), "who": who_logged(b), "mine": bool(b.get("mine")),
+                        "when": b.get("when", ""), "as_of": b.get("as_of", ""), "source": b.get("source", ""),
+                        "how": how, "outcome": rec.outcomes.get(nid, ""), "spoken": how in ("matched", "asked")})
+        f = rec.on_file
+        if f is not None:
+            for key in rec.file_voiced:
+                if key == "counts":
+                    text, mine = f.counts(), f.mine(rec.rep_id_key, f.counts_rep or f.rep_id)
+                else:
+                    item = next((i for i in f.open_items if i.node == key and i.restated), None)
+                    if item is None:
+                        continue
+                    text, mine = item.restated.rstrip("."), f.mine(rec.rep_id_key, item.rep_id or f.rep_id)
+                if text:
+                    out.append({"id": f"last_visit:{key}", "node": "" if key == "counts" else key, "kind": "last_visit",
+                                "text": text, "label": "patient counts" if key == "counts" else "",
+                                "who": "you" if mine else "another rep", "mine": mine, "when": "last visit",
+                                "as_of": f.as_of, "source": "visit file", "how": "recalled", "outcome": "", "spoken": True})
+        return out
+
+    def view(self, current: str, line: str) -> dict:
+        """The `flow` block of a response (also kept for `GET /calls/{id}`)."""
+        rec = self.engine.record
+        current = "" if current in _NOT_SHOWN else current
+        if current and line:
+            self._lines[current] = line
+        asks = {n: rec.asked.count(n) for n in set(rec.asked)}
+        if current:
+            asks[current] = asks.get(current, 0) + 1          # a question is recorded as asked when its reply is folded
+        self.last_flow = self.flow.update(
+            resolved=self._resolved(current), current=current, upcoming=self._upcoming(current), info=self._info,
+            because=self._because, asks=asks, lines=self._lines,
+            account_file=self._account_file(current))
+        return self.last_flow
 
     def turn(self, text: str) -> dict:
         t0 = time.perf_counter()
-        failed_before = FAILURES["n"]
         rec = self.engine.record
+
+        # POST-CLOSE guard (same as the pre-call): a turn after the call already closed is not read again - the sign-off
+        # is said once more, with an explicit terminal signal for the voice client.
+        if getattr(self, "_closed", False):
+            self.transcript.append(("rep", text))
+            reply = self.engine.signoff()
+            self.transcript.append(("bot", reply))
+            return {"reply": reply, "core": "debrief", "kind": "CLOSED", "terminal": True,
+                    "closed": True, "ae_routed": False, "wall_ms": int((time.perf_counter() - t0) * 1000),
+                    "read_ms": 0, "read_wave1_ms": 0, "read_failures": 0,
+                    "debrief": {"node": "", "topic": "", "informs": [], "move": "", "events": [], "filed": [],
+                                "asking_again": False, "cases": [c.model_dump() for c in rec.cases], "flags": list(rec.flags),
+                                "stage": rec.stage(self.rt.tree.persist), "notes": ["session was already closed"],
+                                "flow_nbq": self.flow_nbq(), "tree": self.rt.tree_label},
+                    "flow": self.view("", reply)}
+
+        failed_before = FAILURES["n"]
         asked_node = self.engine._last[0]
         before_said = {k: len(v) for k, v in rec.said.items()}
         before_unscripted, before_reasked = len(rec.unscripted), list(rec.reasked)
@@ -260,6 +422,7 @@ class DebriefCall:
         read_failures = FAILURES["n"] - failed_before      # process-wide counter: an upper bound under concurrency
         if read_failures:
             notes.insert(0, f"WARNING: {read_failures} model call(s) FAILED on this turn - the reply was not fully read ({FAILURES['first'][:120]})")
+        self._closed = line is None
         return {
             "reply": line if line is not None else self.engine.signoff(), "core": "debrief",
             "kind": "CLOSED" if line is None else ("WRAP_UP" if node_id == "close" else "ASK"),
@@ -276,6 +439,7 @@ class DebriefCall:
                 "stage": rec.stage(self.rt.tree.persist), "notes": notes, "flow_nbq": self.flow_nbq(),
                 "tree": self.rt.tree_label,
             },
+            "flow": self.view(node_id if line is not None else "", line or ""),
         }
 
     def _hcp_id(self) -> str:
@@ -349,7 +513,8 @@ class DebriefCall:
     def state(self) -> dict:
         rec = self.engine.record
         return {"core": "debrief", "record": rec.model_dump(), "stage": rec.stage(self.rt.tree.persist),
-                "flow_nbq": self.flow_nbq(), "transcript": [{"speaker": s, "text": t} for s, t in self.transcript]}
+                "flow_nbq": self.flow_nbq(), "transcript": [{"speaker": s, "text": t} for s, t in self.transcript],
+                "flow": self.last_flow}
 
     def _save_file(self, hcp_id: str, stage: str, call_id: str) -> bool:
         """The state of play for the NEXT call. The Interaction stays as it is (prose, for the CRM); this is the structured

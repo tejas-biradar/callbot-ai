@@ -95,6 +95,11 @@ def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int, earl
             continue                                 # at most ONE up front (two read as an audit); a second one at the end
         if nid in record.taken or nid in record.not_applicable or nid in record.passed:
             continue
+        if record.barrier_position == "end" and any(o != nid and o.startswith("account_barrier_") for o in record.asked + record.taken):
+            # Barriers at the END: the bot RAISES one documented barrier per call; the others are bound only so that a rep
+            # who brings one up is heard against the account's file ('that matches what the FRM logged'). Two raised in a row
+            # before the close read as an audit. (Up front, the domain's own order stays: one there, a second at the end.)
+            continue
         if nid in record.asked:
             # asked up front, no status given (the rep went into the visit): it comes back ONCE before the close
             if early or nid not in record.barrier_deferred or record.asked.count(nid) >= 2:
@@ -102,6 +107,28 @@ def _account_barrier(record: VisitRecord, tree: DebriefTree, richness: int, earl
         if not tree.wordings(nid, present, record):
             continue
         return nid
+    return None
+
+
+def _barrier_followup(record: VisitRecord, tree: DebriefTree, richness: int) -> Optional[str]:
+    """The follow-up a documented barrier opens once the rep has spoken to it (tree: the barrier node's `children`, by its
+    outcome): 'still no buy-and-bill' -> which route instead. Asked RIGHT AFTER, while the rep is on it - the question flow
+    changes with what the rep raised (client demo feedback, 2026-10-08). Taken from earlier words like any other question."""
+    present = record.present()
+    for b in record.account_barriers:
+        nid = f"account_barrier_{b.get('slot')}"
+        node = tree.node(nid)
+        if node is None or not (nid in record.asked or nid in record.taken):
+            continue
+        outcome = record.outcomes.get(nid, "") or "unread"
+        for child in node.children:
+            if child.level > richness or (child.when and "*" not in child.when and outcome not in child.when):
+                continue
+            if child.needs and not all_hold(child.needs, record, present):
+                continue
+            if child.id in record.asked or child.id in record.taken or child.id in record.not_applicable:
+                continue
+            return child.id
     return None
 
 
@@ -287,6 +314,9 @@ def next_node(record: VisitRecord, tree: DebriefTree, env: Optional[Env] = None,
     opened = "opener_broad" in asked or "opener_broad" in record.taken
     if (raised or opened) and not present and "patients_check" not in asked and tree.node("patients_check") is not None:
         return "patients_check"
+    follow = _barrier_followup(record, tree, richness)
+    if follow:
+        return follow
     # The follow-up budget (domain request: the next 3-5 questions): within it the domain's level-1 questions come
     # first, then level 2 in tree order; once it is spent only exempt questions are asked (`_exempt`).
     budget = int(getattr(record, "max_followups", 0) or 0)

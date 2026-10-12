@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -174,6 +175,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS: the dev UI runs on a different origin (e.g. http://localhost:3000) than the API, so the
+# browser blocks every cross-origin response unless the server sends Access-Control-Allow-Origin.
+# Origins are configured via CORS_ALLOW_ORIGINS in .env (comma-separated; "*" = any). This applies
+# to ALL routes, including /targets and the precall/debrief turn endpoints the UI calls directly.
+_cors_origins = load_settings().cors_origin_list()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    # a wildcard origin cannot be combined with credentials (the browser rejects it), so only
+    # allow credentials when origins are explicitly listed.
+    allow_credentials=_cors_origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 from callbot.precall.api import router as _precall_router   # noqa: E402  (/precalls - the pre-call prep)
 
 app.include_router(_precall_router)
@@ -303,7 +319,7 @@ def start_call(req: StartReq):
         log.greeting(greeting)
         app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call, review=log)
         return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": greeting,
-                "core": "debrief", "specialty": getattr(ctx.hcp, "specialty", ""),
+                "core": "debrief", "flow": call.last_flow, "specialty": getattr(ctx.hcp, "specialty", ""),
                 "account_barriers": [], "account_insights": [], "agenda": [], "agenda_gen_ms": 0,
                 "background_lanes": {"incall_4a": False, "rolling_extraction": False}}
     agenda = store.get_cached_agenda(hcp_id)

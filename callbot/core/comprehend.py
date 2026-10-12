@@ -813,6 +813,28 @@ class Comprehender:
         got = self._call(system, user, AboutItemReading, self._memory)
         return (got.verdict or "").strip().upper() == "ABOUT_THIS_ITEM"
 
+    def raises_item(self, item: str, words: str, topic: str = "") -> bool:
+        """Did the rep bring up THIS item on the account's file, unprompted? Stricter than `about_item` (which judges a
+        reply to the item's own question): naming the same PLACE or area is not raising the problem - 'planned for next
+        month at the surgery center' was matched to 'no buy-and-bill process at the surgery center' (demo run, 2026-10-08).
+        PROOF, not trust: the quoted words must be the rep's own."""
+        from callbot.core.record import RaisesItemReading
+        system = ("A pharmaceutical sales rep is debriefing a doctor visit. An item is on the account's file, about a TOPIC. "
+                  "Copy, as `quote`, the rep's exact words that talk about that TOPIC ('' if no words do). Then the verdict: "
+                  "RAISES_THIS_ITEM if those words state the item's problem or say where it stands now; DOES_NOT if no words "
+                  "are about the topic - merely naming the same place, person or product is not the topic. Return ONLY the JSON.")
+        user = ((f"The TOPIC: {topic}\n" if topic else "") + f'The item on the account\'s file: "{item}"\n'
+                f'The rep said: "{words}"\n\nReturn the JSON.')
+        got = self._call(system, user, RaisesItemReading, self._memory)
+        if not ((got.verdict or "").strip().upper() == "RAISES_THIS_ITEM" and _in_reply(got.quote, words)):
+            return False
+        # A second look at the QUOTE ALONE, out of the reply: live, 'planned for next month at the surgery center' was
+        # matched to 'no buy-and-bill process at the surgery center' 1 time in 3 when read in the whole reply.
+        check = ("Answer about the quoted words only. outcome = \"ON_TOPIC\" if they talk about the topic given; "
+                 "\"OTHER_TOPIC\" if they talk about something else (the same place or person is not the topic). Return JSON.")
+        return self._call(check, f'Topic: {topic or item}\nQuoted words: "{got.quote}"', OutcomeReading,
+                          self._memory).outcome.strip().upper() == "ON_TOPIC"
+
     def _rules_out(self, premise: str, words: str) -> bool:
         got = self._call(RULES_OUT_SYSTEM, f'The question presumes: {premise}\nThe rep said: "{words}"\n\nReturn the JSON.',
                          RulesOutReading, self._memory)

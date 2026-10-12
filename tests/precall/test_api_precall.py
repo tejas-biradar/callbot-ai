@@ -337,3 +337,28 @@ def test_not_seeing_the_contact_keeps_the_plan_and_a_todo_naming_them_raises_no_
     plan = [p["text"] for p in client.get(f"/precalls/{sid}").json()["plan"]]
     assert any("insertion" in p for p in plan) and any("Maureen" in p for p in plan), plan
     assert not any(p.startswith("see ") for p in plan), plan
+
+
+def test_every_prep_response_carries_the_question_flow_for_a_ui(client):
+    """The `flow` block: the queue at the start, the brief's items with who logged them and
+    when they were said, questions opened by what is on file marked NEW, and plan entries added this turn."""
+    r = client.post("/precalls", json={"rep_id": "os_001", "client": "test"}).json()
+    sid, flow = r["session_id"], r["flow"]
+    assert {"visit_goal", "close"} <= {q["id"] for q in flow["questions"]} and flow["turn"] == 0
+    assert next(q for q in flow["questions"] if q["id"] == "visit_goal")["sentence"] == "What you want out of this visit"
+    _say(client, sid, "yes, I'm seeing Dr. Marsh this afternoon")
+    r = _say(client, sid, "yes that's her")
+    f = r["flow"]
+    said = [a for a in f["account_file"] if a["this_turn"]]
+    assert said and all(a["spoken"] and a["who"] for a in said), f["account_file"]
+    assert next(q for q in f["questions"] if q["id"] == "id_who")["status"] == "skipped"     # named with 'ready?'
+    if r["debrief"]["node"] == "brief":
+        r = _say(client, sid, "let's plan")
+    r = _say(client, sid, "get the eligible patient scheduled")
+    assert any(p["kind"] == "goal" for p in r["flow"]["plan_added"])
+    for _ in range(6):
+        if r["closed"]:
+            break
+        r = _say(client, sid, "no")
+    assert r["closed"] and not [q for q in r["flow"]["questions"] if q["status"] in ("queued", "current")]
+    assert not any(p["new"] for p in r["flow"]["plan"]) or r["flow"]["plan_added"]

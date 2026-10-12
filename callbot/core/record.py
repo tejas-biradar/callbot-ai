@@ -181,6 +181,13 @@ class ActsOnReading(BaseModel):
     verdict: str = Field("", description="WILL_ACT or STATUS_ONLY")
 
 
+class RaisesItemReading(BaseModel):
+    """Did the rep, unprompted, RAISE an item that is on the account's file? The rep's own words that state the problem
+    come first (proof: they must be found in the reply), then the label."""
+    quote: str = Field("", description="the rep's exact words that state the problem itself; '' if none")
+    verdict: str = Field("", description="RAISES_THIS_ITEM or DOES_NOT")
+
+
 class AboutItemReading(BaseModel):
     """The second look before a documented account barrier is passed over on EARLIER words: are they about THIS item?
     What the words are about comes BEFORE the label."""

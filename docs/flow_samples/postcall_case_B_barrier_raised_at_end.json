@@ -1,0 +1,3492 @@
+[
+ {
+  "session_id": "fe8420f93816",
+  "rep_id": "os_001",
+  "hcp_id": "hcp_0001",
+  "greeting": "Hi Carlos, how was your day? Ready to capture the call notes?",
+  "core": "debrief",
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 0,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_who",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "opener_broad",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "patients_check",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "profile_criteria",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "close",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    }
+   ],
+   "account_file": [],
+   "counts": {
+    "queued": 7,
+    "current": 0,
+    "answered": 0,
+    "no_answer": 0,
+    "skipped": 0,
+    "left_out": 0,
+    "dropped": 0
+   }
+  },
+  "specialty": "Hematologist-Oncologist",
+  "account_barriers": [],
+  "account_insights": [],
+  "agenda": [],
+  "agenda_gen_ms": 0,
+  "background_lanes": {
+   "incall_4a": false,
+   "rolling_extraction": false
+  }
+ },
+ {
+  "reply": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 3128,
+  "read_ms": 1234,
+  "read_wave1_ms": 1234,
+  "read_failures": 0,
+  "debrief": {
+   "node": "id_confirm_match",
+   "topic": "the roster match, said back in full",
+   "informs": [],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [],
+   "flags": [],
+   "stage": "",
+   "notes": [
+    "recorded under \"whether the rep is ready to log the visit\"",
+    "NOT ASKED - the rep had already answered \"who was visited, the account and its location\": \"yes I met Dr. Victor Almeida at Riverbend\"",
+    "now asking: \"the roster match, said back in full\""
+   ],
+   "flow_nbq": {},
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 1,
+   "current": "id_confirm_match",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_who",
+     "from": "queued",
+     "to": "skipped",
+     "reason": "already_answered"
+    },
+    {
+     "id": "id_confirm_match",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 5,
+    "current": 1,
+    "answered": 0,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   }
+  }
+ },
+ {
+  "reply": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1150,
+  "read_ms": 1146,
+  "read_wave1_ms": 1146,
+  "read_failures": 0,
+  "debrief": {
+   "node": "opener_broad",
+   "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+   "informs": [
+    "g_patient_identified"
+   ],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [],
+   "flags": [],
+   "stage": "",
+   "notes": [
+    "recorded under \"the roster match, said back in full\"",
+    "now asking: \"the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed\""
+   ],
+   "flow_nbq": {},
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 2,
+   "current": "opener_broad",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_confirm_match",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "opener_broad",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 6,
+    "current": 1,
+    "answered": 1,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   }
+  }
+ },
+ {
+  "reply": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers.",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 7251,
+  "read_ms": 7243,
+  "read_wave1_ms": 2256,
+  "read_failures": 0,
+  "debrief": {
+   "node": "insertion_scheduled",
+   "topic": "whether an insertion is on the calendar",
+   "informs": [
+    "g_insertion_scheduled"
+   ],
+   "move": "answers",
+   "events": [],
+   "filed": [
+    {
+     "node": "decision_status",
+     "quote": "he's going ahead with INLEXZO"
+    }
+   ],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "filed unasked under \"whether the HCP is proceeding, delaying, not starting or undecided\"   [Flow NBQ: Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.]",
+    "recorded under \"the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed\"   [Flow NBQ: Root split: 'No patient currently identified' vs 'Eligible patient exists'.]",
+    "patients placed on the tree: a new eligible patient x1 = decided / in execution",
+    "now asking: \"whether an insertion is on the calendar\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 3,
+   "current": "insertion_scheduled",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "opener_broad",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "patients_check",
+     "from": "queued",
+     "to": "dropped",
+     "reason": "no_longer_needed"
+    },
+    {
+     "id": "decision_status",
+     "from": null,
+     "to": "skipped",
+     "reason": "already_answered"
+    },
+    {
+     "id": "insertion_scheduled",
+     "from": null,
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "site_and_support",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "challenge_sweep",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 7,
+    "current": 1,
+    "answered": 2,
+    "no_answer": 0,
+    "skipped": 2,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 4698,
+  "read_ms": 4689,
+  "read_wave1_ms": 2906,
+  "read_failures": 0,
+  "debrief": {
+   "node": "profile_criteria",
+   "topic": "which patients the HCP sees as appropriate for INLEXZO",
+   "informs": [
+    "t_eligible_profile"
+   ],
+   "move": "answers",
+   "events": [],
+   "filed": [
+    {
+     "node": "site_and_support",
+     "quote": "at the Riverbend surgery center, and they want our nurse educator there on the day"
+    },
+    {
+     "node": "insertion_support",
+     "quote": "they want our nurse educator there on the day"
+    }
+   ],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "filed unasked under \"the planned site and the support the account wants\"   [Flow NBQ: Are there any workflow or practice-related barriers to starting treatment?; Identify the primary workflow barrier; Determine next action / keep workflow barrier open]",
+    "filed unasked under \"day-of or prep support needed\"   [Flow NBQ: Are there any workflow or practice-related barriers to starting treatment?; Identify the primary workflow barrier; Determine next action / keep workflow barrier open]",
+    "recorded under \"whether an insertion is on the calendar\"   [Flow NBQ: Is the INLEXZO insertion scheduled?]",
+    "now asking: \"which patients the HCP sees as appropriate for INLEXZO\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 4,
+   "current": "profile_criteria",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "profile_criteria",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "site_and_support",
+     "from": "queued",
+     "to": "skipped",
+     "reason": "already_answered"
+    },
+    {
+     "id": "insertion_support",
+     "from": null,
+     "to": "skipped",
+     "reason": "already_answered"
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 5,
+    "current": 1,
+    "answered": 3,
+    "no_answer": 0,
+    "skipped": 4,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1801,
+  "read_ms": 1462,
+  "read_wave1_ms": 1460,
+  "read_failures": 0,
+  "debrief": {
+   "node": "profile_post_bcg",
+   "topic": "what the HCP usually does after BCG failure",
+   "informs": [
+    "t_current_preference",
+    "t_consider_trigger"
+   ],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "recorded under \"which patients the HCP sees as appropriate for INLEXZO\"   [Flow NBQ: Eligible patient profile understanding]",
+    "now asking: \"what the HCP usually does after BCG failure\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ],
+    "Eligible patient profile understanding": [
+     "mainly the BCG-unresponsive ones"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 5,
+   "current": "profile_post_bcg",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "profile_criteria",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "profile_post_bcg",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 4,
+    "current": 1,
+    "answered": 4,
+    "no_answer": 0,
+    "skipped": 4,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Thanks. Any other challenges or concerns to note for this account?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 2829,
+  "read_ms": 1189,
+  "read_wave1_ms": 1183,
+  "read_failures": 0,
+  "debrief": {
+   "node": "challenge_sweep",
+   "topic": "any challenge that could affect the upcoming dose",
+   "informs": [
+    "g_anything_notable",
+    "c_notable_issue",
+    "g_patient_barrier",
+    "g_workflow_barrier"
+   ],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "recorded under \"what the HCP usually does after BCG failure\"   [Flow NBQ: Current treatment / prescribing preference; What would make HCP consider INLEXZO?]",
+    "the question builds on what the rep already said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+    "now asking: \"any challenge that could affect the upcoming dose\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ],
+    "Eligible patient profile understanding": [
+     "mainly the BCG-unresponsive ones"
+    ],
+    "Current treatment / prescribing preference": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "What would make HCP consider INLEXZO?": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 6,
+   "current": "challenge_sweep",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Thanks. Any other challenges or concerns to note for this account?"
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "profile_post_bcg",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "challenge_sweep",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 3,
+    "current": 1,
+    "answered": 5,
+    "no_answer": 0,
+    "skipped": 4,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Okay, thanks. Before we wrap up - another rep logged in August: no buy-and-bill process for INLEXZO at the surgery center yet. Did that come up with Doctor Almeida?",
+  "core": "debrief",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 3292,
+  "read_ms": 1115,
+  "read_wave1_ms": 1113,
+  "read_failures": 0,
+  "debrief": {
+   "node": "account_barrier_1",
+   "topic": "an update on the barrier documented at this account",
+   "informs": [],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "recorded under \"any challenge that could affect the upcoming dose\"   [Flow NBQ: Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context; Identify the Issue/Context; Are there any patient-level barriers to starting/ continuing treatment?; Are there any workflow or practice-related barriers to starting treatment?]",
+    "now asking: \"an update on the barrier documented at this account\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day",
+     "no, nothing else"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ],
+    "Eligible patient profile understanding": [
+     "mainly the BCG-unresponsive ones"
+    ],
+    "Current treatment / prescribing preference": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "What would make HCP consider INLEXZO?": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Are there any patient-level barriers to starting/ continuing treatment?": [
+     "no, nothing else"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 7,
+   "current": "account_barrier_1",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "no, nothing else",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Thanks. Any other challenges or concerns to note for this account?"
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Okay, thanks. Before we wrap up - another rep logged in August: no buy-and-bill process for INLEXZO at the surgery center yet. Did that come up with Doctor Almeida?"
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "account_barrier_1",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "challenge_sweep",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "asked",
+     "outcome": "",
+     "spoken": true,
+     "spoken_turn": 7,
+     "this_turn": true
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 2,
+    "current": 1,
+    "answered": 6,
+    "no_answer": 0,
+    "skipped": 4,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Noted - still open. Understood - they'll go through specialty pharmacy. To recap: Dr. Victor Almeida at Riverbend Surgery Center. a new eligible patient. The visit: he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO. Route instead of buy-and-bill: they'll go through specialty pharmacy. Decision: he's going ahead with INLEXZO. Scheduled: it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day. I also noted 1 other point you mentioned. I have the main points. Are we ready to finish?",
+  "core": "debrief",
+  "kind": "WRAP_UP",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 4214,
+  "read_ms": 4208,
+  "read_wave1_ms": 2221,
+  "read_failures": 0,
+  "debrief": {
+   "node": "close",
+   "topic": "whether to close the note",
+   "informs": [],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "recorded under \"an update on the barrier documented at this account\"",
+    "NOT ASKED - the rep had already answered \"how the doctor will get INLEXZO without buy-and-bill\": \"they'll go through specialty pharmacy\"",
+    "kept word for word as UNSCRIPTED - the tree has no place for it",
+    "now asking: \"whether to close the note\"",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day",
+     "no, nothing else"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ],
+    "Eligible patient profile understanding": [
+     "mainly the BCG-unresponsive ones"
+    ],
+    "Current treatment / prescribing preference": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "What would make HCP consider INLEXZO?": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Are there any patient-level barriers to starting/ continuing treatment?": [
+     "no, nothing else"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 8,
+   "current": "close",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "no, nothing else",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Thanks. Any other challenges or concerns to note for this account?"
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "answered",
+     "reason": "",
+     "words": "yes, it's still not set up, so for this patient they'll go through specialty pharmacy",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 1,
+     "line": "Okay, thanks. Before we wrap up - another rep logged in August: no buy-and-bill process for INLEXZO at the surgery center yet. Did that come up with Doctor Almeida?"
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they'll go through specialty pharmacy",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 8,
+     "asks": 1,
+     "line": "Noted - still open. Understood - they'll go through specialty pharmacy. To recap: Dr. Victor Almeida at Riverbend Surgery Center. a new eligible patient. The visit: he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO. Route instead of buy-and-bill: they'll go through specialty pharmacy. Decision: he's going ahead with INLEXZO. Scheduled: it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day. I also noted 1 other point you mentioned. I have the main points. Are we ready to finish?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "account_barrier_1",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "barrier_route_1",
+     "from": "queued",
+     "to": "skipped",
+     "reason": "already_answered"
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "asked",
+     "outcome": "still_open",
+     "spoken": true,
+     "spoken_turn": 7,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 1,
+    "answered": 7,
+    "no_answer": 0,
+    "skipped": 5,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "reply": "Thanks Carlos. The note is closed.",
+  "core": "debrief",
+  "kind": "CLOSED",
+  "closed": true,
+  "ae_routed": false,
+  "wall_ms": 1038,
+  "read_ms": 1033,
+  "read_wave1_ms": 1033,
+  "read_failures": 0,
+  "debrief": {
+   "node": "",
+   "topic": "",
+   "informs": [],
+   "move": "answers",
+   "events": [],
+   "filed": [],
+   "asking_again": false,
+   "cases": [
+    {
+     "who": "a new eligible patient",
+     "phase": "C",
+     "count": 1
+    }
+   ],
+   "flags": [],
+   "stage": "prescribing_decided",
+   "notes": [
+    "recorded under \"whether to close the note\"",
+    "the call is closed",
+    "stage to persist: HCP has decided to prescribe; readiness not yet assessed"
+   ],
+   "flow_nbq": {
+    "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.": [
+     "he's going ahead with INLEXZO"
+    ],
+    "Root split: 'No patient currently identified' vs 'Eligible patient exists'.": [
+     "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO"
+    ],
+    "Are there any workflow or practice-related barriers to starting treatment?": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day",
+     "no, nothing else"
+    ],
+    "Identify the primary workflow barrier": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Determine next action / keep workflow barrier open": [
+     "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "they want our nurse educator there on the day"
+    ],
+    "Is the INLEXZO insertion scheduled?": [
+     "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day"
+    ],
+    "Eligible patient profile understanding": [
+     "mainly the BCG-unresponsive ones"
+    ],
+    "Current treatment / prescribing preference": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "What would make HCP consider INLEXZO?": [
+     "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO"
+    ],
+    "Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Identify the Issue/Context": [
+     "no, nothing else"
+    ],
+    "Are there any patient-level barriers to starting/ continuing treatment?": [
+     "no, nothing else"
+    ]
+   },
+   "tree": "inlexzo_os_tree.json (the debrief tree - DIALOGUE_CORE=debrief)"
+  },
+  "flow": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 9,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "no, nothing else",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Thanks. Any other challenges or concerns to note for this account?"
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "answered",
+     "reason": "",
+     "words": "yes, it's still not set up, so for this patient they'll go through specialty pharmacy",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 1,
+     "line": "Okay, thanks. Before we wrap up - another rep logged in August: no buy-and-bill process for INLEXZO at the surgery center yet. Did that come up with Doctor Almeida?"
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they'll go through specialty pharmacy",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 9,
+     "asks": 1,
+     "line": "Noted - still open. Understood - they'll go through specialty pharmacy. To recap: Dr. Victor Almeida at Riverbend Surgery Center. a new eligible patient. The visit: he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO. Route instead of buy-and-bill: they'll go through specialty pharmacy. Decision: he's going ahead with INLEXZO. Scheduled: it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day. I also noted 1 other point you mentioned. I have the main points. Are we ready to finish?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "asked",
+     "outcome": "still_open",
+     "spoken": true,
+     "spoken_turn": 7,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 0,
+    "answered": 8,
+    "no_answer": 0,
+    "skipped": 5,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ },
+ {
+  "GET": {
+   "version": 1,
+   "core": "debrief",
+   "turn": 9,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you visited",
+     "sentence": "Which doctor and account you saw",
+     "topic": "who was visited, the account and its location",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes I met Dr. Victor Almeida at Riverbend",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes that's him",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Thanks. Let me look up the physician in the HCP roster. I found Dr. Victor Almeida affiliated with Riverbend Surgery Center in Columbus, OH. Is that the same HCP and account you visited?"
+    },
+    {
+     "id": "opener_broad",
+     "label": "The visit",
+     "sentence": "What the visit was about, in your words",
+     "topic": "the visit in the rep's own words - what it was about: treatment approach, barriers, patients, or anything else discussed",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Okay, thanks. What should I capture about their treatment approach, patient activity, and any barriers related to INLEXZO?"
+    },
+    {
+     "id": "patients_check",
+     "label": "Patients",
+     "sentence": "Whether the doctor has a patient for INLEXZO",
+     "topic": "whether the doctor has patients on INLEXZO or coming up",
+     "section": "debrief",
+     "status": "dropped",
+     "reason": "no_longer_needed",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "decision_status",
+     "label": "Decision",
+     "sentence": "Whether the doctor is going ahead with INLEXZO",
+     "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "he's going ahead with INLEXZO",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 3,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_scheduled",
+     "label": "Insertion scheduled",
+     "sentence": "Whether an insertion is on the calendar",
+     "topic": "whether an insertion is on the calendar",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Noted - I've captured that. Has an INLEXZO insertion been scheduled yet? Please avoid any patient identifiers."
+    },
+    {
+     "id": "site_and_support",
+     "label": "Site and support",
+     "sentence": "Where the insertion happens, and who helps",
+     "topic": "the planned site and the support the account wants",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "at the Riverbend surgery center, and they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "insertion_support",
+     "label": "Day-of support",
+     "sentence": "What support is needed on the day",
+     "topic": "day-of or prep support needed",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they want our nurse educator there on the day",
+     "new": true,
+     "because": "opened by what the rep said: \"it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day\"",
+     "added_turn": 4,
+     "changed_turn": 4,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "profile_criteria",
+     "label": "Patient profile",
+     "sentence": "Which patients the doctor sees as a fit",
+     "topic": "which patients the HCP sees as appropriate for INLEXZO",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "mainly the BCG-unresponsive ones",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Noted - Riverbend surgery center wants the nurse educator there on a specified day. More broadly, what patient profile does Doctor Almeida connect with INLEXZO?"
+    },
+    {
+     "id": "profile_post_bcg",
+     "label": "After BCG failure",
+     "sentence": "What the doctor does once BCG stops working",
+     "topic": "what the HCP usually does after BCG failure",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "he follows the NCCN guidance, checks for a clinical trial first and if there is none he'd go with INLEXZO",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Does Doctor Almeida usually try anything before INLEXZO once the post-BCG status is clear?"
+    },
+    {
+     "id": "challenge_sweep",
+     "label": "Other challenges",
+     "sentence": "Any other challenge that could get in the way",
+     "topic": "any challenge that could affect the upcoming dose",
+     "section": "debrief",
+     "status": "answered",
+     "reason": "",
+     "words": "no, nothing else",
+     "new": true,
+     "because": "opened by what the rep said: \"he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO\"",
+     "added_turn": 3,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Thanks. Any other challenges or concerns to note for this account?"
+    },
+    {
+     "id": "account_barrier_1",
+     "label": "Update on the buy-and-bill setup",
+     "sentence": "Whether the buy-and-bill setup is still a problem",
+     "topic": "an update on the barrier documented at this account",
+     "section": "account_file",
+     "status": "answered",
+     "reason": "",
+     "words": "yes, it's still not set up, so for this patient they'll go through specialty pharmacy",
+     "new": true,
+     "because": "on the account's file, logged by another rep in August",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 1,
+     "line": "Okay, thanks. Before we wrap up - another rep logged in August: no buy-and-bill process for INLEXZO at the surgery center yet. Did that come up with Doctor Almeida?"
+    },
+    {
+     "id": "barrier_route_1",
+     "label": "Route instead of buy-and-bill",
+     "sentence": "How the doctor gets INLEXZO without buy-and-bill",
+     "topic": "how the doctor will get INLEXZO without buy-and-bill",
+     "section": "debrief",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "they'll go through specialty pharmacy",
+     "new": true,
+     "because": "the buy-and-bill setup is still open",
+     "added_turn": 2,
+     "changed_turn": 8,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Recap and close",
+     "sentence": "Read the note back for you to confirm",
+     "topic": "whether to close the note",
+     "section": "close",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 9,
+     "asks": 1,
+     "line": "Noted - still open. Understood - they'll go through specialty pharmacy. To recap: Dr. Victor Almeida at Riverbend Surgery Center. a new eligible patient. The visit: he's identified a new eligible patient, BCG-unresponsive, and he's going ahead with INLEXZO. Route instead of buy-and-bill: they'll go through specialty pharmacy. Decision: he's going ahead with INLEXZO. Scheduled: it's planned for next month at the Riverbend surgery center, and they want our nurse educator there on the day. I also noted 1 other point you mentioned. I have the main points. Are we ready to finish?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "bar_02a",
+     "node": "account_barrier_1",
+     "kind": "barrier",
+     "text": "no buy-and-bill process for INLEXZO at the surgery center yet",
+     "label": "the buy-and-bill setup",
+     "who": "another rep",
+     "mine": false,
+     "when": "in August",
+     "as_of": "2026-08-21",
+     "source": "another rep",
+     "how": "asked",
+     "outcome": "still_open",
+     "spoken": true,
+     "spoken_turn": 7,
+     "this_turn": false
+    },
+    {
+     "id": "bar_02b",
+     "node": "account_barrier_2",
+     "kind": "barrier",
+     "text": "cystoscopy slots booked about six weeks out",
+     "label": "the scheduling capacity",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-15",
+     "source": "rep call note",
+     "how": "not_raised",
+     "outcome": "",
+     "spoken": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 0,
+    "answered": 8,
+    "no_answer": 0,
+    "skipped": 5,
+    "left_out": 0,
+    "dropped": 1
+   }
+  }
+ }
+]

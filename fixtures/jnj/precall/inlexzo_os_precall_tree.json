@@ -396,6 +396,12 @@
     "Let's keep to the visit."
    ]
   },
+  "post_close": {
+   "say": [
+    "We've already wrapped up - if you need to add something, start a new prep.",
+    "The prep is closed. Start a new session if you'd like to add to the plan."
+   ]
+  },
   "go_ahead": {
    "say": [
     "Go ahead."
@@ -405,5 +411,52 @@
  "budget": {
   "max_questions": 3,
   "why": "Real debriefs: reps tolerate one confirmation and a handful of questions; a pre-call should be shorter than a debrief. The goal question is always asked."
+ },
+ "flow_labels": {
+  "_note": "How each question is named when it is shown rather than spoken. `label`: 2-4 words. `sentence`: one plain line saying what the question finds out. DRAFTS by engineering, for domain approval. Never spoken; the spoken wordings are the nodes' own. {barrier} / {contact} are filled from the call; a question without an entry falls back to its recap name, then its topic.",
+  "id_who": {
+   "label": "Who you're seeing",
+   "sentence": "Which doctor and account you're seeing"
+  },
+  "id_confirm_match": {
+   "label": "Confirm the doctor",
+   "sentence": "Check we found the right doctor"
+  },
+  "id_not_found": {
+   "label": "Doctor not on your list",
+   "sentence": "The doctor isn't on your list - check the name"
+  },
+  "brief": {
+   "label": "What's on file",
+   "sentence": "What's on file for this doctor"
+  },
+  "visit_goal": {
+   "label": "Your goal",
+   "sentence": "What you want out of this visit"
+  },
+  "followup_items": {
+   "label": "Open items",
+   "sentence": "Which open items go on your plan"
+  },
+  "meeting_who": {
+   "label": "Contact to see",
+   "sentence": "Whether you'll also see {contact}"
+  },
+  "support_needed": {
+   "label": "Support or materials",
+   "sentence": "Whether you need an MSL, FRM or materials"
+  },
+  "ae_reported": {
+   "label": "Adverse event reported",
+   "sentence": "Whether the side effect was reported to the company"
+  },
+  "pqc_reported": {
+   "label": "Quality issue reported",
+   "sentence": "Whether the product issue was reported"
+  },
+  "close": {
+   "label": "Your plan, read back",
+   "sentence": "Read your plan back to you"
+  }
  }
 }
