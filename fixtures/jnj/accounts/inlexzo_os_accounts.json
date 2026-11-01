@@ -97,6 +97,14 @@
    "city": "Jackson",
    "state": "MS",
    "region_id": "reg_east"
+  },
+  {
+   "id": "acct_us_uro_13",
+   "name": "The Cleveland Clinic-Neurological Inst",
+   "account_type": "Academic Medical Center",
+   "city": "Garfield Heights",
+   "state": "OH",
+   "region_id": "reg_east"
   }
  ],
  "hcps": [
@@ -330,6 +338,17 @@
    "reps": [
     "os_001"
    ]
+  },
+  {
+   "id": "hcp_us_29",
+   "name": "Dr. Juan Antonio Jimenez",
+   "account": "acct_us_uro_13",
+   "reps": [
+    "os_001"
+   ],
+   "aliases": [
+    "Dr. Juan Jimenez"
+   ]
   }
  ],
  "barriers": [
@@ -554,6 +573,18 @@
    "as_of": "2026-09-22",
    "logged_by": "os_001",
    "source": "another rep",
+   "status": "open"
+  },
+  {
+   "id": "bar_13a",
+   "account": "acct_us_uro_13",
+   "hcp": "hcp_us_29",
+   "category": "formulary",
+   "documented": "INLEXZO not yet on the Cleveland Clinic formulary; waiting on P&T committee approval, expected after June 3rd. Dr. Jimenez cannot start patients until it is listed.",
+   "say": "INLEXZO not on the Cleveland Clinic formulary yet, waiting on the P&T approval",
+   "as_of": "2026-10-14",
+   "logged_by": "os_001",
+   "source": "rep call note",
    "status": "open"
   }
  ]

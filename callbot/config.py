@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     debrief_barrier_state: str = ".debrief_state/account_barriers.json"   # status + history per barrier, survives a restart
     debrief_barrier_position: str = "start"   # start = right after the identity is confirmed (domain request 2026-09-29); end = before the close
     debrief_detection_min_confidence: float = 0.8   # a detection-engine barrier nobody reviewed is spoken only at or above this
+    # The business's compliance classifier (callbot/core/slm_guard.py): every question ADDED during a call is sent there with
+    # the conversation so far, off the latency path; a question not cleared is never asked. Off = nothing is sent.
+    slm_compliance_enabled: bool = False
+    slm_compliance_url: str = ""
     debrief_max_followups: int = -1           # follow-up questions after the open question: -1 = the tree's budget, 0 = no limit
     # the PRE-CALL prep (callbot/precall/, endpoints /precalls): independent of DIALOGUE_CORE; off unless set in .env
     precall_enabled: bool = True              # PRECALL_ENABLED=false turns the /precalls route off

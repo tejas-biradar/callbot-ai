@@ -319,7 +319,7 @@ def start_call(req: StartReq):
         log.greeting(greeting)
         app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call, review=log)
         return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": greeting,
-                "core": "debrief", "flow": call.last_flow, "specialty": getattr(ctx.hcp, "specialty", ""),
+                "core": "debrief", "flow": call.flow_now(), "specialty": getattr(ctx.hcp, "specialty", ""),
                 "account_barriers": [], "account_insights": [], "agenda": [], "agenda_gen_ms": 0,
                 "background_lanes": {"incall_4a": False, "rolling_extraction": False}}
     agenda = store.get_cached_agenda(hcp_id)
@@ -834,6 +834,18 @@ def turn_stream(sid: str, req: TurnReq):
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
+@app.get("/calls/{sid}/flow")
+def get_flow(sid: str):
+    """The question flow as it stands NOW (debrief core): the same `flow` block a turn returns, re-read - so compliance
+    verdicts that land between turns (they run in the background while the rep talks) reach the page without a turn."""
+    cs: _Sess = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found")
+    if cs.debrief is None:
+        raise HTTPException(409, "the question flow is served by the debrief core (DIALOGUE_CORE=debrief)")
+    return cs.debrief.flow_now()
+
+
 @app.get("/calls/{sid}")
 def get_call(sid: str):
     cs: _Sess = app.state.sessions.get(sid)
@@ -1119,6 +1131,33 @@ def test_reset(req: ResetReq, request: Request):
     return {"ok": True, "rep_id": req.rep_id, "hcp_id": req.hcp_id,
             "stage": store.get_product_stage(req.hcp_id, req.product),
             "baseline": "restored" if restored else "captured"}
+
+
+@app.post("/test/reset-demo")
+def test_reset_demo():
+    """TEST SUPPORT: put the demo back to how a fresh server starts, without a restart. The server remembers a visit in
+    TWO places and both are cleared:
+      - the account barriers (status + per-rep history, in memory AND in the state file): what was answered on a
+        barrier, and the 14-day quiet period after a rep answered it;
+      - the visit memory of every warmed rep (in memory only): 'last time you logged ...', open items, the stage,
+        interactions. Each rep is re-loaded from the seed on their next call.
+    Clearing only the barriers left the visit memory, so the bot still spoke of the earlier call until a restart.
+    A call already open keeps what it loaded: start a new call after the reset.
+
+    404 unless TEST_ENDPOINTS_ENABLED=true. Unlike the other test endpoints it answers any client, not only loopback:
+    the demo is opened from another machine (a VM), where the loopback rule refused the '/ui' button with a 403."""
+    st = app.state.sys.settings
+    if not getattr(st, "test_endpoints_enabled", False):
+        raise HTTPException(404, "Not Found")
+    cleared, seen = 0, set()
+    for attr in ("debrief", "precall"):
+        repo = getattr(getattr(app.state, attr, None), "barriers", None)
+        if repo is not None and hasattr(repo, "reset") and id(repo) not in seen:
+            seen.add(id(repo))
+            cleared += repo.reset()          # debrief and precall share ONE repository; reset it once
+    reps = app.state.sys.warmer.forget_all()
+    app.state.store_baselines.clear()        # a /test/reset baseline would put the forgotten state back
+    return {"ok": True, "barriers_cleared": cleared, "barriers_on": bool(seen), "reps_reloaded": reps}
 
 
 def main() -> None:

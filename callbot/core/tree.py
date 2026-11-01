@@ -133,9 +133,20 @@ class DebriefTree:
         """The first question about the visit itself - where continuity belongs ('Last time you logged ...')."""
         return "opener_broad" if self.node("opener_broad") is not None else ""
 
-    def after_heard(self, nid: str) -> list[str]:
-        """The wording(s) to use right after saying back what the rep already raised on this question."""
-        return list((self.questions.get(nid) or {}).get("after_heard") or [])
+    def after_heard(self, nid: str, record=None) -> list[str]:
+        """The wording(s) to use right after saying back what the rep already raised on this question. An entry may be
+        {"say", "needs"}: with a record, only the wordings whose conditions it confirms ('Did any patients come up as
+        well?' never after the rep spoke of patients)."""
+        from callbot.core.conditions import all_hold
+        out = []
+        for e in (self.questions.get(nid) or {}).get("after_heard") or []:
+            if isinstance(e, dict):
+                if record is not None and not all_hold(e.get("needs") or [], record, record.present()):
+                    continue
+                e = e.get("say", "")
+            if e:
+                out.append(e)
+        return out
 
     def clarify(self, nid: str) -> list[str]:
         """What the bot says when the rep asks what THIS question means or refers to ('the new patient or the old one?'):

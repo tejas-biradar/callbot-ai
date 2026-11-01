@@ -117,7 +117,8 @@ class Inventory:
             if isinstance(q, dict) and qid in intents:
                 for part in (q.get("parts") or {}).values():
                     intents[qid]["variants"] += [v for v in part.get("ask") or [] if v not in intents[qid]["variants"]]
-                intents[qid]["variants"] += [v for v in q.get("after_heard") or [] if v not in intents[qid]["variants"]]
+                heard = [v.get("say", "") if isinstance(v, dict) else v for v in q.get("after_heard") or []]
+                intents[qid]["variants"] += [v for v in heard if v and v not in intents[qid]["variants"]]
         inv = cls({"acks": data.get("acks") or [], "intents": list(intents.values())})
         inv.drafts = {w for ws in (data.get("draft_wordings") or {}).values() if isinstance(ws, list) for w in ws}
         return inv

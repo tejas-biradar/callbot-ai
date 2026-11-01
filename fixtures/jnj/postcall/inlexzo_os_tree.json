@@ -148,9 +148,14 @@
    "asks_for": "the rep's own account of the visit - what it was about, whatever that was (the doctor's treatment approach, barriers, current or upcoming INLEXZO patients, or something else such as educating the staff)",
    "premise": "",
    "after_heard": [
-    "Did any patients come up as well?"
+    {
+     "say": "Did any patients come up as well?",
+     "needs": [
+      "not:known:patients"
+     ]
+    }
    ],
-   "after_heard_why": "draft: the rep already said what the visit was about (said back first, 'You mentioned ...'); the broad opener asked again made the rep repeat themselves (frustrated transcript 6)"
+   "after_heard_why": "draft: the rep already said what the visit was about (said back first, 'You mentioned ...'); the broad opener asked again made the rep repeat themselves (frustrated transcript 6). Only when the rep has not spoken of patients: after 'he has a patient ...' it asked 'Did any patients come up as well?' (demo run, 2026-10-13) - the plain open question is asked instead."
   },
   "maintenance_clarify": {
    "asks_for": "whether 'maintenance' meant BCG maintenance, and whether that patient is post BCG failure or still responding on BCG",
@@ -1069,7 +1074,7 @@
       "unread"
      ],
      "needs": [
-      "barrier:1_buyandbill"
+      "barrier:1_category=buy_and_bill"
      ],
      "draft": true,
      "why": "draft (client demo feedback, 2026-10-08): the question flow changes with the barrier the rep raised - a buy-and-bill gap that is still open asks which route instead; skipped when the rep already said it"
@@ -1346,7 +1351,7 @@
       "unread"
      ],
      "needs": [
-      "barrier:2_buyandbill"
+      "barrier:2_category=buy_and_bill"
      ],
      "draft": true,
      "why": "draft (client demo feedback, 2026-10-08): the question flow changes with the barrier the rep raised - a buy-and-bill gap that is still open asks which route instead; skipped when the rep already said it"
@@ -1591,8 +1596,14 @@
       }
      },
      "needs": [
-      "not:outcome:decision_status=not_starting"
-     ]
+      "not:outcome:decision_status=not_starting",
+      "not:barrier:any_open=formulary"
+     ],
+     "tells": {
+      "support_wanted": "the rep says the account wants support around the insertion: someone from J&J there on the day (a nurse educator, the rep), training, or prep help",
+      "no_support": "the rep says no support is needed"
+     },
+     "tells_why": "the support hand-off card in the flow (client demo ask, 2026-11-01): shown only when the rep says support is wanted"
     },
     {
      "id": "insertion_support",
@@ -1608,7 +1619,12 @@
      ],
      "when_flags": [
       "identifier_case"
-     ]
+     ],
+     "tells": {
+      "support_wanted": "the rep says the account wants support around the insertion: someone from J&J there on the day (a nurse educator, the rep), training, or prep help",
+      "no_support": "the rep says no support is needed"
+     },
+     "tells_why": "the support hand-off card in the flow (client demo ask, 2026-11-01): shown only when the rep says support is wanted"
     }
    ]
   },
@@ -1715,7 +1731,12 @@
         "outcome:pipeline_next_status=moving|outcome:insertion_scheduled=scheduled"
        ]
       }
-     }
+     },
+     "tells": {
+      "support_wanted": "the rep says the account wants support around the insertion: someone from J&J there on the day (a nurse educator, the rep), training, or prep help",
+      "no_support": "the rep says no support is needed"
+     },
+     "tells_why": "the support hand-off card in the flow (client demo ask, 2026-11-01): shown only when the rep says support is wanted"
     },
     {
      "id": "pipeline_barriers",
@@ -2219,7 +2240,12 @@
         "outcome:insertion_scheduled=not_scheduled"
        ]
       }
-     }
+     },
+     "tells": {
+      "support_wanted": "the rep says the account wants support around the insertion: someone from J&J there on the day (a nurse educator, the rep), training, or prep help",
+      "no_support": "the rep says no support is needed"
+     },
+     "tells_why": "the support hand-off card in the flow (client demo ask, 2026-11-01): shown only when the rep says support is wanted"
     },
     {
      "id": "challenge_sweep",
@@ -2354,7 +2380,12 @@
         "outcome:insertion_scheduled=scheduled"
        ]
       }
-     }
+     },
+     "tells": {
+      "support_wanted": "the rep says the account wants support around the insertion: someone from J&J there on the day (a nurse educator, the rep), training, or prep help",
+      "no_support": "the rep says no support is needed"
+     },
+     "tells_why": "the support hand-off card in the flow (client demo ask, 2026-11-01): shown only when the rep says support is wanted"
     }
    ]
   },
@@ -2389,6 +2420,11 @@
       "g_patient_barrier",
       "g_workflow_barrier"
      ],
+     "needs": [
+      "not:answered:pipeline_barriers",
+      "not:barrier:any_open=formulary"
+     ],
+     "needs_why": "demo feedback 2026-10-13: right after 'Any barriers or delays to starting INLEXZO for the next patient?' this sweep asked the same thing again ('Anything that could slow down the next insertion?')",
      "besides": {
       "id": "challenge_sweep_besides",
       "ask": [

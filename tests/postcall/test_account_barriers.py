@@ -457,3 +457,31 @@ def test_words_about_something_else_never_pass_over_a_barrier(tree, inv):
     line = eng._next()
     assert "account_barrier_1" not in eng.record.taken and "account_barrier_1" not in eng.record.outcomes
     assert eng._last[0] == "account_barrier_1" and "nursing team still needing" in line, line
+
+
+def test_a_barrier_category_is_named_in_the_tree_and_read_from_the_data_never_coded(tree):
+    """`barrier:<n>_category=` / `_open=` take the category from the accounts file: a new barrier or a new category
+    changes the flow by editing the tree and the data only. `_open` stops holding once the rep says it is resolved."""
+    from callbot.core.conditions import holds, problems
+    r = _identified()
+    r.account_barriers = [{"slot": 2, "category": "formulary"}]
+    assert holds("barrier:2_category=formulary", r, set()) and holds("barrier:any_open=formulary,coverage", r, set())
+    assert not holds("barrier:1_category=formulary", r, set()) and not holds("barrier:any_category=prior_auth", r, set())
+    assert holds("barrier:any_open", r, set())
+    r.outcomes["account_barrier_2"] = "partly_resolved"
+    assert holds("barrier:any_open=formulary", r, set())
+    r.outcomes["account_barrier_2"] = "resolved"
+    assert not holds("barrier:any_open=formulary", r, set()) and holds("barrier:2_category=formulary", r, set())
+    assert not problems("not:barrier:any_open=formulary", tree) and not problems("barrier:1_category=a,b_c", tree)
+    assert problems("barrier:3_open", tree) and problems("barrier:1_category=", tree) and problems("barrier:1_formulary", tree)
+
+
+def test_every_barrier_category_the_tree_names_exists_in_the_accounts_file(tree):
+    """A misspelt category in the tree would silently never hold - caught here, offline."""
+    import re
+    from pathlib import Path
+    from callbot.account_barriers import SEED
+    known = {b.get("category") for b in json.loads(Path(SEED).read_text(encoding="utf-8")).get("barriers") or []}
+    raw = Path("fixtures/jnj/postcall/inlexzo_os_tree.json").read_text(encoding="utf-8")
+    named = {c for m in re.finditer(r"barrier:(?:[12]|any)_(?:category|open)=([a-z_,]+)", raw) for c in m.group(1).split(",")}
+    assert named and named <= known, named - known

@@ -115,6 +115,10 @@ def _identity_content(reading: TurnReading, node_id: str) -> bool:
     return bool(got.hcp_name or got.account)
 
 
+def _placed(reading: TurnReading) -> bool:
+    return reading.placement is not None and bool(reading.placement.cases or reading.placement.flags)
+
+
 def _tells_the_visit(record: VisitRecord, tree: DebriefTree, reading: TurnReading) -> bool:
     """Did the reply tell something about the VISIT beyond the question it answered: a patient not mentioned before (and
     placed on the record), an event to follow up (an adverse event ...), or an answer to a later question? Read from what
@@ -240,6 +244,15 @@ def _take_content(record: VisitRecord, tree: DebriefTree, reading: TurnReading, 
         # at the opener, MERGE with patients already placed (a reply before the opener may have placed them)
         record.place(reading.placement, tree.flags, merge=not at_opener or bool(record.cases))
         reading.changed_record = before != (record.identified, record.started, [c.phase for c in record.cases], list(record.flags))
+    if reading.about_patients:
+        record.patients_said = True
+    if (node_id == "id_confirm_match" and reading.outcome == "yes" and not record.past_opener()
+            and _placed(reading)):
+        # 'yes that's him - he has a patient on INLEXZO ...': the visit was told with the confirmation (comprehend.read
+        # reads it as the open question would). The open question would ask for what was just said: it is taken with these
+        # words, and the walk goes on from what they placed - as for a documented barrier answered up front.
+        record.taken.append("opener_broad")
+        record.said.setdefault("opener_broad", []).append(reply)
     for f in reading.filed:                                    # volunteered: filed where it belongs on the tree
         record.said.setdefault(f.node, []).append(f.quote)
         if f.node not in record.volunteered:
@@ -499,6 +512,7 @@ class DebriefEngine:
         self.recap_on_close = True                     # read the note back before the close question
         self.roster_hit: Optional[dict] = None
         self.barrier_matches: list[str] = []           # account-barrier nodes the rep raised unasked (matched to the file)
+        self.gate = None                               # node id -> may it be asked? (the compliance check; None = always)
         self._summaries: dict[tuple[str, str], object] = {}   # (node, words) -> the restatement being prepared
         self.turn_ms = 0
 
@@ -800,8 +814,8 @@ class DebriefEngine:
         # stated where it stands (taken, with the status said back).
         heard_here = (self._worth_saying(node_id, self.record.heard.get(node_id) or {})
                       and not node_id.startswith("account_barrier_"))
-        if bare is None and heard_here and self.tree.after_heard(node_id):
-            bare = next((w for w in self.tree.after_heard(node_id) if "{" not in w), None)
+        if bare is None and heard_here and self.tree.after_heard(node_id, self.record):
+            bare = next((w for w in self.tree.after_heard(node_id, self.record) if "{" not in w), None)
         heard = " ".join(x for x in (self._file_prefix(node_id),
                                      self._heard_prefix(node_id, about_this_question=bare is not None)) if x)
         # What the rep VOLUNTEERED this turn is news and is said back first; the heard say-back only replaces a prefix that
@@ -859,6 +873,13 @@ class DebriefEngine:
                 self._recheck_barriers()
             if node_id is None:
                 return None
+            if self.gate is not None and not self.gate(node_id):
+                # a question added during the call that the compliance check did not clear (or not in time): passed over,
+                # on record as never asked, and the walk goes on
+                self.record.asked.append(node_id)
+                self.record.not_asked.append(node_id)
+                self.record.blocked.append(node_id)
+                continue
             try:
                 line, bare = self._say(node_id, reading, reply)
                 break

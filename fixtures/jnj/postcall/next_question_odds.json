@@ -1,0 +1,151 @@
+{
+ "source": "generated_os_training_transcripts.xlsx: 1498 scripted calls, counted 2026-11-01 (2613 bot lines matched no question and were left out)",
+ "use": "display only: the % next to a queued question in the flow; the walk keeps the tree's order",
+ "next": {
+  "<start>": {
+   "greet_ready": 1498
+  },
+  "access_blocker": {
+   "insertion_scheduled": 236
+  },
+  "account_challenges": {
+   "close": 80,
+   "ae_education_clarify": 36
+  },
+  "ae_education_clarify": {
+   "future_barrier": 119,
+   "close": 116,
+   "challenge_sweep": 63,
+   "pipeline_barriers": 32,
+   "profile_criteria": 18
+  },
+  "ae_reported": {
+   "profile_criteria": 259
+  },
+  "bcg_status_confirm": {
+   "education_topics": 177
+  },
+  "challenge_sweep": {
+   "close": 405,
+   "profile_criteria": 235,
+   "ae_education_clarify": 98,
+   "pqc_reported": 66,
+   "truncated_clarify": 56
+  },
+  "closing_insights": {
+   "other_hcps_names": 116
+  },
+  "decision_status": {
+   "access_blocker": 236,
+   "insertion_scheduled": 70
+  },
+  "education_topics": {
+   "ae_education_clarify": 119,
+   "future_barrier": 58
+  },
+  "future_barrier": {
+   "insertion_scheduled": 177
+  },
+  "greet_ready": {
+   "id_who": 1441,
+   "pause": 57
+  },
+  "id_city_state": {
+   "id_confirm_as_provided": 89
+  },
+  "id_confirm_as_provided": {
+   "profile_criteria": 52,
+   "maintenance_clarify": 37
+  },
+  "id_confirm_match": {
+   "pipeline_next_status": 348,
+   "ae_reported": 259,
+   "decision_status": 236,
+   "bcg_status_confirm": 177,
+   "maintenance_clarify": 146,
+   "no_candidate_barrier": 116,
+   "no_identifiers": 70
+  },
+  "id_lookup": {
+   "id_confirm_match": 1352,
+   "other_hcps_confirm": 116,
+   "id_spell_last": 89
+  },
+  "id_name": {
+   "id_lookup": 651
+  },
+  "id_spell_last": {
+   "id_city_state": 89
+  },
+  "id_who": {
+   "id_lookup": 685,
+   "id_name": 564,
+   "presence_repeat": 192
+  },
+  "insertion_scheduled": {
+   "site_and_support": 419,
+   "insertion_timing_site": 259,
+   "profile_criteria": 177,
+   "insertion_support": 70
+  },
+  "insertion_support": {
+   "pipeline_barriers": 316,
+   "challenge_sweep": 289,
+   "ae_education_clarify": 72
+  },
+  "insertion_timing_site": {
+   "insertion_support": 607
+  },
+  "maintenance_clarify": {
+   "insertion_scheduled": 183
+  },
+  "no_candidate_barrier": {
+   "closing_insights": 116
+  },
+  "no_identifiers": {
+   "decision_status": 70
+  },
+  "other_hcps_confirm": {
+   "other_hcps_status": 116
+  },
+  "other_hcps_names": {
+   "id_lookup": 116
+  },
+  "other_hcps_recent_insertion": {
+   "account_challenges": 116
+  },
+  "other_hcps_status": {
+   "other_hcps_recent_insertion": 116
+  },
+  "pipeline_barriers": {
+   "profile_criteria": 348
+  },
+  "pipeline_next_status": {
+   "insertion_timing_site": 348
+  },
+  "pqc_reported": {
+   "close": 66
+  },
+  "presence_repeat": {
+   "id_lookup": 105,
+   "id_name": 87
+  },
+  "profile_criteria": {
+   "profile_post_bcg": 1072,
+   "close": 253
+  },
+  "profile_post_bcg": {
+   "close": 465,
+   "challenge_sweep": 348,
+   "insertion_scheduled": 259
+  },
+  "site_and_support": {
+   "profile_criteria": 236,
+   "challenge_sweep": 160,
+   "ae_education_clarify": 23
+  },
+  "truncated_clarify": {
+   "close": 56
+  }
+ }
+}

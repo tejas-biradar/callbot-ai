@@ -140,6 +140,13 @@ class GraphWarmer:
         """Scheduled refresh / CDC hook: re-warm a rep from the source of record."""
         self.warm(rep_id)
 
+    def forget_all(self) -> list[str]:
+        """Drop every warmed rep: the next `get` re-loads each one from the source of record, as after a restart.
+        A call already open keeps the store it holds."""
+        reps = list(self._hot)
+        self._hot.clear()
+        return reps
+
     # ---- serving -------------------------------------------------------------
 
     def get(self, rep_id: str) -> tuple[GraphStore, GraphRetriever, bool]:

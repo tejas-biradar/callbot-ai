@@ -50,6 +50,7 @@ class FlowView:
         self.turn = 0                    # 0 = the call's opening line
         self._done = 0
         self._files: dict[str, int] = {}   # account-file entry id -> the turn it was first spoken
+        self._open_order: list[str] = []    # the open questions (current + queued) in order, as last shown
 
     def update(self, *, resolved: dict[str, tuple[str, str, str]], current: str, upcoming: list[str],
                info: Callable[[str], tuple[str, str, str]], because: Callable[[str], str],
@@ -68,7 +69,7 @@ class FlowView:
             added = self.turn > 0
             self.items[nid] = {"id": nid, "label": label, "sentence": sentence, "topic": topic, "section": section, "status": "",
                                "reason": "", "words": "", "new": added, "because": because(nid) if added else "",
-                               "added_turn": self.turn, "changed_turn": self.turn, "asks": 0, "line": ""}
+                               "added_turn": self.turn, "changed_turn": self.turn, "asks": 0, "line": "", "before": ""}
         for nid, it in self.items.items():
             if nid in resolved:
                 status, reason, words = resolved[nid]
@@ -97,6 +98,20 @@ class FlowView:
         done = sorted((it for it in self.items.values() if it["status"] not in OPEN), key=lambda x: x.get("order", 0))
         cur = [it for it in self.items.values() if it["status"] == CURRENT]
         queued = sorted((it for it in self.items.values() if it["status"] == QUEUED), key=lambda x: order.get(x["id"], 99))
+        # where a question added this turn slots in (the open question it comes before), and which queued questions MOVED
+        # UP: one now ahead of a question it was behind last turn (a new branch placed it earlier). Reported, never decided.
+        now_open = [it["id"] for it in cur + queued]
+        for i, nid in enumerate(now_open):
+            it = self.items[nid]
+            if it["new"] and it["added_turn"] == self.turn:
+                it["before"] = now_open[i + 1] if i + 1 < len(now_open) else ""
+        kept = [nid for nid in now_open if nid in self._open_order]
+        before = {nid: i for i, nid in enumerate(nid for nid in self._open_order if nid in kept)}
+        for i, nid in enumerate(kept):
+            if i < before[nid] and self.items[nid]["status"] == QUEUED:
+                changes.append({"id": nid, "from": QUEUED, "to": QUEUED, "reason": "moved_up",
+                                "past": [o for o in kept[i + 1:] if before[o] < before[nid]]})
+        self._open_order = now_open
         files = []
         for e in account_file:
             if e.get("spoken") and e["id"] not in self._files:

@@ -146,9 +146,11 @@ def test_applies_is_has_any_lacks_over_phases_and_flags():
 
 
 def test_a_ramping_practice_walks_the_pipeline_then_the_hcp_then_the_sweep(tree):
+    # the sweep is not asked once the pipeline's own barriers question was answered: it asked the same thing again
+    # ('Anything that could slow down the next insertion?' right after 'Any barriers or delays ...', demo 2026-10-13)
     assert run(identified([M(1), B(3)]), tree) == [
         "pipeline_next_status", "insertion_timing_site", "insertion_support", "pipeline_barriers",
-        "profile_criteria", "profile_post_bcg", "challenge_sweep"]
+        "profile_criteria", "profile_post_bcg"]
 
 
 def test_a_blocked_case_gets_the_four_way_decision_and_its_child(tree, inv):
@@ -2020,3 +2022,16 @@ def test_the_reading_log_records_every_reading_with_its_full_input_and_is_off_by
     assert "hold on a second" in waits["user"] and waits["system"] and waits["schema"] == "OutcomeReading" and not waits["failed"]
     assert next(r for r in rows if r["task"] == "move")["failed"] is True
     assert next(r for r in rows if r["task"] == "reflect")["output"]["text"].startswith("Noted")
+
+
+def test_did_any_patients_come_up_is_never_asked_after_the_rep_spoke_of_patients():
+    """The open question's `after_heard` wording presumes the rep's earlier words were not about patients (demo run,
+    2026-10-13: 'yes he has a patient ...' was followed by 'Did any patients come up as well?')."""
+    tree = DebriefTree.load(DEFAULT_PATH)
+    r = VisitRecord(ready=True)
+    assert tree.after_heard("opener_broad", r) == ["Did any patients come up as well?"]
+    r.patients_said = True
+    assert tree.after_heard("opener_broad", r) == []
+    r = VisitRecord(ready=True, cases=[Case(who="current patient", phase="M")])
+    assert tree.after_heard("opener_broad", r) == []
+    assert tree.after_heard("opener_broad")                    # without a record: every wording (the inventory, the audit)

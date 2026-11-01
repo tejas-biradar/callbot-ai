@@ -235,3 +235,29 @@ def test_every_question_a_ui_can_show_has_a_label_and_a_sentence():
         assert not missing, (path, missing)
         assert set(tree.flow_labels) <= {n.id for n in tree.nodes()}, (path, set(tree.flow_labels) - ids)
         assert all(len(e["sentence"]) <= 60 for e in tree.flow_labels.values()), path
+
+
+def test_the_demo_reset_forgets_the_barrier_answers_and_the_visit_memory_without_a_restart(tmp_path):
+    """The demo complaint (2026-10-31): after the barrier reset the bot still remembered the earlier call until the
+    server was restarted - the barriers were cleared, the visit memory (in the warmed store) was not. Both are now."""
+    api.app.state.settings_override = Settings(
+        large_provider="mock", small_provider="mock", extractor_provider="mock", classifier_provider="mock",
+        incall_provider="mock", matcher_impl="lexical", incall_reasoning_enabled=False, rolling_extraction_enabled=False,
+        working_set_loader="jnj", warm_on_startup=False, snapshot_path=str(tmp_path / "snap.json"),
+        dialogue_core="legacy", precall_enabled=True, debrief_warm_up=False, test_endpoints_enabled=True,
+        debrief_barrier_state=str(tmp_path / "barriers.json"))
+    try:
+        with TestClient(api.app) as c:
+            repo = api.app.state.precall.barriers
+            repo.record("bar_01a", {"date": "2026-10-30", "rep_id": "os_001", "call": "c1", "outcome": "resolved"})
+            assert (tmp_path / "barriers.json").exists()
+            store, _r, _ = api.app.state.sys.warmer.get("os_001")
+            store.set_visit_state("hcp_us_01", "inlexzo", {"visits": 1, "identified": 2})
+            r = c.post("/test/reset-demo").json()
+            assert r["ok"] and r["barriers_cleared"] == 1 and "os_001" in r["reps_reloaded"]
+            assert not (tmp_path / "barriers.json").exists()
+            assert all(not b.history for b in repo._by_id.values())
+            fresh, _r, _ = api.app.state.sys.warmer.get("os_001")
+            assert fresh is not store and fresh.get_visit_state("hcp_us_01", "inlexzo") == {}
+    finally:
+        api.app.state.settings_override = None

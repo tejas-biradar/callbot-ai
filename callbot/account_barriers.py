@@ -77,6 +77,7 @@ def _day(text: str) -> Optional[date]:
 class BarrierRepository:
     def __init__(self, seed: str | Path = SEED, state_path: str | Path | None = None) -> None:
         self._lock = threading.Lock()
+        self._seed = seed
         self._state_path = Path(state_path) if state_path else None
         self._by_id: dict[str, AccountBarrier] = {}
         raw = json.loads(Path(seed).read_text(encoding="utf-8")) if Path(seed).exists() else {}
@@ -149,6 +150,27 @@ class BarrierRepository:
         tmp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self._state_path)    # a crash mid-write leaves the previous file whole
 
+    def reset(self) -> int:
+        """TEST SUPPORT: forget everything written while the server ran and go back to the seed.
+
+        Clears the in-memory per-barrier status/history back to their seed defaults AND deletes the
+        persisted state file. Both are needed: deleting the file alone does nothing while the server
+        is up, because the loaded repository keeps the dirty history and the next _persist() would
+        just write it back. Returns how many barriers had runtime history that was cleared."""
+        with self._lock:
+            cleared = sum(1 for b in self._by_id.values() if b.history)
+            raw = json.loads(Path(self._seed).read_text(encoding="utf-8")) if Path(self._seed).exists() else {}
+            seed_status = {b["id"]: b.get("status", "open") for b in (raw.get("barriers") or [])}
+            for bid, b in self._by_id.items():
+                b.status = seed_status.get(bid, "open")
+                b.history = []
+            if self._state_path is not None and self._state_path.exists():
+                try:
+                    self._state_path.unlink()
+                except OSError:
+                    pass                      # the in-memory reset already happened; a stale file is harmless
+            return cleared
+
 
 # How the bot names a barrier when it says what it is WRITING to the account ('I'll note the prior authorization item
 # on the account's file as resolved'): repeating the full spoken form there ('... still pending ... as resolved') reads
@@ -168,4 +190,3 @@ def spoken_when(as_of: str) -> str:
     if d is None:
         return ""
     return f"in {d.strftime('%B')}" + ("" if d.year == date.today().year else f" {d.year}")
-

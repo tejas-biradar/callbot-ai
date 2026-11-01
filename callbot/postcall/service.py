@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Optional
 
 from callbot.core.comprehend import FAILURES, Comprehender
-from callbot.core.flow_view import ANSWERED, LEFT_OUT, NO_ANSWER, SKIPPED, FlowView, tree_labels, who_logged
+from callbot.core.flow_view import ANSWERED, LEFT_OUT, NO_ANSWER, QUEUED, SKIPPED, FlowView, tree_labels, who_logged
+from callbot.core.slm_guard import COMPLIANT, OFF, PRE_APPROVED, WAIT_S, SlmGuard
 from callbot.postcall.engine import DebriefEngine
 from callbot.postcall.inventory import Inventory
 from callbot.postcall.policy import RE_ASKS_PENDING, Env
@@ -29,6 +30,13 @@ FLOW_NBQ = "fixtures/jnj/query_graphs/inlexzo_os.json"
 _MOVES = {"more_info": "the rep said something the question did not ask for", "correction": "the rep corrected something said earlier",
           "question": "the rep asked the bot something", "off_topic": "not about the visit", "stop": "the rep wants to stop"}
 # never shown in the question flow: the ready check, pauses and repeats, the roster lookup, the clarifications
+# who a hand-off card names, by the barrier's category (the cards are display only)
+_TEAM = {c: "FRM" for c in ("buy_and_bill", "coverage", "prior_auth", "formulary", "patient_cost", "contracting", "site_of_care")}
+_TEAM["clinical_preference"] = "MSL"
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
 _NOT_SHOWN = ("greet_ready", "pause", "presence_repeat", "truncated_clarify", "no_identifiers", "id_lookup")
 _ID_SHOWN = ("id_who", "id_confirm_match")     # identity steps projected ahead; the others are shown once asked
 _PHASE = {"U": "being evaluated", "B": "eligible, decision open", "C": "decided / in execution", "M": "on treatment", "D": "discontinued"}
@@ -63,6 +71,13 @@ class DebriefRuntime:
         self.tree_path = str(tree_path)
         self.warmed: dict[str, str] = {}
         self.roles = [str(r) for r in (raw.get("roles") or [])]          # the reps this tree is for (e.g. OS)
+        self.brand = str(raw.get("brand") or re.sub(r"^brand_", "", self.product_id or "")).upper()   # brand_inlexzo -> INLEXZO
+        # the business's compliance classifier on questions added during a call (core/slm_guard.py); None = off
+        url = str(getattr(settings, "slm_compliance_url", "") or "")
+        self.guard = SlmGuard(url) if getattr(settings, "slm_compliance_enabled", False) and url else None
+        # which question the domain's calls ask next, per question: the % next to a queued question (display only)
+        odds = Path(tree_path).with_name("next_question_odds.json")
+        self.next_odds = json.loads(odds.read_text(encoding="utf-8")).get("next", {}) if odds.exists() else {}
         flow = json.loads(Path(FLOW_NBQ).read_text(encoding="utf-8"))
         self.flow_label = {k: (v.get("source_text") or v.get("topic") or k) for k, v in flow["nodes"].items()}
         self.stage_label = {k: v.get("label", k) for k, v in flow["stages"].items()}
@@ -122,6 +137,10 @@ class DebriefCall:
         self.flow = FlowView("debrief")
         self.last_flow: dict = {}
         self._lines: dict[str, str] = {}
+        self.context_id = str(uuid.uuid4())             # the compliance endpoint's context id: one per call
+        self._checks: dict = {}                         # node id -> its compliance Check (questions added during the call)
+        self._handoffs: dict[str, dict] = {}            # handoff id -> card, kept in the order they first appeared
+        self.engine.gate = self._gate if runtime.guard is not None else None
 
     # ---- the roster: the rep's own HCPs ----
     def _account(self, hcp_id: str) -> tuple[str, str]:
@@ -265,8 +284,10 @@ class DebriefCall:
         def last(nid: str) -> str:
             # every reply filed under it, oldest first (the opener collects the follow-up words too)
             return " / ".join(dict.fromkeys(w for w in rec.said.get(nid) or [] if w)) or (rec.heard.get(nid) or {}).get("words", "")
+        for nid in rec.blocked:
+            out[nid] = (SKIPPED, "blocked_by_compliance", "")
         for nid in dict.fromkeys(rec.asked):
-            if nid in _NOT_SHOWN or nid == current or nid == rec.reask:
+            if nid in _NOT_SHOWN or nid == current or nid == rec.reask or nid in rec.blocked:
                 continue
             out[nid] = (NO_ANSWER, "not_answered", "") if nid in rec.unanswered else (ANSWERED, "", last(nid))
         for nid in rec.taken:
@@ -364,7 +385,116 @@ class DebriefCall:
             resolved=self._resolved(current), current=current, upcoming=self._upcoming(current), info=self._info,
             because=self._because, asks=asks, lines=self._lines,
             account_file=self._account_file(current))
-        return self.last_flow
+        if self.rt.guard is not None:                   # new questions queued this turn: their checks start now, in parallel
+            for q in self.last_flow["questions"]:
+                if q["status"] in (QUEUED, "current") and q["id"] not in self._checks and self._is_new(q["id"]):
+                    self._start_check(q["id"])
+        return self.flow_now()
+
+    def flow_now(self) -> dict:
+        """The last `flow` block with what changed SINCE it was built: compliance verdicts land between turns
+        (`GET /calls/{id}/flow`), so they are read at the moment of asking, not frozen at the turn."""
+        flow = dict(self.last_flow)
+        if not flow:
+            return flow
+        flow["questions"] = [dict(q, compliance=self._compliance(q)) for q in flow["questions"]]
+        self._odds(flow)
+        flow["compliance"] = {"enabled": self.rt.guard is not None, "context_id": self.context_id}
+        flow["handoffs"] = self._handoff_cards()
+        return flow
+
+    # ---- the compliance check on questions ADDED during the call (core/slm_guard.py) ----
+    def _is_new(self, nid: str) -> bool:
+        """A question that joined the flow because of what the rep said: the opening flow's questions are pre-approved."""
+        if nid in _NOT_SHOWN or nid.startswith("id_") or nid == "close":
+            return False
+        it = self.flow.items.get(nid)
+        return bool(it["new"]) if it is not None else self.flow.turn > 0
+
+    def _wording(self, nid: str) -> str:
+        """The question as it would be said now: the first wording the record licenses, its slots filled."""
+        rec, tree = self.engine.record, self.rt.tree
+        slots = {k: v for k, v in self.engine._slots().items() if v}
+        for w in tree.wordings(nid, rec.present(), rec):
+            try:
+                return w.format(**slots)
+            except (KeyError, IndexError):
+                continue
+        return tree.canonical(nid)
+
+    def _start_check(self, nid: str):
+        role = self.rt.roles[0] if self.rt.roles else "OS"
+        self._checks[nid] = self.rt.guard.start(self._wording(nid), list(self.transcript), role, self.rt.brand, self.context_id)
+        return self._checks[nid]
+
+    def _gate(self, nid: str) -> bool:
+        """May the walk ask this question? A new one only once the check cleared it - waiting a moment if it is still
+        running (normally it finished while the question was queued); not cleared in time = passed over."""
+        if not self._is_new(nid):
+            return True
+        check = self._checks.get(nid) or self._start_check(nid)
+        return check.wait(WAIT_S) == COMPLIANT
+
+    def _compliance(self, q: dict) -> dict:
+        if q["id"] in self._checks:
+            return self._checks[q["id"]].view()
+        if not q.get("new"):
+            return {"status": PRE_APPROVED, "reason": "standard question of the opening flow", "ms": 0, "question": ""}
+        if self.rt.guard is None:
+            return {"status": OFF, "reason": "the compliance check is off (SLM_COMPLIANCE_ENABLED)", "ms": 0, "question": ""}
+        return {"status": "not_needed", "reason": "settled before it was due to be asked", "ms": 0, "question": ""}
+
+    # ---- the % next to each queued question (display only: the walk keeps the tree's order) ----
+    def _odds(self, flow: dict) -> None:
+        queued = [q for q in flow["questions"] if q["status"] == QUEUED]
+        if not queued:
+            return
+        odds, rec = self.rt.next_odds, self.engine.record
+        # the row of the question being asked; if the domain's calls never went from it to a queued one, the last asked
+        anchors = [flow.get("current") or ""] + list(reversed(rec.asked))
+        row = next((odds[a] for a in anchors if a in odds and any(odds[a].get(q["id"]) for q in queued)), None)
+        if row is None:                                 # nothing to go on: how often each is asked at all
+            row = {}
+            for r in odds.values():
+                for k, v in r.items():
+                    row[k] = row.get(k, 0) + v
+        # each question's share of the domain's next steps (0..1) on a base of 0.3, halved per place in the queue: the walk
+        # keeps the tree's order, so the question it asks next normally shows the largest share, and the domain's calls
+        # still move the numbers. A base, because several of the tree's questions are worded differently in the scripts
+        # and have no count at all (the opener, the current patient): on counts alone the NEXT question showed 1%.
+        seen = sum(row.values()) or 1
+        weight = {q["id"]: (0.3 + row.get(q["id"], 0) / seen) * 0.5 ** i for i, q in enumerate(queued)}
+        total = sum(weight.values())
+        pct = {k: max(1, round(100 * v / total)) for k, v in weight.items()}
+        top = max(pct, key=pct.get)
+        pct[top] += 100 - sum(pct.values())             # rounded shares still add up to 100
+        for q in flow["questions"]:
+            if q["id"] in pct:
+                q["next_pct"] = pct[q["id"]]
+
+    # ---- hand-off cards (display only: nothing is sent anywhere) ----
+    def _handoff_cards(self) -> list[dict]:
+        rec, turn = self.engine.record, max(0, self.flow.turn - 1)
+
+        def words(nid: str) -> str:
+            return " / ".join(w for w in rec.said.get(nid) or [] if w)
+        for b in rec.account_barriers:
+            nid = f"account_barrier_{b.get('slot')}"
+            raised = nid in self.engine.barrier_matches
+            if rec.outcomes.get(nid) in ("still_open", "partly_resolved") or (raised and not rec.outcomes.get(nid)):
+                team = _TEAM.get(b.get("category") or "", "Support team")
+                self._handoffs.setdefault(f"handoff_{nid}", {
+                    "id": f"handoff_{nid}", "to": team,
+                    "label": f"Let the {team if team != 'Support team' else 'support team'} know about {b.get('label') or 'this item'}",
+                    "need": _cap((b.get("say") or b.get("label") or "").rstrip(".")),
+                    "quote": words(nid), "node": nid, "turn": turn, "display_only": True})
+        for nid in ("insertion_support", "site_and_support"):
+            if rec.outcomes.get(nid) == "support_wanted":
+                self._handoffs.setdefault("handoff_support", {
+                    "id": "handoff_support", "to": "Support team", "label": "Let the support team know about day-of support",
+                    "need": "Support on the day of the insertion",
+                    "quote": words(nid), "node": nid, "turn": turn, "display_only": True})
+        return list(self._handoffs.values())
 
     def turn(self, text: str) -> dict:
         t0 = time.perf_counter()
@@ -514,7 +644,7 @@ class DebriefCall:
         rec = self.engine.record
         return {"core": "debrief", "record": rec.model_dump(), "stage": rec.stage(self.rt.tree.persist),
                 "flow_nbq": self.flow_nbq(), "transcript": [{"speaker": s, "text": t} for s, t in self.transcript],
-                "flow": self.last_flow}
+                "flow": self.flow_now()}
 
     def _save_file(self, hcp_id: str, stage: str, call_id: str) -> bool:
         """The state of play for the NEXT call. The Interaction stays as it is (prose, for the CRM); this is the structured

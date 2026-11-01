@@ -361,6 +361,8 @@ class VisitRecord(BaseModel):
     # the follow-up budget (tree `budget.max_followups`, setting override); 0 = no budget
     max_followups: int = 0
     cut: list[str] = Field(default_factory=list)               # questions the budget left out
+    blocked: list[str] = Field(default_factory=list)           # new questions the compliance check did not clear: never asked
+    patients_said: bool = False                                # the rep spoke of a patient (read by meaning, `about_patients`)
     wants_to_stop: bool = False
     reopen: bool = False                                      # the rep did not confirm the recap
     closed: bool = False

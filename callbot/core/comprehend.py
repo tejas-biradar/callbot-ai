@@ -1053,7 +1053,21 @@ class Comprehender:
                 pass                                   # a guess that fails costs nothing; decide hears for itself
 
         # ---- wave 2: only when the reply did more than answer ----
-        if at_opener and out.placement is not None:
+        # 'yes he has a patient on INLEXZO ... and a new eligible patient': the visit told WITH the roster confirmation. It
+        # is read as the open question reads it (patients placed, answers filed), and the walk goes on from it. Read only
+        # against the confirmation, the patients were lost and the bot asked 'Did any patients come up as well?' (demo
+        # run, 2026-10-13).
+        told_with_yes = (node_id == "id_confirm_match" and out.match is not None and out.match.verdict == "CONFIRMS"
+                         and out.move in ("answers", "more_info") and (mv.also_says_more or mv.about_patients))
+        if told_with_yes:
+            # placed only when the reply is ABOUT patients: on 'yes that's him. He's keen on INLEXZO, but ...' the placement
+            # took 'him' for a patient and the walk asked whether the doctor was proceeding 'for that case'
+            opened = set()
+            if mv.about_patients:
+                out.placement = self.placement(self.tree.canonical("opener_broad"), reply)
+                opened = {c.phase for c in out.placement.cases} | set(out.placement.flags)
+            hits = self._route_raw(self.tree.open_topics(record.asked + [node_id, "opener_broad"], opened), reply)
+        elif at_opener and out.placement is not None:
             # The opening narrative is where reps volunteer the most ("...and the main barrier he raised is
             # X"): filed against the branches the narrative itself opens.
             opened = {c.phase for c in out.placement.cases} | set(out.placement.flags)
@@ -1089,7 +1103,8 @@ class Comprehender:
                         if (nid not in self.tree.frame or nid.startswith("account_barrier_"))
                         and self.tree.node(nid) is not None and self.tree.node(nid).topic}
             f_fix = pool.submit(self._route_raw, recorded, reply) if recorded else None
-        say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more) else "")
+        say_back = " ".join(f.quote for f in others) or (reply if (out.move in ("more_info", "correction") or out.says_more
+                                                                   or told_with_yes) else "")
         if say_back == reply and news and node_id.startswith("account_barrier_") and out.outcome:
             # Only the NEWS is restated: the status is said by its own line. Restating the whole mixed reply ('still pending
             # for one patient. Doctor has identified a patient who is eligible') merged the two - live, 'Eligibility for

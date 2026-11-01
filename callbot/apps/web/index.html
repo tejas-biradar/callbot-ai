@@ -179,7 +179,9 @@
         <input id="reviewer" type="text" placeholder="optional">
         <div class="row">
           <button class="primary" id="start" type="button" disabled>Start call</button>
+          <button type="button" id="resetdemo">Reset demo</button>
         </div>
+        <p class="help" id="reset-help"></p>
         <p class="help only-post">The bot remembers the last visit to this doctor while the server runs: debrief the same
           doctor twice, or debrief and then prep, to see one feed the other.</p>
         <p class="help only-pre">Name the doctor you are about to see when the bot asks - it checks your HCP list and
@@ -549,6 +551,17 @@ $("mode-post").onclick = () => setMode("post");
 $("mode-pre").onclick = () => setMode("pre");
 $("shownotes").onchange = (ev) => document.body.classList.toggle("hide-notes", !ev.target.checked);
 $("start").onclick = startCall;
+$("resetdemo").onclick = async () => {
+  // forgets every earlier call on this server (barrier answers + visit memory), as a restart would
+  const help = $("reset-help");
+  try {
+    const r = await api("/test/reset-demo", { method: "POST" });
+    help.textContent = "Demo reset: earlier calls are forgotten" + (state.sid ? " - start a new call." : ".");
+  } catch (e) {
+    help.textContent = e.status === 404 ? "Reset is off: set TEST_ENDPOINTS_ENABLED=true in .env and restart."
+      : "Reset failed: " + e.message;
+  }
+};
 $("end").onclick = endCall;
 $("addnote").onclick = addNote;
 $("md").onclick = () => download("md");
