@@ -18,6 +18,7 @@ import json
 import ssl
 import threading
 import time
+import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Optional
 
@@ -70,9 +71,24 @@ class SlmGuard:
         self._client = client or httpx.Client(timeout=TIMEOUT_S, verify=ssl.create_default_context())
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="slm-guard")
 
-    def start(self, question: str, lines: list[tuple[str, str]], role: str, brand: str, context_id: str) -> Check:
+    def start(self, question: str, lines: list[tuple[str, str]], role: str, brand: str, context_id: str,
+              session_id: str = "", user_id: str = "") -> Check:
         check = Check(question)
-        body = {"context_id": context_id, "role": role, "transcript": qa_transcript(lines, question), "brand": [brand]}
+        # The classify endpoint's schema (dev, confirmed 2026-10-26): context_id, session_id, run_id, role,
+        # transcript, brand (a STRING, not a list), summary, user_id, id, created_at. One check = one `id`/`run_id`.
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        body = {
+            "context_id": context_id,
+            "session_id": session_id or context_id,
+            "run_id": str(uuid.uuid4()),
+            "id": str(uuid.uuid4()),
+            "user_id": user_id or "callbot",
+            "created_at": now,
+            "role": role,
+            "brand": brand,
+            "summary": "",
+            "transcript": qa_transcript(lines, question),
+        }
         check.future = self._pool.submit(self._run, check, body)
         return check
 
@@ -80,11 +96,18 @@ class SlmGuard:
         t0 = time.perf_counter()
         try:
             r = self._client.post(self.url, json=body, headers={"accept": "*/*", "x-cls-mode": "SLM"})
-            r.raise_for_status()
+            if r.status_code >= 400:
+                # keep the endpoint's own body (pydantic 422 names the failing field) for diagnosis
+                check.status = ERROR
+                check.reason = f"HTTP {r.status_code}: {r.text[:300]}"
+                check.ms = int((time.perf_counter() - t0) * 1000)
+                return
             got = r.json()
             scope = str(got.get("scope") or "").strip().lower()
             check.status = COMPLIANT if scope == "compliant" else NOT_COMPLIANT
-            check.reason = str(got.get("reason") or "")
+            # response shape (dev, 2026-10-26): {"scope": "...", "violations": [...]} - keep violations as the reason
+            violations = got.get("violations") or []
+            check.reason = str(got.get("reason") or ("; ".join(str(v) for v in violations) if violations else ""))
             check.ms = int(round(float((got.get("timing_ms") or {}).get("api_total") or 0))) or int((time.perf_counter() - t0) * 1000)
         except (httpx.HTTPError, ValueError, json.JSONDecodeError) as e:
             check.status, check.reason = ERROR, f"{type(e).__name__}: {str(e)[:200]}"

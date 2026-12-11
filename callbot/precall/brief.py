@@ -16,9 +16,9 @@ from pydantic import BaseModel
 from callbot.core.record import OnFile
 
 SPOKEN = 3
-_ORDER = ("patients", "scheduling", "commitment", "barrier", "account_barrier", "ae_followup", "support", "question")
+_ORDER = ("patients", "scheduling", "team_note", "commitment", "barrier", "account_barrier", "ae_followup", "support", "question")
 # item kinds that may be offered for the visit plan (patients and a heads-up question are context only)
-REMINDABLE = ("scheduling", "commitment", "barrier", "account_barrier", "ae_followup", "support")
+REMINDABLE = ("scheduling", "team_note", "commitment", "barrier", "account_barrier", "ae_followup", "support")
 _PHASE_WORDS = {"M": "on INLEXZO", "C": "decided and moving to treatment", "B": "eligible with the decision open",
                 "U": "being evaluated", "D": "discontinued"}
 
@@ -31,6 +31,8 @@ class BriefItem(BaseModel):
     short: str = ""        # how it is named in a question or the plan
     contact: str = ""      # who at the account it goes through
     mine: bool = False     # logged by this rep
+    who: str = ""          # a team note: the other rep who logged it
+    as_of: str = ""        # a team note: the day it was logged
 
 
 def spoken_day(day: str) -> str:
@@ -67,7 +69,8 @@ def _fresh(day: str, days: int) -> bool:
         return False
 
 
-def items(file: Optional[OnFile], barriers: list[dict], rep_id: str, file_days: int = 0) -> list[BriefItem]:
+def items(file: Optional[OnFile], barriers: list[dict], rep_id: str, file_days: int = 0,
+          team_notes: Optional[list[dict]] = None) -> list[BriefItem]:
     """Return the brief items for the HCP in priority order: fresh visit-file entries and speakable account barriers."""
     out: list[BriefItem] = []
     if file is not None and _fresh(file.as_of, file_days):
@@ -84,6 +87,10 @@ def items(file: Optional[OnFile], barriers: list[dict], rep_id: str, file_days: 
             continue
         out.append(BriefItem(id=f"barrier:{b.get('id')}", kind="account_barrier", text=b["say"].rstrip("."),
                              mine=bool(b.get("mine")), contact=""))
+    for n in team_notes or []:                        # another rep's notes: said even when this rep has no file
+        if n.get("text") and n.get("rep_id") != rep_id and _fresh(n.get("as_of", ""), file_days):
+            out.append(BriefItem(id=f"team:{n.get('id')}", kind="team_note", text=n["text"].rstrip("."),
+                                 contact=n.get("contact", ""), who=n.get("rep_name", ""), as_of=n.get("as_of", "")))
     out.sort(key=lambda x: _ORDER.index(x.kind))
     return out
 
@@ -91,6 +98,8 @@ def items(file: Optional[OnFile], barriers: list[dict], rep_id: str, file_days: 
 def sentence(item: BriefItem, bridge, barriers: list[dict]) -> str:
     """Return the brief's sentence for one item. `bridge(name, **slots)` renders a tree bridge wording."""
     t = item.text
+    if item.kind == "team_note":
+        return bridge("item_team_note", text=t, who=item.who, when=spoken_day(item.as_of))
     if item.kind == "commitment":
         return bridge("item_commitment_mine" if item.mine else "item_commitment_other", text=t)
     if item.kind == "account_barrier":
@@ -103,8 +112,24 @@ def sentence(item: BriefItem, bridge, barriers: list[dict]) -> str:
     return bridge(f"item_{item.kind}", text=t[:1].upper() + t[1:] if item.kind == "patients" else t)
 
 
-def opening(file: Optional[OnFile], its: list[BriefItem], bridge, dr: str, rep_id: str) -> str:
-    """Return the brief's opening sentence: whose last visit it was and when, or that nothing is on file."""
+def opening(file: Optional[OnFile], its: list[BriefItem], bridge, dr: str, rep_id: str, dep: Optional[dict] = None) -> str:
+    """Return the brief's opening: the DEP priority when one is supplied, then whose last visit it was and when, or
+    that nothing is on file."""
+    first = dep_line(dep, bridge, dr)
+    rest = _opening(file, its, bridge, dr, rep_id)
+    return " ".join(x for x in (first, rest) if x)
+
+
+def dep_line(dep: Optional[dict], bridge, dr: str) -> str:
+    """Return the sentence for the HCP's DEP priority and monthly call goal, or ' when none is supplied."""
+    if not dep or not dep.get("priority"):
+        return ""
+    n = int(dep.get("monthly_call_goal") or 0)
+    calls = f"{n} call" if n == 1 else f"{n} calls" if n else ""
+    return bridge("brief_dep", dr=dr, priority=str(dep["priority"]).lower(), calls=calls)
+
+
+def _opening(file: Optional[OnFile], its: list[BriefItem], bridge, dr: str, rep_id: str) -> str:
     if not its:
         return bridge("brief_nothing", dr=dr)
     if file is None or not any(i.id == "patients" or i.id.startswith("file:") for i in its):

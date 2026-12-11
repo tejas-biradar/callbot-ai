@@ -1561,8 +1561,10 @@
       "not_scheduled": "nothing is scheduled yet"
      },
      "needs": [
-      "not:outcome:decision_status=not_starting"
-     ]
+      "not:outcome:decision_status=not_starting",
+      "not:barrier:any_open=formulary"
+     ],
+     "needs_why": "a formulary hold still open: the doctor cannot start a new patient, so there is nothing to schedule (client demo run, 2026-11-03: asked right after 'he can't start until the P&T committee approves it')"
     },
     {
      "id": "site_and_support",

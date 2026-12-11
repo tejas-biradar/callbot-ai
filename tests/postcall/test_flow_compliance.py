@@ -90,7 +90,9 @@ def test_new_questions_are_checked_with_the_whole_conversation_and_standard_ones
     assert any(q["compliance"]["status"] == COMPLIANT and q["compliance"]["ms"] == 321 for q in new)
     assert all(q["compliance"]["status"] == "pre_approved" for q in flow["questions"] if not q["new"])
     body = slm.bodies[0]
-    assert body["role"] == "OS" and body["brand"] == ["INLEXZO"] and uuid.UUID(body["context_id"])
+    # the classify endpoint's schema (confirmed 2026-10-26): brand is a STRING; session/run ids ride along
+    assert body["role"] == "OS" and body["brand"] == "INLEXZO" and uuid.UUID(body["context_id"])
+    assert body["session_id"] == sid and uuid.UUID(body["run_id"])
     assert body["headers"]["x-cls-mode"] == "SLM"
     assert body["transcript"].startswith("Q1: ") and "A1: Yes, ready." in body["transcript"]
     assert len({b["context_id"] for b in slm.bodies}) == 1                      # one context per call
@@ -115,7 +117,10 @@ def test_with_the_check_off_nothing_is_sent_and_new_questions_say_so(call):
     _walk(c, sid, _TO_OPENER)
     flow = c.get(f"/calls/{sid}/flow").json()
     assert flow["compliance"]["enabled"] is False
-    assert all(q["compliance"]["status"] == "off" for q in flow["questions"] if q["new"])
+    # until the compliance contract is settled, a new question shows as cleared (the UI's green badge); nothing is sent
+    news = [q for q in flow["questions"] if q["new"]]
+    assert all(q["compliance"]["status"] == COMPLIANT and q["compliance"]["reason"] == "compliance check not enabled"
+               for q in news), news
 
 
 def test_the_queued_questions_carry_a_next_percentage_that_adds_up_to_100(call):

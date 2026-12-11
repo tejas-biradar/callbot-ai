@@ -430,20 +430,37 @@ class VisitRecord(BaseModel):
         first sentence. Nothing here is generated."""
         import re as _re
         who = " at ".join(x for x in (self.identity.who(), _as_written(self.identity.account)) if x)
-        parts = [x for x in (who, self.summary()) if x]
+        summary = self.summary()
+        parts = [x for x in (who, summary[:1].upper() + summary[1:]) if x]
+        # One answer is often filed under several questions (an opener that also gave the decision and the blocker): read
+        # back once. Live: 'The visit: he has a patient ... Decision: he has a patient ... Blocker: it's still not on the
+        # formulary ...' - the same words three times (client demo run, 2026-11-03).
+        said_back: list[str] = [_plain(summary)] if summary else []
+
+        def repeats(text: str) -> bool:
+            t = _plain(text)
+            return bool(t) and any(t in s for s in said_back)
         for node, label in list((spec.get("nodes") or {}).items()):
             if self.said.get(node) and len(parts) < 2 + int(spec.get("max_items", 4)):
                 # a CORRECTION replaces what it corrects; otherwise the first thing the rep said on it stands
                 kept: list[str] = []
                 words = self.recap_words(node)
                 if (summaries or {}).get(node):                 # a long answer, restated faithfully (engine.summaries)
+                    if repeats(summaries[node]):
+                        continue
+                    said_back.append(_plain(summaries[node]))
                     parts.append(f"{label[:1].upper()}{label[1:]}: {summaries[node]}")
+                    continue
+                if repeats(words):
                     continue
                 for sentence in _recap_sentences(words):
                     if kept and len(" ".join(kept + [sentence]).split()) > int(spec.get("max_words", 28)):
                         break
                     kept.append(sentence)
                 parts.append(f"{label[:1].upper()}{label[1:]}: {' '.join(kept).rstrip('.')}")
+                said_back.append(_plain(words))
+        if summary and len(parts) > 2 and any(_plain(summary) in s for s in said_back[1:]):
+            parts.remove(summary[:1].upper() + summary[1:])   # the patients line, when an answer read back says it in full
         if "adverse_event" in self.events_seen:
             parts.append("An adverse event came up" + (f": {self.said['ae_reported'][-1].rstrip('.')}" if self.said.get("ae_reported") else ""))
         for b in self.account_barriers:
@@ -469,6 +486,12 @@ class VisitRecord(BaseModel):
 
 
 _TITLES = ("dr", "mr", "mrs", "ms", "st", "prof", "vs", "e.g", "i.e")
+
+
+def _plain(text: str) -> str:
+    """Words only, lower case: for telling whether the recap already read something back."""
+    import re as _re
+    return " ".join(_re.findall(r"[a-z0-9']+", (text or "").lower()))
 
 
 def _recap_sentences(words: str) -> list[str]:

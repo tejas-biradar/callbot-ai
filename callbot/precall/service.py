@@ -14,10 +14,12 @@ from typing import Optional
 
 from callbot.core.comprehend import FAILURES, Comprehender
 from callbot.core.flow_view import ANSWERED, LEFT_OUT, SKIPPED, FlowView, tree_labels, who_logged
+from callbot.core.slm_guard import COMPLIANT, PRE_APPROVED
 from callbot.core.record import Identity, OnFile
 from callbot.core.tree import DebriefTree
 from callbot.precall.brief import REMINDABLE, spoken_day
 from callbot.precall.engine import QUESTIONS, PrepEngine, contact_to_ask, next_node, remindable, support_relevant
+from callbot.precall.context import TeamContext
 from callbot.precall.history import History
 
 TREE = "fixtures/jnj/precall/inlexzo_os_precall_tree.json"
@@ -41,6 +43,7 @@ class PrepRuntime:
         self.tree_label = f"{Path(tree_path).name} (the pre-call prep tree)"
         self.budget = int((raw.get("budget") or {}).get("max_questions", 3))
         self.history = History()
+        self.team_context = TeamContext()
         self.compliance = compliance
         self.file_days = int(getattr(settings, "debrief_file_days", 120) or 0)
         self.barrier_days = int(getattr(settings, "debrief_barrier_days", 180) or 0)
@@ -68,12 +71,14 @@ class PrepCall:
         self.rt, self.sid, self.rep_id, self.store, self.ae_sink = rt, sid, rep_id, store, ae_sink
         name = rep_name or (store.rep_name() if hasattr(store, "rep_name") else "")
         self.engine = PrepEngine(rt.tree, rt.comprehender, rep_name=name, rep_id=rep_id, budget=rt.budget,
-                                 lookup=self._match, load=self._load, file_days=rt.file_days)
+                                 lookup=self._match, load=self._load, file_days=rt.file_days,
+                                 context=self._context)
         self.transcript: list[tuple[str, str]] = []
         self.ae_flag = False
         self.source = ""                              # where the brief came from: visit file | mock history | none
         self.flow = FlowView("precall")
         self.last_flow: dict = {}
+        self.context_id = str(uuid.uuid4())             # same field the post-call flow reports, one per prep
         self._lines: dict[str, str] = {}
         self._plan_seen: set[str] = set()
 
@@ -121,6 +126,13 @@ class PrepCall:
             file = self.rt.history.for_hcp(hcp_id)
             self.source = "mock history" if file is not None else "none"
         return file, self._barriers(hcp_id)
+
+    def _context(self, hcp_id: str) -> dict:
+        """Return the HCP's DEP priority and the notes other reps logged about them (this rep's own are left out)."""
+        try:
+            return self.rt.team_context.for_hcp(hcp_id, self.rep_id)
+        except Exception:
+            return {"dep": {}, "team_notes": []}
 
     def _barriers(self, hcp_id: str) -> list[dict]:
         from callbot.account_barriers import DETECTION, spoken_when
@@ -235,6 +247,8 @@ class PrepCall:
             b = bars.get(it.id)
             if b is not None:
                 who, when, as_of, source = who_logged(b), b.get("when", ""), b.get("as_of", ""), b.get("source", "")
+            elif it.kind == "team_note":
+                who, when, as_of, source = (f"another rep ({it.who})" if it.who else "another rep"), spoken_day(it.as_of), it.as_of, "team note"
             else:
                 mine = it.mine or (f is not None and it.kind == "patients" and bool(self.rep_id) and f.rep_id == self.rep_id)
                 who, when = ("you" if mine else "another rep"), (f"last visit, {spoken_day(f.as_of)}" if f is not None else "")
@@ -270,8 +284,18 @@ class PrepCall:
             because=self._because, asks=asks, lines=self._lines,
             account_file=self._account_file())
         flow["plan"], flow["plan_added"] = self._plan_view()
+        # Same `compliance` fields the post-call flow carries, so the UI shows the same badge on a pre-call question.
+        # The pre-call prep has no SLM check wired (nothing is sent, nothing is gated): a question added during the
+        # call shows `compliant`, the standard ones `pre_approved` - exactly what post-call shows with the check off.
+        flow["questions"] = [dict(q, compliance=self._compliance(q)) for q in flow["questions"]]
+        flow["compliance"] = {"enabled": False, "context_id": self.context_id}
         self.last_flow = flow
         return flow
+
+    def _compliance(self, q: dict) -> dict:
+        if not q.get("new"):
+            return {"status": PRE_APPROVED, "reason": "standard question of the pre-call prep", "ms": 0, "question": ""}
+        return {"status": COMPLIANT, "reason": "compliance check not enabled", "ms": 0, "question": ""}
 
     def turn(self, text: str) -> dict:
         t0 = time.perf_counter()
@@ -349,7 +373,7 @@ class PrepCall:
     def state(self) -> dict:
         rec = self.engine.record
         return {"hcp": rec.hcp, "identity": rec.identity.model_dump(), "unmatched": rec.unmatched,
-                "brief_source": self.source, "brief": [i.model_dump() for i in rec.brief], "spoken": list(rec.spoken),
+                "brief_source": self.source, "dep": dict(getattr(self.engine, "_dep", {}) or {}), "brief": [i.model_dump() for i in rec.brief], "spoken": list(rec.spoken),
                 "plan": [p.model_dump() for p in rec.plan], "asked": list(rec.asked), "taken": list(rec.taken),
                 "covered": list(rec.covered),
                 "closed": rec.closed}

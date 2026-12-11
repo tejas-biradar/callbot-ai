@@ -30,7 +30,8 @@ IDENTITY = ("greet_ready", "id_who", "id_confirm_match", "id_not_found")
 _ROUTED_AT = ("brief", "visit_goal")
 # how an item on file is phrased as a to-do on the plan
 _TODO = {"barrier": "check on {t}", "account_barrier": "check on {t}", "scheduling": "confirm {t}",
-         "ae_followup": "follow up on {t}", "support": "follow up on {t}", "commitment": "{t}"}
+         "ae_followup": "follow up on {t}", "support": "follow up on {t}", "commitment": "{t}",
+         "team_note": "act on this from another rep: {t}"}
 _WORD = re.compile(r"[a-z0-9']+")
 
 
@@ -179,10 +180,12 @@ class PrepEngine:
     def __init__(self, tree: DebriefTree, comprehender, rep_name: str, rep_id: str = "", budget: int = 3,
                  lookup: Optional[Callable[[Identity], Optional[dict]]] = None,
                  load: Optional[Callable[[str], tuple[Optional[OnFile], list[dict]]]] = None,
-                 file_days: int = 0, seed: Optional[int] = None) -> None:
+                 file_days: int = 0, seed: Optional[int] = None,
+                 context: Optional[Callable[[str], dict]] = None) -> None:
         self.tree, self.comp = tree, comprehender
         self.budget, self.file_days = budget, file_days
-        self._lookup, self._load = lookup, load
+        self._lookup, self._load, self._context = lookup, load, context
+        self._dep: dict = {}                          # the HCP's DEP priority and call goal, said before the history
         self.record = PrepRecord(rep_name=rep_name, rep_id=rep_id)
         self._rng = random.Random(seed)
         self._last: tuple[str, str] = ("", "")        # (node, the line it was asked with)
@@ -300,8 +303,11 @@ class PrepEngine:
     def _load_brief(self, hcp_id: str) -> None:
         rec = self.record
         file, barriers = self._load(hcp_id) if (hcp_id and callable(self._load)) else (None, [])
-        rec.on_file, self._barriers = file, barriers
-        rec.brief = briefing.items(file, barriers, rec.rep_id, self.file_days)
+        ctx = (self._context(hcp_id) or {}) if (hcp_id and callable(self._context)) else {}
+        hidden = set(ctx.get("hide_barriers") or [])
+        barriers = [b for b in barriers if b.get("id") not in hidden]
+        rec.on_file, self._barriers, self._dep = file, barriers, dict(ctx.get("dep") or {})
+        rec.brief = briefing.items(file, barriers, rec.rep_id, self.file_days, team_notes=ctx.get("team_notes"))
 
     def _confirm(self) -> None:
         rec = self.record
@@ -534,9 +540,12 @@ class PrepEngine:
     def _brief_line(self) -> tuple[str, bool]:
         """Return the brief's spoken text and whether more is on file than was said."""
         rec = self.record
-        say = rec.brief[:SPOKEN]
+        # a note another rep logged is always said (it is what the rep does not know yet); the cap counts the rest
+        team = [i for i in rec.brief if i.kind == "team_note"]
+        say = [i for i in rec.brief if i.kind != "team_note"][:SPOKEN] + team
+        say.sort(key=lambda i: rec.brief.index(i))
         rec.spoken = [i.id for i in say]
-        lines = [briefing.opening(rec.on_file, rec.brief, self._bridge, self._dr(), rec.rep_id)]
+        lines = [briefing.opening(rec.on_file, rec.brief, self._bridge, self._dr(), rec.rep_id, self._dep)]
         lines += [briefing.sentence(i, self._bridge, self._barriers) for i in say]
         rest = len(rec.brief) - len(say)
         return " ".join(x for x in lines if x), rest > 0
@@ -606,7 +615,7 @@ class PrepEngine:
         if node_id == "brief":
             text, more = self._brief_line()
             if more:
-                line = f"{text} {self._bridge('brief_more', n=str(len(rec.brief) - SPOKEN))}"
+                line = f"{text} {self._bridge('brief_more', n=str(len(rec.brief) - len(rec.spoken)))}"
                 self._last = ("brief", line)
                 return " ".join(x for x in (prefix, line) if x)
             rec.asked.append("brief")                   # nothing more to offer: straight on to the goal

@@ -2035,3 +2035,20 @@ def test_did_any_patients_come_up_is_never_asked_after_the_rep_spoke_of_patients
     r = VisitRecord(ready=True, cases=[Case(who="current patient", phase="M")])
     assert tree.after_heard("opener_broad", r) == []
     assert tree.after_heard("opener_broad")                    # without a record: every wording (the inventory, the audit)
+
+
+def test_the_recap_reads_one_answer_filed_under_several_questions_back_once():
+    """Client demo run, 2026-11-03: the opener also gave the decision and the blocker, and the recap read the same words
+    under 'The visit', 'Decision' and 'Blocker' - and the patients line again, starting lower case."""
+    opener = "he has a patient he wants to start on INLEXZO, but it's not on the formulary yet"
+    r = VisitRecord(ready=True, cases=[Case(who="he has a patient he wants to start on INLEXZO", phase="B")])
+    r.said = {"opener_broad": [opener], "decision_status": [opener], "access_blocker": ["it's not on the formulary yet"],
+              "insertion_scheduled": ["no, nothing until it's listed"]}
+    spec = {"nodes": {"opener_broad": "the visit", "decision_status": "decision", "access_blocker": "blocker",
+                      "insertion_scheduled": "scheduled"}, "max_items": 4, "max_words": 28}
+    out = r.recap(spec)
+    assert out.count("he wants to start on INLEXZO") == 1, out
+    assert "Decision:" not in out and "Blocker:" not in out and "Scheduled: no, nothing until it's listed" in out, out
+    r2 = VisitRecord(ready=True, cases=[Case(who="one patient being evaluated", phase="U")])
+    r2.said = {"insertion_scheduled": ["no"]}
+    assert "One patient being evaluated" in r2.recap(spec)          # the patients line starts with a capital

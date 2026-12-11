@@ -285,6 +285,18 @@
     "I don't have earlier notes for {dr}."
    ]
   },
+  "brief_dep": {
+   "say": [
+    "{dr} is a {priority}-priority DEP target, with a goal of {calls} this month.",
+    "{dr} is a {priority}-priority DEP target."
+   ]
+  },
+  "item_team_note": {
+   "say": [
+    "Another team member logged this on {when}, and you may not have seen it: {text}.",
+    "Another team member logged this, and you may not have seen it: {text}."
+   ]
+  },
   "brief_more": {
    "say": [
     "I have {n} more on file - want the details, or shall we plan the visit?"

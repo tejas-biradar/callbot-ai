@@ -8,8 +8,7 @@
    "cases": [{"who": "on INLEXZO", "phase": "M", "count": 2}, {"who": "eligible, decision open", "phase": "B", "count": 1}],
    "patients": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
    "open_items": [
-    {"kind": "scheduling", "restated": "the third patient's first insertion, planned for the 14th at the ASC", "words": "third insertion planned for the fourteenth at the ASC", "contact": "the nurse navigator, Angela"},
-    {"kind": "commitment", "restated": "meet the office manager, Maureen, about benefits verification for the eligible patient", "words": "I'll meet Maureen to start the benefits verification", "contact": "the office manager, Maureen"}
+    {"kind": "scheduling", "restated": "the third patient's first insertion, planned for the 14th at the ASC", "words": "third insertion planned for the fourteenth at the ASC", "contact": "the nurse navigator, Angela"}
    ]
   },
   "hcp_us_02": {

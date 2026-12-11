@@ -589,7 +589,14 @@ class DebriefEngine:
         words = (heard.get("words") or "").split(" ... ")[-1].strip().rstrip(".")       # joined passages: the latest one
         if words and len(words.split()) <= 16:
             return self._bridge("heard_quote", heard=words)
-        return self._bridge("heard_taken_plain", topic=heard.get("topic") or "") if always else ""
+        if not always:
+            return ""
+        # the question's plain line from the tree ('whether the doctor is going ahead with INLEXZO'), not its topic
+        # description: 'On whether the HCP is proceeding, delaying, not starting or undecided, I have what you said earlier.'
+        # was said to a rep (client demo run, 2026-11-03)
+        sentence = (self.tree.flow_labels.get(heard.get("node") or "") or {}).get("sentence") or ""
+        topic = sentence[:1].lower() + sentence[1:] if sentence and "{" not in sentence else heard.get("topic") or ""
+        return self._bridge("heard_taken_plain", topic=topic)
 
     def _missing_part(self, node_id: str, slots: dict) -> Optional[str]:
         """A question that asks for TWO things, one of which the rep already gave: only the other is asked."""
