@@ -17,32 +17,30 @@ import inspect
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from . import registry
+from callbot import registry
 
 # Import implementation modules for their @register side effects ONLY — the
 # container resolves classes by name from the registry, not via these symbols.
-from . import (  # noqa: F401
-    ae_sink as _ae_sink_mod,
-    agenda_generator as _agenda_mod,
-    compliance as _compliance_mod,
-    downstream as _downstream_mod,
-    extractor as _extractor_mod,
-    graph_retriever as _retriever_mod,
-    incall_reasoner as _reasoner_mod,
-    matcher as _matcher_mod,
-    phraser as _phraser_mod,
-    resolver as _resolver_mod,
-    store as _store_mod,
-    surfacer as _surfacer_mod,
-    telemetry as _telemetry_mod,
-    telemetry_otel as _telemetry_otel_mod,
-    turn_classifier as _classifier_mod,
-)
-from .data import loader as _loader_mod  # noqa: F401 — registers "seed"
-from .config import Settings, load_settings
-from .agenda_generator import TemplateAgendaGenerator
-from .dialogue_manager import DialogueManager  # core wiring (not a registry seam)
-from .interfaces import (
+import callbot.ae_sink as _ae_sink_mod  # noqa: F401
+import callbot.legacy.agenda_generator as _agenda_mod  # noqa: F401
+import callbot.compliance as _compliance_mod  # noqa: F401
+import callbot.legacy.downstream as _downstream_mod  # noqa: F401
+import callbot.legacy.extractor as _extractor_mod  # noqa: F401
+import callbot.legacy.graph_retriever as _retriever_mod  # noqa: F401
+import callbot.legacy.incall_reasoner as _reasoner_mod  # noqa: F401
+import callbot.legacy.matcher as _matcher_mod  # noqa: F401
+import callbot.legacy.phraser as _phraser_mod  # noqa: F401
+import callbot.legacy.resolver as _resolver_mod  # noqa: F401
+import callbot.store as _store_mod  # noqa: F401
+import callbot.legacy.surfacer as _surfacer_mod  # noqa: F401
+import callbot.telemetry as _telemetry_mod  # noqa: F401
+import callbot.telemetry_otel as _telemetry_otel_mod  # noqa: F401
+import callbot.legacy.turn_classifier as _classifier_mod  # noqa: F401
+from callbot.data import loader as _loader_mod  # noqa: F401 — registers "seed"
+from callbot.config import Settings, load_settings
+from callbot.legacy.agenda_generator import TemplateAgendaGenerator
+from callbot.legacy.dialogue_manager import DialogueManager  # core wiring (not a registry seam)
+from callbot.interfaces import (
     AESink,
     AgendaGenerator,
     ComplianceEngine,
@@ -61,10 +59,10 @@ from .interfaces import (
     TurnClassifier,
     WorkingSetLoader,
 )
-from .llm.factory import build_llm_from_settings
-from .session import CallSessionManager
-from .store import NetworkxGraphStore
-from .warming import AffinityRouter, GraphWarmer
+from callbot.llm.factory import build_llm_from_settings
+from callbot.legacy.session import CallSessionManager
+from callbot.store import NetworkxGraphStore
+from callbot.warming import AffinityRouter, GraphWarmer
 
 
 @dataclass
@@ -108,7 +106,7 @@ def _construct(interface: type, name: str, pool: dict[str, Any]) -> Any:
 def _ensure_loader_registered(name: str) -> None:
     """Import the loader module that registers `name` (jnj is import-on-demand)."""
     if name == "jnj":
-        from .data import jnj  # noqa: F401 — registers "jnj"
+        from callbot.data import jnj  # noqa: F401 — registers "jnj"
 
 
 def _store_factory(settings: Settings) -> Callable[[], GraphStore]:
@@ -123,7 +121,7 @@ def _store_factory(settings: Settings) -> Callable[[], GraphStore]:
     if backend == "networkx":
         return NetworkxGraphStore
     if backend in ("postgres", "sqlite"):
-        from .sql_store import SqlGraphStore  # lazy: psycopg is an optional dep
+        from callbot.sql_store import SqlGraphStore  # lazy: psycopg is an optional dep
 
         dsn = settings.db_dsn
         return lambda: SqlGraphStore(dsn, dialect=backend)

@@ -31,16 +31,17 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
 from callbot.apps import forensics, review, trace
-from callbot.apps.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
-from callbot.apps.qa_suite import _safe_extract
+from callbot.legacy.tools.qa_cli import _bot_prompt, _richest_hcp, _safe_propose
+from callbot.legacy.tools.qa_suite import _safe_extract
 from callbot.config import load_settings
 from callbot.container import build_system
 from callbot.models import AEEvent, CallSession, SlotState, Turn, fact_id
-from callbot.session import (
+from callbot.legacy.session import (
     transcript_text_for_extraction,
     apply_rolling_interaction,
     enrich_from_utterance,
@@ -128,7 +129,7 @@ async def lifespan(app: FastAPI):
     app.state.sys = s
     app.state.reasoner = None
     if st.incall_reasoning_enabled and st.provider_for("incall") != "mock":
-        from callbot.incall_reasoner import LLMInCallReasoner
+        from callbot.legacy.incall_reasoner import LLMInCallReasoner
         from callbot.llm.factory import build_llm_from_settings
         # Wrap the §4a client in the tracer too, so its background calls show on the Wire /
         # Engine Room (it's built here, separately from build_system's wiring).
@@ -144,12 +145,23 @@ async def lifespan(app: FastAPI):
     app.state.reviews = {}           # sid -> ReviewLog of a FINISHED call, so it can still be exported (bounded)
     app.state.debrief = None
     if str(getattr(st, "dialogue_core", "legacy")).lower() == "debrief":
-        from callbot.debrief.service import DebriefRuntime
+        from callbot.postcall.service import DebriefRuntime
         app.state.debrief = DebriefRuntime(st, tree_path=st.debrief_tree_path, compliance=s.compliance)
         if getattr(st, "debrief_warm_up", True):
             # before the first call is taken: the first request of each model client pays connection set-up (9-15 s)
             import logging
             logging.getLogger("callbot.api").warning("warming the model clients: %s", app.state.debrief.warm_up())
+    app.state.precall = None
+    app.state.precalls = {}
+    if getattr(st, "precall_enabled", False):
+        # the PRE-CALL prep (/precalls, callbot/precall/api.py): its own tree and runtime, the debrief's barrier
+        # repository when the debrief runs (one repository per process), independent of DIALOGUE_CORE
+        from callbot.precall.service import PrepRuntime
+        app.state.precall = PrepRuntime(st, tree_path=st.precall_tree_path, compliance=s.compliance,
+                                        barriers=getattr(app.state.debrief, "barriers", None))
+        if getattr(st, "debrief_warm_up", True):        # its own clients: cold, the first prep turn paid 3+ s
+            import logging
+            logging.getLogger("callbot.api").warning("warming the pre-call model clients: %s", app.state.precall.warm_up())
     try:
         yield
     finally:
@@ -162,6 +174,25 @@ app = FastAPI(
     description="End-to-end test/validation surface for the two-speed call-logging pipeline.",
     lifespan=lifespan,
 )
+
+# CORS: the dev UI runs on a different origin (e.g. http://localhost:3000) than the API, so the
+# browser blocks every cross-origin response unless the server sends Access-Control-Allow-Origin.
+# Origins are configured via CORS_ALLOW_ORIGINS in .env (comma-separated; "*" = any). This applies
+# to ALL routes, including /targets and the precall/debrief turn endpoints the UI calls directly.
+_cors_origins = load_settings().cors_origin_list()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    # a wildcard origin cannot be combined with credentials (the browser rejects it), so only
+    # allow credentials when origins are explicitly listed.
+    allow_credentials=_cors_origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+from callbot.precall.api import router as _precall_router   # noqa: E402  (/precalls - the pre-call prep)
+
+app.include_router(_precall_router)
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +245,7 @@ def health():
             "memory": f"{st.provider_for('memory')}:{st.model_for('memory')}",
         },
         "core": "debrief" if app.state.debrief is not None else "legacy",
+        "precall": getattr(app.state, "precall", None) is not None,
         "warm_up": getattr(app.state.debrief, "warmed", {}) if app.state.debrief is not None else {},
         "build": review.build_id(),
         "background_lanes": {
@@ -278,7 +310,7 @@ def start_call(req: StartReq):
     if app.state.debrief is not None:
         # The tree-walk core: no agenda generation, no background lanes - the tree decides what is
         # asked and the visit record is the state.
-        from callbot.debrief.service import DebriefCall
+        from callbot.postcall.service import DebriefCall
         call = DebriefCall(app.state.debrief, sid, req.rep_id, hcp_id, store, ae_sink=s.ae_sink,
                            richness=int(getattr(s.settings, "debrief_richness", 0)) or None)
         sess = CallSession(id=sid, hcp_id=hcp_id, rep_id=req.rep_id, slot_state=SlotState.fresh(), agenda=[])
@@ -287,7 +319,7 @@ def start_call(req: StartReq):
         log.greeting(greeting)
         app.state.sessions[sid] = _Sess(session=sess, store=store, debrief=call, review=log)
         return {"session_id": sid, "rep_id": req.rep_id, "hcp_id": hcp_id, "greeting": greeting,
-                "core": "debrief", "specialty": getattr(ctx.hcp, "specialty", ""),
+                "core": "debrief", "flow": call.flow_now(), "specialty": getattr(ctx.hcp, "specialty", ""),
                 "account_barriers": [], "account_insights": [], "agenda": [], "agenda_gen_ms": 0,
                 "background_lanes": {"incall_4a": False, "rolling_extraction": False}}
     agenda = store.get_cached_agenda(hcp_id)
@@ -802,6 +834,18 @@ def turn_stream(sid: str, req: TurnReq):
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
+@app.get("/calls/{sid}/flow")
+def get_flow(sid: str):
+    """The question flow as it stands NOW (debrief core): the same `flow` block a turn returns, re-read - so compliance
+    verdicts that land between turns (they run in the background while the rep talks) reach the page without a turn."""
+    cs: _Sess = app.state.sessions.get(sid)
+    if cs is None:
+        raise HTTPException(404, "session not found")
+    if cs.debrief is None:
+        raise HTTPException(409, "the question flow is served by the debrief core (DIALOGUE_CORE=debrief)")
+    return cs.debrief.flow_now()
+
+
 @app.get("/calls/{sid}")
 def get_call(sid: str):
     cs: _Sess = app.state.sessions.get(sid)
@@ -1087,6 +1131,33 @@ def test_reset(req: ResetReq, request: Request):
     return {"ok": True, "rep_id": req.rep_id, "hcp_id": req.hcp_id,
             "stage": store.get_product_stage(req.hcp_id, req.product),
             "baseline": "restored" if restored else "captured"}
+
+
+@app.post("/test/reset-demo")
+def test_reset_demo():
+    """TEST SUPPORT: put the demo back to how a fresh server starts, without a restart. The server remembers a visit in
+    TWO places and both are cleared:
+      - the account barriers (status + per-rep history, in memory AND in the state file): what was answered on a
+        barrier, and the 14-day quiet period after a rep answered it;
+      - the visit memory of every warmed rep (in memory only): 'last time you logged ...', open items, the stage,
+        interactions. Each rep is re-loaded from the seed on their next call.
+    Clearing only the barriers left the visit memory, so the bot still spoke of the earlier call until a restart.
+    A call already open keeps what it loaded: start a new call after the reset.
+
+    404 unless TEST_ENDPOINTS_ENABLED=true. Unlike the other test endpoints it answers any client, not only loopback:
+    the demo is opened from another machine (a VM), where the loopback rule refused the '/ui' button with a 403."""
+    st = app.state.sys.settings
+    if not getattr(st, "test_endpoints_enabled", False):
+        raise HTTPException(404, "Not Found")
+    cleared, seen = 0, set()
+    for attr in ("debrief", "precall"):
+        repo = getattr(getattr(app.state, attr, None), "barriers", None)
+        if repo is not None and hasattr(repo, "reset") and id(repo) not in seen:
+            seen.add(id(repo))
+            cleared += repo.reset()          # debrief and precall share ONE repository; reset it once
+    reps = app.state.sys.warmer.forget_all()
+    app.state.store_baselines.clear()        # a /test/reset baseline would put the forgotten state back
+    return {"ok": True, "barriers_cleared": cleared, "barriers_on": bool(seen), "reps_reloaded": reps}
 
 
 def main() -> None:

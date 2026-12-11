@@ -311,7 +311,7 @@ No heavy reasoning here. Provide an async `rerank(session)` hook intended to run
 ### 8.11 `telemetry.py`
 Record `TurnTelemetry` per turn. Aggregate: per-call (agenda coverage, unmatched-content fraction, required-slot completion), per-rep rolling (agenda hit-rate, unmatched fraction, plus engagement: session length, completion, abandonment). Expose a simple report. **Divergence is reported as a diagnostic; never optimized toward.**
 
-### 8.12 `apps/cli.py` — text-mode harness (primary demo)
+### 8.12 `legacy/tools/cli.py` — text-mode harness (primary demo)
 A terminal loop that: hydrates the store for a rep, starts a `CallSession` for a chosen HCP (loading cached agenda), then alternates reading typed rep input and printing the bot's phrased questions, until wrap-up. On end, runs the writeback (extract → enrich → regenerate agenda → snapshot). This is how the entire system is exercised end-to-end without audio.
 
 ---
@@ -366,7 +366,7 @@ For each, specify a system prompt that states the role, the exact input it recei
 
 **Phase 1 — Store + resolver + matcher.** Implement `InMemoryGraphStore` with snapshot/load, `resolver`, default embedding `matcher`. Unit tests for each.
 
-**Phase 2 — Conversational core (text mode).** `dialogue_manager` (selection + slot tracking + telemetry), `phraser` (with `mock_client`), `session` lifecycle, `apps/cli.py`. Outcome: a runnable text conversation that fills slots using a *given* agenda. No real LLM yet.
+**Phase 2 — Conversational core (text mode).** `dialogue_manager` (selection + slot tracking + telemetry), `phraser` (with `mock_client`), `session` lifecycle, `legacy/tools/cli.py`. Outcome: a runnable text conversation that fills slots using a *given* agenda. No real LLM yet.
 
 **Phase 3 — Slow path.** `extractor` + `agenda_generator` + writeback wiring + `compliance`. Now a finished call enriches the store and regenerates the next agenda. Cold-start templates.
 
@@ -390,7 +390,7 @@ Each phase ends with its tests passing and a short note in `README.md` on how to
 5. Have the rep mention a side effect during Visit 2; assert `adverse_event_flag` is set after writeback.
 6. **Divergence:** feed an off-agenda utterance; assert telemetry records a low `top_match_score` and `matched_agenda_id is None`, while required slots can still be completed (divergence does not break completion).
 
-**Acceptance (Definition of Done, v1):** Phases 0–4 complete; the integration scenario passes; `ruff`/`black`/`mypy`/`pytest` all green; `README.md` shows how to run `apps/cli.py` for a live text demo and how to run the suite.
+**Acceptance (Definition of Done, v1):** Phases 0–4 complete; the integration scenario passes; `ruff`/`black`/`mypy`/`pytest` all green; `README.md` shows how to run `legacy/tools/cli.py` for a live text demo and how to run the suite.
 
 ---
 
@@ -417,7 +417,7 @@ Each phase ends with its tests passing and a short note in `README.md` on how to
 
 ## 16. What "done" looks like
 
-A developer clones the repo, sets a provider key, runs `python -m callbot.apps.cli`, and has a spoken-style (typed) logging conversation with the assistant. After ending the call, the next conversation with the same HCP asks visibly sharper, history-aware questions. The test suite proves the two-visit "gets sharper with use" behavior, AE flagging, and divergence telemetry — all offline.
+A developer clones the repo, sets a provider key, runs `python -m callbot.legacy.tools.cli`, and has a spoken-style (typed) logging conversation with the assistant. After ending the call, the next conversation with the same HCP asks visibly sharper, history-aware questions. The test suite proves the two-visit "gets sharper with use" behavior, AE flagging, and divergence telemetry — all offline.
 
 ---
 
@@ -521,7 +521,7 @@ Every row is swappable without touching any other component. v1 ships the **defa
 Pluggability needs more than ABCs — it needs **one place that turns config into objects**:
 
 - **Registry** (`registry.py`): a `name → class` map per interface. Implementations self-register (decorator `@register("rapidfuzz", ResolverStrategy)`), so adding a variant is *additive* — no edit to existing code (open/closed).
-- **Composition root** (`container.py` / `bootstrap.py`): the **only** module that names concrete classes. It reads `config`, looks each choice up in the registry, instantiates it (resolving its own dependencies), and assembles the graph. `apps/cli.py` and `apps/service.py` call it once at startup; tests call it with a test config to get all-mock wiring.
+- **Composition root** (`container.py` / `bootstrap.py`): the **only** module that names concrete classes. It reads `config`, looks each choice up in the registry, instantiates it (resolving its own dependencies), and assembles the graph. `legacy/tools/cli.py` and `apps/service.py` call it once at startup; tests call it with a test config to get all-mock wiring.
 - **Constructor injection only:** every component receives its collaborators as constructor args typed to the ABC. No component imports a concrete dependency, reaches for a global, or news-up a sibling. This is precisely what makes each row independently swappable *and* trivially mockable in unit tests.
 - **Optional external plugins:** the registry may also load Python entry-points, so a customer can ship, e.g., their own `AESink` or jurisdiction-specific `ComplianceEngine` as a separate pip package — discovered at startup, zero core changes.
 

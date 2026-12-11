@@ -6,7 +6,7 @@ Defaults to the `mock` provider so the system runs fully offline with no keys.
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -92,10 +92,24 @@ class Settings(BaseSettings):
     debrief_barriers_per_call: int = 1        # the tree has two slots; one per call until measured otherwise
     debrief_barrier_cooldown_days: int = 14   # after this rep said 'no update', not raised again for this long
     debrief_barrier_state: str = ".debrief_state/account_barriers.json"   # status + history per barrier, survives a restart
+    debrief_barrier_position: str = "start"   # start = right after the identity is confirmed (domain request 2026-09-29); end = before the close
+    debrief_detection_min_confidence: float = 0.8   # a detection-engine barrier nobody reviewed is spoken only at or above this
+    # The business's compliance classifier (callbot/core/slm_guard.py): every question ADDED during a call is sent there with
+    # the conversation so far, off the latency path; a question not cleared is never asked. Off = nothing is sent.
+    slm_compliance_enabled: bool = False
+    slm_compliance_url: str = ""
+    debrief_max_followups: int = -1           # follow-up questions after the open question: -1 = the tree's budget, 0 = no limit
+    # the PRE-CALL prep (callbot/precall/, endpoints /precalls): independent of DIALOGUE_CORE; off unless set in .env
+    precall_enabled: bool = True              # PRECALL_ENABLED=false turns the /precalls route off
+    precall_tree_path: str = "fixtures/jnj/precall/inlexzo_os_precall_tree.json"
     # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    # Browser origins allowed to call the API cross-origin (the dev UI runs on a different port, so
+    # without this the browser blocks every response for lack of an Access-Control-Allow-Origin header).
+    # Comma-separated; "*" allows any origin. Defaults cover the local dev UI. Override in .env (CORS_ALLOW_ORIGINS).
+    cors_allow_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     # Azure OpenAI: *_MODEL_ID is the DEPLOYMENT name; auth = key + resource endpoint.
     azure_openai_api_key: str = ""
     azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com
@@ -145,12 +159,22 @@ class Settings(BaseSettings):
     # state-mutating: off by default, and loopback-only even when on.
     test_endpoints_enabled: bool = False
 
-    # Which dialogue core answers a call. `debrief` = the tree-walk core (callbot/debrief): ONE
+    # Which dialogue core answers a call. `debrief` = the tree-walk core (callbot/postcall): ONE
     # domain-authored tree file, a visit record, the domain team's own question wordings.
     # `legacy` = the phase x intent manager with the query-graph cursor. Brands without a debrief
     # tree always use `legacy`.
     dialogue_core: str = "legacy"
-    debrief_tree_path: str = "fixtures/jnj/debrief/inlexzo_os_tree.json"
+    debrief_tree_path: str = "fixtures/jnj/postcall/inlexzo_os_tree.json"
+
+    @field_validator("debrief_tree_path")
+    @classmethod
+    def _moved_tree(cls, v: str) -> str:
+        """The post-call tree moved from fixtures/jnj/debrief/ to fixtures/jnj/postcall/ (2026-10-02): an old path still set
+        in a .env or the OS environment is pointed at the new folder instead of failing at start-up."""
+        old = (v or "").replace("\\", "/")
+        if "fixtures/jnj/debrief/" in old:
+            return old.replace("fixtures/jnj/debrief/", "fixtures/jnj/postcall/")
+        return v
     debrief_richness: int = 0            # 0 = the tree's default; 1 essentials .. 3 full debrief
 
     # ---- rolling extraction (§10): background, every N turns, OFF the latency path ----
@@ -194,6 +218,11 @@ class Settings(BaseSettings):
 
     def warm_rep_list(self) -> list[str]:
         return [r.strip() for r in self.warm_reps.split(",") if r.strip()]
+
+    def cors_origin_list(self) -> list[str]:
+        """Allowed browser origins for CORS. '*' (any token) means allow all origins."""
+        items = [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+        return ["*"] if "*" in items else items
 
     def provider_for(self, role: str) -> str:
         """Return provider name for role: 'large' | 'small' | 'incall'."""

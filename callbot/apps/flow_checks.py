@@ -1,6 +1,6 @@
 """Behavioural checks on a call — what a person READING the transcript would object to.
 
-Shared by `apps/stress` (generated calls) and `apps/nbq run` (scripted scenarios).
+Shared by `legacy/tools/stress` (generated calls) and `apps/nbq run` (scripted scenarios).
 
 Why this module exists: the stress harness scored what the bot RECORDED (action kinds,
 recorded answers, stages) and never what it SAID or ASKED. A live nbq run read as a
@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 from typing import Iterable, Optional
 
-from callbot.query_graph import QueryGraph
+from callbot.legacy.query_graph import QueryGraph
 
 INTERRUPTION_KINDS = {"DECLINE", "RECAP"}
 

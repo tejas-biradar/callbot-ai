@@ -7,7 +7,7 @@ used. Did the rep answer? Say something the question did not ask? Correct someth
 Drift off the visit? Ask to stop, or to wait? Agree to answer ("sure, one sec") without answering yet? The bot decides
 the flow of the call from this: a question back is clarified, a hold pauses the call, a stop goes to the close.
 
-It replaces three hosted readings in `callbot/debrief/comprehend.py`: `move`, `waits`, `asks_about`. It runs on every
+It replaces three hosted readings in `callbot/core/comprehend.py`: `move`, `waits`, `asks_about`. It runs on every
 turn, so it is on the critical path.
 
 ## 2. What is expected of it

@@ -1,6 +1,6 @@
-"""Training data for the six in-house models (docs/SLM_PLAN.md section 4.1), built from the reading log.
+"""Training data for the six in-house models (docs/postcall/SLM_PLAN.md section 4.1), built from the reading log.
 
-    PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.apps.reading_replay --scripts 300 --dev      # the log first
+    PYTHONUTF8=1 ./.venv/Scripts/python.exe -m callbot.postcall.tools.reading_replay --scripts 300 --dev      # the log first
     PYTHONUTF8=1 ./.venv/Scripts/python.exe training/build_datasets.py
 
 Input: every `training_data/_log/*.jsonl`: `readings.jsonl` from the logging replay of the domain scripts and
@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 LOGS = ROOT / "training_data" / "_log"              # readings.jsonl (scripts), generated.jsonl (off-script)
 OUT = ROOT / "training_data"
 
-# task (as logged) -> model (docs/SLM_PLAN.md 4.1). Anything not listed stays hosted and is not exported.
+# task (as logged) -> model (docs/postcall/SLM_PLAN.md 4.1). Anything not listed stays hosted and is not exported.
 MODEL_OF = {
     "move": "1_reply_act", "waits": "1_reply_act", "asks_about": "1_reply_act",
     "answers": "2_question_matcher", "_route_raw": "2_question_matcher", "states_barrier": "2_question_matcher",
@@ -123,8 +123,8 @@ MODEL_DOCS = ROOT / "training" / "models"
 def _label_sets() -> dict:
     """The label set of each closed reading, from the tree and the schemas - what a teacher answer must be one of."""
     sys.path.insert(0, str(ROOT))
-    from callbot.debrief.record import MATCH_VERDICTS
-    from callbot.debrief.tree import DebriefTree
+    from callbot.core.record import MATCH_VERDICTS
+    from callbot.core.tree import DebriefTree
     tree = DebriefTree.load()
     return {"move": ("move", set(tree.moves)), "waits": ("outcome", {"ASKS_TO_WAIT", "GOES_ON"}),
             "asks_about": ("outcome", {"ABOUT_THE_QUESTION", "REPEAT", "WHAT_IS_RECORDED", "OTHER"}),
@@ -179,7 +179,7 @@ def write_readme(d: Path, model: str, stats: dict, rows: list[dict]) -> None:
 def main() -> int:
     logs = sorted(LOGS.glob("*.jsonl"))
     if not logs:
-        print(f"no log in {LOGS} - run callbot.apps.reading_replay first")
+        print(f"no log in {LOGS} - run callbot.postcall.tools.reading_replay first")
         return 1
     items: dict[str, dict] = {}                       # model|task|prompt hash -> item (exact duplicates collapsed)
     dropped = Counter()

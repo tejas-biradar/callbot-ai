@@ -1,0 +1,2857 @@
+[
+ {
+  "session_id": "3cc356bf6488",
+  "rep_id": "os_001",
+  "greeting": "Hello Carlos, do you have a minute to prep for your next visit?",
+  "core": "precall",
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 0,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_who",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "brief",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "visit_goal",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "close",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    }
+   ],
+   "account_file": [],
+   "counts": {
+    "queued": 5,
+    "current": 0,
+    "answered": 0,
+    "no_answer": 0,
+    "skipped": 0,
+    "left_out": 0,
+    "dropped": 0
+   },
+   "plan": [],
+   "plan_added": []
+  }
+ },
+ {
+  "reply": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?",
+  "core": "precall",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1070,
+  "read_ms": 1069,
+  "read_failures": 0,
+  "debrief": {
+   "node": "id_confirm_match",
+   "topic": "the roster match, said back in full",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "now asking: \"the roster match, said back in full\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": false,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "",
+   "brief": [],
+   "spoken": [],
+   "plan": [],
+   "asked": [
+    "greet_ready"
+   ],
+   "taken": [],
+   "covered": [],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 1,
+   "current": "id_confirm_match",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_who",
+     "from": "queued",
+     "to": "skipped",
+     "reason": "already_answered"
+    },
+    {
+     "id": "id_confirm_match",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [],
+   "counts": {
+    "queued": 3,
+    "current": 1,
+    "answered": 0,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   },
+   "plan": [],
+   "plan_added": []
+  }
+ },
+ {
+  "reply": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?",
+  "core": "precall",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 967,
+  "read_ms": 965,
+  "read_failures": 0,
+  "debrief": {
+   "node": "brief",
+   "topic": "what is on file for this HCP, said before the visit",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "brief read from: mock history (4 items on file)",
+    "now asking: \"what is on file for this HCP, said before the visit\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match"
+   ],
+   "taken": [],
+   "covered": [],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 2,
+   "current": "brief",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "id_confirm_match",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "brief",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "followup_items",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    },
+    {
+     "id": "support_needed",
+     "from": null,
+     "to": "queued",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": true
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": true
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 4,
+    "current": 1,
+    "answered": 1,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   },
+   "plan": [],
+   "plan_added": []
+  }
+ },
+ {
+  "reply": "Got it. What do you want to get out of this visit with Doctor Marsh?",
+  "core": "precall",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1979,
+  "read_ms": 1978,
+  "read_failures": 0,
+  "debrief": {
+   "node": "visit_goal",
+   "topic": "the rep's main goal for this visit",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "now asking: \"the rep's main goal for this visit\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match",
+    "brief"
+   ],
+   "taken": [],
+   "covered": [],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 3,
+   "current": "visit_goal",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "brief",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "visit_goal",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": false,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 3,
+    "current": 1,
+    "answered": 2,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   },
+   "plan": [],
+   "plan_added": []
+  }
+ },
+ {
+  "reply": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?",
+  "core": "precall",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 3541,
+  "read_ms": 3540,
+  "read_failures": 0,
+  "debrief": {
+   "node": "followup_items",
+   "topic": "whether to remind the rep of open items from the file",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "on the plan (goal): get the eligible patient scheduled and check where the prior authorization stands",
+    "on the plan (followup): meet the office manager, Maureen, about benefits verification for the eligible patient",
+    "on the plan (followup): check on the Blue Cross prior authorization still pending for the first two patients",
+    "now asking: \"whether to remind the rep of open items from the file\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where the prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": true
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false
+    }
+   ],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match",
+    "brief",
+    "visit_goal"
+   ],
+   "taken": [],
+   "covered": [
+    "file:1",
+    "barrier:bar_01a"
+   ],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 4,
+   "current": "followup_items",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?"
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 2,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "visit_goal",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "followup_items",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": true,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 2,
+    "current": 1,
+    "answered": 3,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 0,
+    "dropped": 0
+   },
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where the prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": true,
+     "new": true
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": true
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": true
+    }
+   ],
+   "plan_added": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where the prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": true,
+     "new": true
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": true
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": true
+    }
+   ]
+  }
+ },
+ {
+  "reply": "Got it. Will you get time with the nurse navigator, Angela too?",
+  "core": "precall",
+  "kind": "ASK",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1009,
+  "read_ms": 1007,
+  "read_failures": 0,
+  "debrief": {
+   "node": "meeting_who",
+   "topic": "whether the rep will also see the account contact for an open item",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "on the plan (followup): confirm the third patient's first insertion, planned for the 14th at the ASC",
+    "now asking: \"whether the rep will also see the account contact for an open item\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where the prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": true
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false
+    }
+   ],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match",
+    "brief",
+    "visit_goal",
+    "followup_items"
+   ],
+   "taken": [],
+   "covered": [
+    "file:1",
+    "barrier:bar_01a",
+    "file:0"
+   ],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 5,
+   "current": "meeting_who",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "yes please",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?"
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "left_out",
+     "reason": "budget",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "meeting_who",
+     "label": "Contact to see",
+     "sentence": "Whether you'll also see the nurse navigator, Angela",
+     "topic": "whether the rep will also see the account contact for an open item",
+     "section": "prep",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": true,
+     "because": "a plan item goes through the nurse navigator, Angela",
+     "added_turn": 5,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Got it. Will you get time with the nurse navigator, Angela too?"
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "queued",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 0,
+     "asks": 0,
+     "line": ""
+    }
+   ],
+   "changes": [
+    {
+     "id": "followup_items",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    },
+    {
+     "id": "support_needed",
+     "from": "queued",
+     "to": "left_out",
+     "reason": "budget"
+    },
+    {
+     "id": "meeting_who",
+     "from": null,
+     "to": "current",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": true,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 1,
+    "current": 1,
+    "answered": 4,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 1,
+    "dropped": 0
+   },
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where the prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": true,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false,
+     "new": true
+    }
+   ],
+   "plan_added": [
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false,
+     "new": true
+    }
+   ]
+  }
+ },
+ {
+  "reply": "Your plan for Doctor Marsh: get the eligible patient scheduled and check where prior authorization stands, meet the office manager, Maureen, about benefits verification for the eligible patient, check on the Blue Cross prior authorization still pending for the first two patients, and confirm the third patient's first insertion, planned for the 14th at the ASC. Anything else to add before you head in?",
+  "core": "precall",
+  "kind": "WRAP_UP",
+  "closed": false,
+  "ae_routed": false,
+  "wall_ms": 1815,
+  "read_ms": 1141,
+  "read_failures": 0,
+  "debrief": {
+   "node": "close",
+   "topic": "the plan read back; anything to add",
+   "move": "answers",
+   "events": [],
+   "notes": [
+    "now asking: \"the plan read back; anything to add\""
+   ],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false
+    }
+   ],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match",
+    "brief",
+    "visit_goal",
+    "followup_items",
+    "meeting_who"
+   ],
+   "taken": [],
+   "covered": [
+    "file:1",
+    "barrier:bar_01a",
+    "file:0"
+   ],
+   "closed": false
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 6,
+   "current": "close",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "yes please",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?"
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "left_out",
+     "reason": "budget",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "meeting_who",
+     "label": "Contact to see",
+     "sentence": "Whether you'll also see the nurse navigator, Angela",
+     "topic": "whether the rep will also see the account contact for an open item",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "no, that's all",
+     "new": true,
+     "because": "a plan item goes through the nurse navigator, Angela",
+     "added_turn": 5,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Will you get time with the nurse navigator, Angela too?"
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "current",
+     "reason": "",
+     "words": "",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Your plan for Doctor Marsh: get the eligible patient scheduled and check where prior authorization stands, meet the office manager, Maureen, about benefits verification for the eligible patient, check on the Blue Cross prior authorization still pending for the first two patients, and confirm the third patient's first insertion, planned for the 14th at the ASC. Anything else to add before you head in?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "queued",
+     "to": "current",
+     "reason": ""
+    },
+    {
+     "id": "meeting_who",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": true,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 1,
+    "answered": 5,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 1,
+    "dropped": 0
+   },
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false,
+     "new": false
+    }
+   ],
+   "plan_added": []
+  }
+ },
+ {
+  "reply": "Good luck with the visit, Carlos.",
+  "core": "precall",
+  "kind": "CLOSED",
+  "closed": true,
+  "ae_routed": false,
+  "wall_ms": 1087,
+  "read_ms": 1087,
+  "read_failures": 0,
+  "debrief": {
+   "node": "",
+   "topic": "",
+   "move": "answers",
+   "events": [],
+   "notes": [],
+   "tree": "inlexzo_os_precall_tree.json (the pre-call prep tree)"
+  },
+  "precall": {
+   "hcp": {
+    "hcp_id": "hcp_us_01",
+    "name": "Dr. Elena Marsh",
+    "account": "Lakeshore Urology Associates",
+    "location": "Chicago, IL"
+   },
+   "identity": {
+    "hcp_name": "Dr. Elena Marsh",
+    "last_name": "Marsh",
+    "has_first_and_last_name": false,
+    "account": "Lakeshore",
+    "location": "",
+    "confirmed": true,
+    "spelled": false,
+    "match_rejected": false,
+    "gave_detail": false,
+    "doctor_changed": false,
+    "roster": "",
+    "roster_doctor": "",
+    "roster_account": "",
+    "roster_location": ""
+   },
+   "unmatched": false,
+   "brief_source": "mock history",
+   "brief": [
+    {
+     "id": "patients",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": false
+    },
+    {
+     "id": "file:0",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "line": "",
+     "short": "",
+     "contact": "the nurse navigator, Angela",
+     "mine": true
+    },
+    {
+     "id": "file:1",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "line": "",
+     "short": "",
+     "contact": "the office manager, Maureen",
+     "mine": true
+    },
+    {
+     "id": "barrier:bar_01a",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "line": "",
+     "short": "",
+     "contact": "",
+     "mine": true
+    }
+   ],
+   "spoken": [
+    "patients",
+    "file:0",
+    "file:1"
+   ],
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false
+    }
+   ],
+   "asked": [
+    "greet_ready",
+    "id_confirm_match",
+    "brief",
+    "visit_goal",
+    "followup_items",
+    "meeting_who",
+    "close"
+   ],
+   "taken": [],
+   "covered": [
+    "file:1",
+    "barrier:bar_01a",
+    "file:0"
+   ],
+   "closed": true
+  },
+  "flow": {
+   "version": 1,
+   "core": "precall",
+   "turn": 7,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "yes please",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?"
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "left_out",
+     "reason": "budget",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "meeting_who",
+     "label": "Contact to see",
+     "sentence": "Whether you'll also see the nurse navigator, Angela",
+     "topic": "whether the rep will also see the account contact for an open item",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "no, that's all",
+     "new": true,
+     "because": "a plan item goes through the nurse navigator, Angela",
+     "added_turn": 5,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Will you get time with the nurse navigator, Angela too?"
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "answered",
+     "reason": "",
+     "words": "no, that's it",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Your plan for Doctor Marsh: get the eligible patient scheduled and check where prior authorization stands, meet the office manager, Maureen, about benefits verification for the eligible patient, check on the Blue Cross prior authorization still pending for the first two patients, and confirm the third patient's first insertion, planned for the 14th at the ASC. Anything else to add before you head in?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": true,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 0,
+    "answered": 6,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 1,
+    "dropped": 0
+   },
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false,
+     "new": false
+    }
+   ],
+   "plan_added": []
+  }
+ },
+ {
+  "GET": {
+   "version": 1,
+   "core": "precall",
+   "turn": 7,
+   "current": "",
+   "questions": [
+    {
+     "id": "id_who",
+     "label": "Who you're seeing",
+     "sentence": "Which doctor and account you're seeing",
+     "topic": "who the rep is about to see, and where",
+     "section": "identity",
+     "status": "skipped",
+     "reason": "already_answered",
+     "words": "yes, I'm seeing Dr. Elena Marsh at Lakeshore this afternoon",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 1,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "id_confirm_match",
+     "label": "Confirm the doctor",
+     "sentence": "Check we found the right doctor",
+     "topic": "the roster match, said back in full",
+     "section": "identity",
+     "status": "answered",
+     "reason": "",
+     "words": "yes",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 2,
+     "asks": 1,
+     "line": "I have Dr. Elena Marsh at Lakeshore Urology Associates in Chicago, IL. Is that the right doctor?"
+    },
+    {
+     "id": "brief",
+     "label": "What's on file",
+     "sentence": "What's on file for this doctor",
+     "topic": "what is on file for this HCP, said before the visit",
+     "section": "brief",
+     "status": "answered",
+     "reason": "",
+     "words": "let's plan",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 3,
+     "asks": 1,
+     "line": "Here's where things stand with Doctor Marsh. On your last visit, October 2: 2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open. Coming up: the third patient's first insertion, planned for the 14th at the ASC. You planned to meet the office manager, Maureen, about benefits verification for the eligible patient. I have 1 more on file - want the details, or shall we plan the visit?"
+    },
+    {
+     "id": "visit_goal",
+     "label": "Your goal",
+     "sentence": "What you want out of this visit",
+     "topic": "the rep's main goal for this visit",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 4,
+     "asks": 1,
+     "line": "Got it. What do you want to get out of this visit with Doctor Marsh?"
+    },
+    {
+     "id": "followup_items",
+     "label": "Open items",
+     "sentence": "Which open items go on your plan",
+     "topic": "whether to remind the rep of open items from the file",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "yes please",
+     "new": true,
+     "because": "open items on file: the third patient's first insertion, planned for the 14th at the ASC; meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 1,
+     "line": "Thanks. Do you want these on your plan as well: the third patient's first insertion, planned for the 14th at the ASC?"
+    },
+    {
+     "id": "support_needed",
+     "label": "Support or materials",
+     "sentence": "Whether you need an MSL, FRM or materials",
+     "topic": "whether the rep needs MSL, FRM, in-service support or materials for this visit",
+     "section": "prep",
+     "status": "left_out",
+     "reason": "budget",
+     "words": "",
+     "new": true,
+     "because": "something on file needs support (scheduling, an insertion, an AE follow-up)",
+     "added_turn": 2,
+     "changed_turn": 5,
+     "asks": 0,
+     "line": ""
+    },
+    {
+     "id": "meeting_who",
+     "label": "Contact to see",
+     "sentence": "Whether you'll also see the nurse navigator, Angela",
+     "topic": "whether the rep will also see the account contact for an open item",
+     "section": "prep",
+     "status": "answered",
+     "reason": "",
+     "words": "no, that's all",
+     "new": true,
+     "because": "a plan item goes through the nurse navigator, Angela",
+     "added_turn": 5,
+     "changed_turn": 6,
+     "asks": 1,
+     "line": "Got it. Will you get time with the nurse navigator, Angela too?"
+    },
+    {
+     "id": "close",
+     "label": "Your plan, read back",
+     "sentence": "Read your plan back to you",
+     "topic": "the plan read back; anything to add",
+     "section": "close",
+     "status": "answered",
+     "reason": "",
+     "words": "no, that's it",
+     "new": false,
+     "because": "",
+     "added_turn": 0,
+     "changed_turn": 7,
+     "asks": 1,
+     "line": "Your plan for Doctor Marsh: get the eligible patient scheduled and check where prior authorization stands, meet the office manager, Maureen, about benefits verification for the eligible patient, check on the Blue Cross prior authorization still pending for the first two patients, and confirm the third patient's first insertion, planned for the 14th at the ASC. Anything else to add before you head in?"
+    }
+   ],
+   "changes": [
+    {
+     "id": "close",
+     "from": "current",
+     "to": "answered",
+     "reason": ""
+    }
+   ],
+   "account_file": [
+    {
+     "id": "patients",
+     "node": "brief",
+     "kind": "patients",
+     "text": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": false,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:0",
+     "node": "brief",
+     "kind": "scheduling",
+     "text": "the third patient's first insertion, planned for the 14th at the ASC",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the nurse navigator, Angela",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "file:1",
+     "node": "brief",
+     "kind": "commitment",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "last visit, October 2",
+     "as_of": "2026-10-02",
+     "source": "mock history",
+     "contact": "the office manager, Maureen",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": true,
+     "on_plan": true,
+     "spoken_turn": 2,
+     "this_turn": false
+    },
+    {
+     "id": "barrier:bar_01a",
+     "node": "brief",
+     "kind": "account_barrier",
+     "text": "the Blue Cross prior authorization still pending for the first two patients",
+     "label": "",
+     "who": "you",
+     "mine": true,
+     "when": "in September",
+     "as_of": "2026-09-08",
+     "source": "rep call note",
+     "contact": "",
+     "how": "in_brief",
+     "outcome": "",
+     "spoken": false,
+     "on_plan": true,
+     "spoken_turn": null,
+     "this_turn": false
+    }
+   ],
+   "counts": {
+    "queued": 0,
+    "current": 0,
+    "answered": 6,
+    "no_answer": 0,
+    "skipped": 1,
+    "left_out": 1,
+    "dropped": 0
+   },
+   "plan": [
+    {
+     "kind": "goal",
+     "text": "get the eligible patient scheduled and check where prior authorization stands",
+     "words": "get the eligible patient scheduled and check where the prior authorization stands",
+     "item": "",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "meet the office manager, Maureen, about benefits verification for the eligible patient",
+     "words": "get the eligible patient scheduled",
+     "item": "file:1",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "check on the Blue Cross prior authorization still pending for the first two patients",
+     "words": "check where the prior authorization stands",
+     "item": "barrier:bar_01a",
+     "raw": false,
+     "new": false
+    },
+    {
+     "kind": "followup",
+     "text": "confirm the third patient's first insertion, planned for the 14th at the ASC",
+     "words": "",
+     "item": "file:0",
+     "raw": false,
+     "new": false
+    }
+   ],
+   "plan_added": []
+  }
+ }
+]

@@ -3,87 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Call Debrief Validation</title>
-<meta name="description" content="Talk to the call-debrief bot as a rep and see how it reads every reply - the same capability as the nbq CLI, served by the API.">
+<title>Field Call Assistant</title>
+<meta name="description" content="Call debrief validation and pre-call prep: talk to the bot as a rep and see how it reads every reply - the same capability as the nbq CLI, served by the API.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%93%9E</text></svg>">
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
-    --accent: #2457d6; --accent-ink: #ffffff; --bot: #eef2fb; --rep: #e9f6ee; --note: #fff6db;
-    --ok: #1d7a44; --warn: #9a6400; --info: #1b6f86; --err: #b3261e; --shadow: 0 1px 2px rgba(20,30,50,.06);
+    --bg: #f4f6f9; --panel: #ffffff; --ink: #1b2130; --muted: #5f6879; --faint: #8a93a3; --line: #e1e5ec;
+    --accent: #2a5bd7; --accent-soft: #e8eefc; --accent-ink: #ffffff;
+    --pre: #0f7a6c; --pre-soft: #e3f4f1;
+    --bot: #f1f4fa; --rep: #2a5bd7; --rep-ink: #ffffff; --note: #fff4d6;
+    --ok: #1d7a44; --warn: #9a6400; --info: #1b6f86; --err: #b3261e;
+    --shadow: 0 1px 2px rgba(20,30,50,.05), 0 4px 16px rgba(20,30,50,.04);
+    --radius: 12px;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
-      --accent: #6b93ff; --accent-ink: #0d1220; --bot: #1f2735; --rep: #1c2c24; --note: #2e2816;
+      --bg: #10131a; --panel: #181c25; --ink: #e7eaf0; --muted: #a0a8b6; --faint: #747d8c; --line: #2a303b;
+      --accent: #7096ff; --accent-soft: #1d2740; --accent-ink: #0c1120;
+      --pre: #4fc7b5; --pre-soft: #14302c;
+      --bot: #20262f; --rep: #3a62c9; --rep-ink: #ffffff; --note: #2f2915;
       --ok: #5fcf8d; --warn: #e4b454; --info: #62c4dc; --err: #ff8a80; --shadow: none;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
-    --accent: #6b93ff; --accent-ink: #0d1220; --bot: #1f2735; --rep: #1c2c24; --note: #2e2816;
+    --bg: #10131a; --panel: #181c25; --ink: #e7eaf0; --muted: #a0a8b6; --faint: #747d8c; --line: #2a303b;
+    --accent: #7096ff; --accent-soft: #1d2740; --accent-ink: #0c1120;
+    --pre: #4fc7b5; --pre-soft: #14302c;
+    --bot: #20262f; --rep: #3a62c9; --rep-ink: #ffffff; --note: #2f2915;
     --ok: #5fcf8d; --warn: #e4b454; --info: #62c4dc; --err: #ff8a80; --shadow: none;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 14px 20px;
-    border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { font-size: 17px; margin: 0; }
-  header .meta { color: var(--muted); font-size: 13px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px;
-    max-width: 1280px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
-  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 12px 20px;
+    border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header .brand { display: flex; align-items: center; gap: 10px; }
+  header .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  header h1 { font-size: 16px; margin: 0; line-height: 1.2; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px;
+    background: var(--bg); white-space: nowrap; }
+  .chip.on { color: var(--ok); border-color: currentColor; }
+  .chip.off { color: var(--faint); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px;
+    max-width: 1320px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; padding: 12px 16px; } header .chips { margin-left: 0; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
     margin: 0; padding: 12px 14px 0; }
-  .panel .body { padding: 10px 14px 14px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+  .panel .body { padding: 8px 14px 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
   select, input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg);
     border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   textarea { resize: vertical; min-height: 44px; }
   button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
     border-radius: 8px; padding: 7px 12px; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  body.pre button.primary { background: var(--pre); border-color: var(--pre); }
   button:disabled { opacity: .5; cursor: not-allowed; }
   button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 1px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  #convo { display: flex; flex-direction: column; min-height: 60vh; }
-  #log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 64vh; }
-  .msg { max-width: 88%; padding: 9px 12px; border-radius: 10px; white-space: pre-wrap; word-wrap: break-word; }
-  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--muted); display: block; margin-bottom: 2px; }
-  .bot { background: var(--bot); align-self: flex-start; }
-  .rep { background: var(--rep); align-self: flex-end; }
-  .notes { align-self: flex-start; max-width: 92%; margin: -4px 0 2px 12px; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  /* the mode switch */
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 4px; }
+  .modes button { border: 0; background: transparent; border-radius: 7px; padding: 8px 6px; text-align: left; }
+  .modes button b { display: block; font-size: 14px; }
+  .modes button span { display: block; font-size: 12px; color: var(--muted); }
+  .modes button[aria-pressed="true"] { background: var(--panel); box-shadow: var(--shadow); }
+  .modes button[aria-pressed="true"] b { color: var(--accent); }
+  body.pre .modes button[aria-pressed="true"] b { color: var(--pre); }
+  .modes button:disabled { opacity: .45; }
+  .help { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  /* the conversation */
+  #convo { display: flex; flex-direction: column; min-height: 72vh; }
+  .convo-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .convo-head .title { font-weight: 600; }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px;
+    padding: 2px 8px; background: var(--accent-soft); color: var(--accent); }
+  body.pre .badge { background: var(--pre-soft); color: var(--pre); }
+  .convo-head .toggle { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .convo-head .toggle input { margin: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; max-height: 64vh; }
+  .msg { max-width: 82%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .05em; display: block; margin-bottom: 2px; opacity: .75; }
+  .bot { background: var(--bot); align-self: flex-start; border-bottom-left-radius: 4px; }
+  .rep { background: var(--rep); color: var(--rep-ink); align-self: flex-end; border-bottom-right-radius: 4px; }
+  .notes { align-self: flex-start; max-width: 90%; margin: -4px 0 2px 10px; font-size: 12.5px;
+    border-left: 2px solid var(--line); padding-left: 8px; }
+  body.hide-notes .notes { display: none; }
   .notes div { padding: 1px 0; }
+  .ms { display: inline-block; font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 999px;
+    padding: 0 7px; margin-top: 2px; }
+  .ms.slow { color: var(--warn); border-color: currentColor; }
   .n-ok { color: var(--ok); } .n-warn { color: var(--warn); } .n-info { color: var(--info); } .n-dim { color: var(--muted); }
   .reviewer-note { align-self: stretch; background: var(--note); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
   .err { color: var(--err); font-size: 13px; align-self: flex-start; }
-  .thinking { color: var(--muted); font-size: 13px; font-style: italic; }
+  .thinking { color: var(--muted); font-size: 13px; font-style: italic; align-self: flex-start; }
+  .welcome { margin: auto; text-align: center; color: var(--muted); max-width: 440px; padding: 30px 10px; }
+  .welcome h3 { color: var(--ink); margin: 0 0 6px; font-size: 17px; }
   #composer { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
-  #composer .row { margin-top: 8px; align-items: center; }
+  #composer .row { margin-top: 8px; }
   #composer .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
   dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; font-size: 13px; }
   dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
-  .empty { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); font-size: 13px; margin: 0; }
   ul.plain { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+  ul.plan { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+  ul.plan li { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); }
+  ul.plan li .k { display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--pre); margin-right: 6px; }
+  ul.plan li.said { opacity: 1; } ul.plan li.unsaid { opacity: .65; }
   aside { display: flex; flex-direction: column; gap: 16px; }
+  .only-pre { display: none; } body.pre .only-pre { display: block; } body.pre .only-post { display: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
-<body>
+<body class="post">
 <header>
-  <h1>Call debrief validation</h1>
-  <span class="meta" id="build">connecting ...</span>
-  <span class="meta" id="models"></span>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">FC</div>
+    <div>
+      <h1>Field Call Assistant</h1>
+      <div class="sub">Call debrief validation &amp; pre-call prep - type as the rep, see how every reply is read</div>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="build">connecting ...</span>
+    <span class="chip" id="models"></span>
+    <span class="chip" id="cap-post">post-call</span>
+    <span class="chip" id="cap-pre">pre-call</span>
+  </div>
 </header>
 
 <main>
   <section class="panel" id="convo" aria-label="Conversation">
+    <div class="convo-head">
+      <span class="badge" id="mode-badge">Post-call debrief</span>
+      <span class="title" id="convo-title">No call yet</span>
+      <label class="toggle"><input type="checkbox" id="shownotes" checked> show how each reply was read</label>
+    </div>
     <div id="log" role="log" aria-live="polite">
-      <p class="empty">Pick who you are calling as, then start a call. Type as the rep would; under every bot line you
-        see how the bot read your reply and what it will ask next.</p>
+      <div class="welcome" id="welcome">
+        <h3>Pick a mode, then start</h3>
+        <p><b>Post-call debrief</b>: you have just seen the doctor - the bot captures the visit.<br>
+          <b>Pre-call prep</b>: you are about to see a doctor - the bot briefs you and builds a short plan.</p>
+        <p>Both run on this same server, one after another - no restart needed.</p>
+      </div>
     </div>
     <form id="composer" autocomplete="off">
       <label for="say" class="sr-only">What the rep says</label>
@@ -98,43 +166,62 @@
 
   <aside>
     <section class="panel" aria-labelledby="h-call">
-      <h2 id="h-call">Call</h2>
+      <h2 id="h-call">Start</h2>
       <div class="body">
-        <label for="target">Call as</label>
+        <div class="modes" role="group" aria-label="Which call">
+          <button type="button" id="mode-post" aria-pressed="true"><b>Post-call debrief</b><span>after the visit</span></button>
+          <button type="button" id="mode-pre" aria-pressed="false"><b>Pre-call prep</b><span>before the visit</span></button>
+        </div>
+        <label for="target" id="target-label">Call as</label>
         <select id="target"></select>
+        <p class="help" id="target-help"></p>
         <label for="reviewer">Your name (goes into the export)</label>
         <input id="reviewer" type="text" placeholder="optional">
         <div class="row">
           <button class="primary" id="start" type="button" disabled>Start call</button>
+          <button type="button" id="resetdemo">Reset demo</button>
         </div>
-        <p class="empty" style="margin:8px 0 0">The bot remembers the last visit to this doctor while this server keeps
-          running: start a second call to the same doctor to see it open with what it already knows.</p>
+        <p class="help" id="reset-help"></p>
+        <p class="help only-post">The bot remembers the last visit to this doctor while the server runs: debrief the same
+          doctor twice, or debrief and then prep, to see one feed the other.</p>
+        <p class="help only-pre">Name the doctor you are about to see when the bot asks - it checks your HCP list and
+          briefs you from what is on file.</p>
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="h-where">
+    <section class="panel only-post" aria-labelledby="h-where">
       <h2 id="h-where">Where the bot is</h2>
       <div class="body" id="where"><p class="empty">-</p></div>
+    </section>
+
+    <section class="panel only-pre" aria-labelledby="h-brief">
+      <h2 id="h-brief">On file for this doctor</h2>
+      <div class="body" id="brief"><p class="empty">Shown once the doctor is confirmed.</p></div>
+    </section>
+
+    <section class="panel only-pre" aria-labelledby="h-plan">
+      <h2 id="h-plan">Visit plan</h2>
+      <div class="body" id="plan"><p class="empty">Builds up as you answer.</p></div>
     </section>
 
     <section class="panel" aria-labelledby="h-note">
       <h2 id="h-note">Reviewer note</h2>
       <div class="body">
         <label for="note" class="sr-only">Note</label>
-        <textarea id="note" placeholder="e.g. expected it to ask about scheduling here" disabled></textarea>
+        <textarea id="note" placeholder="e.g. expected it to skip this question" disabled></textarea>
         <div class="row"><button type="button" id="addnote" disabled>Add note at this point</button></div>
       </div>
     </section>
 
     <section class="panel" aria-labelledby="h-logged">
-      <h2 id="h-logged">What would be logged</h2>
+      <h2 id="h-logged">What would be saved</h2>
       <div class="body" id="logged"><p class="empty">Shown when the call ends.</p></div>
     </section>
 
     <section class="panel" aria-labelledby="h-export">
       <h2 id="h-export">Export for engineering</h2>
       <div class="body">
-        <p class="empty" style="margin:0">Works at any moment - mid-call or after it ended. Attach both files when you share.</p>
+        <p class="empty">Works at any moment - mid-call or after it ended. Attach both files when you share.</p>
         <div class="row">
           <button type="button" id="md" disabled>Download .md</button>
           <button type="button" id="json" disabled>Download .json</button>
@@ -147,7 +234,9 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const state = { sid: "", target: null, busy: false, closed: false, turns: 0 };
+// mode: "post" -> /calls (the debrief), "pre" -> /precalls (the prep). Everything else is shared.
+const state = { mode: "post", sid: "", base: "/calls", target: null, busy: false, closed: false, turns: 0,
+                targets: [], reps: [], preOn: false, postOn: false };
 
 // Everything the server says is rendered as TEXT, never as HTML.
 function el(tag, cls, text) {
@@ -173,20 +262,24 @@ function say(who, text, cls) {
   m.append(el("span", "who", who), document.createTextNode(text));
   $("log").append(m);
   scrollDown();
+  return m;
 }
 
-// Same colours as the CLI: green = recorded, amber = heard / event, teal = patients / stage, grey = the rest.
+// Same colours as the CLI: green = recorded / on the plan, amber = heard / event, teal = patients / stage, grey = the rest.
 function noteClass(n) {
-  if (/^(recorded|filed|NOT ASKED)/.test(n)) return "n-ok";
-  if (/^(event|heard|kept)/.test(n)) return "n-warn";
-  if (/^(patients|stage|the record|the question builds)/.test(n)) return "n-info";
+  if (/^(recorded|filed|NOT ASKED|on the plan)/.test(n)) return "n-ok";
+  if (/^(event|heard|kept|WARNING)/.test(n)) return "n-warn";
+  if (/^(patients|stage|the record|the question builds|brief read)/.test(n)) return "n-info";
   return "n-dim";
 }
 
 function showNotes(notes, ms) {
   const box = el("div", "notes");
   for (const n of notes || []) box.append(el("div", noteClass(n), n));
-  if (ms !== undefined) box.append(el("div", "n-dim", ms + " ms"));
+  if (ms !== undefined) {
+    const pill = el("span", "ms" + (ms > 2000 ? " slow" : ""), ms + " ms");
+    box.append(pill);
+  }
   if (box.childNodes.length) { $("log").append(box); scrollDown(); }
 }
 
@@ -210,6 +303,44 @@ function showWhere(d) {
   }
 }
 
+const KIND = { patients: "patients", scheduling: "coming up", commitment: "you planned", barrier: "open",
+               account_barrier: "account file", ae_followup: "open ask", support: "open ask", question: "asked last time" };
+
+function showPrep(p) {
+  if (!p) return;
+  const b = $("brief");
+  b.replaceChildren();
+  if (p.hcp && p.hcp.name) {
+    const dl = el("dl");
+    dl.append(el("dt", "", "Doctor"), el("dd", "", p.hcp.name + (p.hcp.account ? " - " + p.hcp.account : "")));
+    if (p.brief_source) dl.append(el("dt", "", "From"), el("dd", "", p.brief_source));
+    b.append(dl);
+  }
+  if ((p.brief || []).length) {
+    const ul = el("ul", "plan");
+    for (const i of p.brief) {
+      const li = el("li", (p.spoken || []).includes(i.id) ? "said" : "unsaid");
+      li.append(el("span", "k", KIND[i.kind] || i.kind), document.createTextNode(i.text));
+      ul.append(li);
+    }
+    b.append(ul);
+  } else if (p.hcp && p.hcp.name) {
+    b.append(el("p", "empty", "Nothing on file - a first visit."));
+  } else {
+    b.append(el("p", "empty", "Shown once the doctor is confirmed."));
+  }
+  const pl = $("plan");
+  pl.replaceChildren();
+  if (!(p.plan || []).length) { pl.append(el("p", "empty", "Builds up as you answer.")); return; }
+  const ul = el("ul", "plan");
+  for (const i of p.plan) {
+    const li = el("li");
+    li.append(el("span", "k", i.kind), document.createTextNode(i.text));
+    ul.append(li);
+  }
+  pl.append(ul);
+}
+
 function setBusy(b) {
   state.busy = b;
   const live = !!state.sid && !state.closed;
@@ -220,8 +351,57 @@ function setBusy(b) {
   $("addnote").disabled = !state.sid;
   $("md").disabled = $("json").disabled = !state.sid;
   $("start").disabled = b || !state.target;
+  $("mode-post").disabled = b || !state.postOn;
+  $("mode-pre").disabled = b || !state.preOn;
   $("state").textContent = !state.sid ? "No call yet" : state.closed ? "Call ended - the export is still available"
     : b ? "The bot is reading your reply ..." : "Turn " + state.turns + " - your line";
+}
+
+function fillTargets() {
+  const sel = $("target");
+  sel.replaceChildren();
+  state.target = null;
+  if (state.mode === "post") {
+    $("target-label").textContent = "Call as (rep with the doctor just visited)";
+    $("target-help").textContent = "";
+    if (!state.targets.length) {
+      sel.append(el("option", "", state.postOn ? "No rep / HCP found" : "The debrief core is off (DIALOGUE_CORE=debrief in .env)"));
+    }
+    state.targets.forEach((x, i) => {
+      const o = el("option", "", x.rep_name + " (" + x.role + ") with " + x.hcp_name);
+      o.value = String(i); sel.append(o);
+    });
+    if (state.targets.length) state.target = state.targets[0];
+    sel.onchange = () => { state.target = state.targets[+sel.value]; };
+  } else {
+    $("target-label").textContent = "Prep as (rep)";
+    if (!state.reps.length) sel.append(el("option", "", "The pre-call prep is off (PRECALL_ENABLED=true in .env)"));
+    state.reps.forEach((x, i) => {
+      const o = el("option", "", x.rep_name + " (" + x.role + ") - " + x.hcps.length + " HCPs");
+      o.value = String(i); sel.append(o);
+    });
+    const help = () => {
+      const r = state.target;
+      $("target-help").textContent = r ? "You can name: " + r.hcps.join(", ") : "";
+    };
+    if (state.reps.length) state.target = state.reps[0];
+    sel.onchange = () => { state.target = state.reps[+sel.value]; help(); };
+    help();
+  }
+  setBusy(false);
+}
+
+function setMode(mode) {
+  if (state.busy || state.mode === mode) return;
+  state.mode = mode;
+  state.base = mode === "pre" ? "/precalls" : "/calls";
+  document.body.classList.toggle("pre", mode === "pre");
+  document.body.classList.toggle("post", mode === "post");
+  $("mode-post").setAttribute("aria-pressed", String(mode === "post"));
+  $("mode-pre").setAttribute("aria-pressed", String(mode === "pre"));
+  $("mode-badge").textContent = mode === "pre" ? "Pre-call prep" : "Post-call debrief";
+  $("start").textContent = mode === "pre" ? "Start prep" : "Start call";
+  fillTargets();
 }
 
 async function loadMeta() {
@@ -230,40 +410,43 @@ async function loadMeta() {
     $("build").textContent = "build " + (h.build || "?") + " · core " + (h.core || "?");
     const m = h.models || {};
     $("models").textContent = ["classifier", "memory", "phrasing"].filter(k => m[k]).map(k => k + " " + m[k]).join(" · ");
+    state.preOn = !!h.precall;
+    $("cap-pre").className = "chip " + (state.preOn ? "on" : "off");
+    $("cap-pre").textContent = "pre-call " + (state.preOn ? "on" : "off");
   } catch (e) { $("build").textContent = "cannot reach the API: " + e.message; }
   try {
     const t = await api("/targets");
-    const sel = $("target");
-    sel.replaceChildren();
-    if (!t.targets.length) {
-      sel.append(el("option", "", t.core === "legacy" ? "This server runs the legacy core (DIALOGUE_CORE=legacy)" : "No rep / HCP found"));
-      return;
-    }
-    t.targets.forEach((x, i) => {
-      const o = el("option", "", x.brand + " / " + x.role + " - " + x.rep_name + " with " + x.hcp_name);
-      o.value = String(i);
-      sel.append(o);
-    });
-    state.targets = t.targets;
-    state.target = t.targets[0];
-    sel.onchange = () => { state.target = state.targets[+sel.value]; };
-    setBusy(false);
-  } catch (e) { $("target").replaceChildren(el("option", "", "Could not list targets: " + e.message)); }
+    state.targets = t.targets || [];
+    state.postOn = t.core === "debrief";
+  } catch (e) { state.targets = []; }
+  $("cap-post").className = "chip " + (state.postOn ? "on" : "off");
+  $("cap-post").textContent = "post-call " + (state.postOn ? "on" : "off");
+  try {
+    const r = await api("/precalls/reps");
+    state.reps = r.reps || [];
+  } catch (e) { state.reps = []; }
+  if (!state.postOn && state.preOn) { state.mode = ""; setMode("pre"); } else fillTargets();
 }
 
 async function startCall() {
   if (!state.target) return;
   setBusy(true);
-  $("log").replaceChildren(el("p", "thinking", "Preparing the account - the very first call can take a moment ..."));
+  $("log").replaceChildren(el("p", "thinking", "Preparing - the very first call can take a moment ..."));
   $("logged").replaceChildren(el("p", "empty", "Shown when the call ends."));
+  $("where").replaceChildren(el("p", "empty", "-"));
+  showPrep({ brief: [], plan: [] });
   try {
-    const r = await api("/calls", { method: "POST", body: JSON.stringify({
-      rep_id: state.target.rep_id, hcp_id: state.target.hcp_id, reviewer: $("reviewer").value.trim(), client: "ui" }) });
+    const body = state.mode === "pre"
+      ? { rep_id: state.target.rep_id, reviewer: $("reviewer").value.trim(), client: "ui" }
+      : { rep_id: state.target.rep_id, hcp_id: state.target.hcp_id, reviewer: $("reviewer").value.trim(), client: "ui" };
+    const r = await api(state.base, { method: "POST", body: JSON.stringify(body) });
     state.sid = r.session_id; state.closed = false; state.turns = 0;
+    $("convo-title").textContent = state.mode === "pre" ? state.target.rep_name + " - getting ready for a visit"
+      : state.target.rep_name + " with " + state.target.hcp_name;
     $("log").replaceChildren();
     say("BOT", r.greeting, "bot");
   } catch (e) {
-    $("log").replaceChildren(el("p", "err", "Could not start a call: " + e.message));
+    $("log").replaceChildren(el("p", "err", "Could not start: " + e.message));
   }
   setBusy(false);
   $("say").focus();
@@ -276,12 +459,16 @@ async function sendTurn(text) {
   $("log").append(wait); scrollDown();
   setBusy(true);
   try {
-    const r = await api("/calls/" + state.sid + "/turn", { method: "POST", body: JSON.stringify({ utterance: text }) });
+    const r = await api(state.base + "/" + state.sid + "/turn", { method: "POST", body: JSON.stringify({ utterance: text }) });
     wait.remove();
     state.turns += 1;
     say("BOT", r.reply, "bot");
     showNotes((r.debrief || {}).notes, r.wall_ms);
-    showWhere(r.debrief);
+    if (state.mode === "pre") {
+      showPrep(r.precall);
+      const h = (r.precall || {}).hcp || {};
+      if (h.name) $("convo-title").textContent = state.target.rep_name + " - prepping for " + h.name;
+    } else showWhere(r.debrief);
     if (r.closed) await endCall();
   } catch (e) {
     wait.remove();
@@ -296,25 +483,37 @@ async function endCall() {
   if (!state.sid || state.closed) return;
   setBusy(true);
   try {
-    const r = await api("/calls/" + state.sid + "/end", { method: "POST" });
+    const r = await api(state.base + "/" + state.sid + "/end", { method: "POST" });
     state.closed = true;
     const i = r.interaction || {};
     const box = $("logged");
     box.replaceChildren();
     const dl = el("dl");
     const add = (k, v) => dl.append(el("dt", "", k), el("dd", "", v || "-"));
-    add("Doctor", r.hcp_id ? r.hcp_id : "not in the roster - captured as given");
-    add("Stage", r.stage_label || r.stage);
-    add("Key points", i.key_points);
-    add("Barriers", (i.objections || []).join("; "));
-    add("Adverse event", i.adverse_event_flag ? "YES - routed to safety" : "no");
-    add("Written", Object.entries(r.written || {}).map(([k, v]) => k + " " + (v ? "yes" : "no")).join(", "));
-    box.append(dl);
-    if ((i.notes || []).length) {
-      box.append(el("label", "", "Notes"));
-      const ul = el("ul", "plain");
-      for (const n of i.notes) ul.append(el("li", "", n));
-      box.append(ul);
+    if (state.mode === "pre") {
+      add("Doctor", r.hcp_id ? r.hcp_id : "not confirmed in the roster - nothing saved");
+      add("Plan saved", r.written ? "yes - on the doctor's visit file" : "no");
+      add("Adverse event", i.adverse_event_flag ? "YES - routed to safety" : "no");
+      box.append(dl);
+      if ((r.plan || []).length) {
+        const ul = el("ul", "plan");
+        for (const p of r.plan) { const li = el("li"); li.append(el("span", "k", p.kind), document.createTextNode(p.text)); ul.append(li); }
+        box.append(el("label", "", "Plan"), ul);
+      }
+    } else {
+      add("Doctor", r.hcp_id ? r.hcp_id : "not in the roster - captured as given");
+      add("Stage", r.stage_label || r.stage);
+      add("Key points", i.key_points);
+      add("Barriers", (i.objections || []).join("; "));
+      add("Adverse event", i.adverse_event_flag ? "YES - routed to safety" : "no");
+      add("Written", Object.entries(r.written || {}).map(([k, v]) => k + " " + (v ? "yes" : "no")).join(", "));
+      box.append(dl);
+      if ((i.notes || []).length) {
+        box.append(el("label", "", "Notes"));
+        const ul = el("ul", "plain");
+        for (const n of i.notes) ul.append(el("li", "", n));
+        box.append(ul);
+      }
     }
   } catch (e) {
     $("log").append(el("p", "err", "Could not end the call: " + e.message));
@@ -326,7 +525,7 @@ async function addNote() {
   const text = $("note").value.trim();
   if (!text || !state.sid) return;
   try {
-    const r = await api("/calls/" + state.sid + "/note", { method: "POST", body: JSON.stringify({ text }) });
+    const r = await api(state.base + "/" + state.sid + "/note", { method: "POST", body: JSON.stringify({ text }) });
     $("log").append(el("div", "reviewer-note", "Reviewer note (after turn " + r.after_turn + "): " + r.text));
     $("note").value = ""; scrollDown();
   } catch (e) { $("log").append(el("p", "err", "Could not add the note: " + e.message)); }
@@ -335,21 +534,34 @@ async function addNote() {
 async function download(fmt) {
   if (!state.sid) return;
   try {
-    const r = await fetch("/calls/" + state.sid + "/export?fmt=" + fmt);
+    const r = await fetch(state.base + "/" + state.sid + "/export?fmt=" + fmt);
     if (!r.ok) throw new Error(await r.text());
     const blob = fmt === "md" ? new Blob([await r.text()], { type: "text/markdown" })
                               : new Blob([JSON.stringify(await r.json(), null, 2)], { type: "application/json" });
-    const t = state.target || {};
     const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
     const a = el("a");
     a.href = URL.createObjectURL(blob);
-    a.download = [t.brand || "call", t.role || "", stamp, state.sid.slice(0, 6)].filter(Boolean).join("_") + "." + fmt;
+    a.download = [state.mode === "pre" ? "PRECALL" : "INLEXZO_OS", stamp, state.sid.slice(0, 6)].join("_") + "." + fmt;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } catch (e) { $("log").append(el("p", "err", "Export failed: " + e.message)); }
 }
 
+$("mode-post").onclick = () => setMode("post");
+$("mode-pre").onclick = () => setMode("pre");
+$("shownotes").onchange = (ev) => document.body.classList.toggle("hide-notes", !ev.target.checked);
 $("start").onclick = startCall;
+$("resetdemo").onclick = async () => {
+  // forgets every earlier call on this server (barrier answers + visit memory), as a restart would
+  const help = $("reset-help");
+  try {
+    const r = await api("/test/reset-demo", { method: "POST" });
+    help.textContent = "Demo reset: earlier calls are forgotten" + (state.sid ? " - start a new call." : ".");
+  } catch (e) {
+    help.textContent = e.status === 404 ? "Reset is off: set TEST_ENDPOINTS_ENABLED=true in .env and restart."
+      : "Reset failed: " + e.message;
+  }
+};
 $("end").onclick = endCall;
 $("addnote").onclick = addNote;
 $("md").onclick = () => download("md");

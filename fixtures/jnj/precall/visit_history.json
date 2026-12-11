@@ -1,0 +1,117 @@
+{
+ "_about": "SYNTHETIC 'last visit' per HCP for the pre-call prep (callbot/precall/), in the SAME shape the debrief writes (core/record.py:OnFile). Built from patterns in the real debriefs (transcripts/): patients on INLEXZO with dose interruptions, pipeline patients by phase, scheduled insertions and sites, access steps (prior auth, benefits verification, J&J withMe, step edits, formulary, buy-and-bill vs specialty pharmacy), in-services, MSL / FRM follow-ups, promised materials, and the non-physician contacts open items go through. Dates are written as `days_ago` and turned into dates at load, so the file never ages out. Read ONLY as a fallback: a visit state written by a real debrief /end always wins. `restated` is the only form the bot speaks; `words` are the rep's notes. HCPs without an entry (Kowalski, Baptiste, Reinholt, ...) exercise the first-visit path. No patient is ever named.",
+ "product_id": "brand_inlexzo",
+ "hcps": {
+  "hcp_us_01": {
+   "rep_id": "os_001", "days_ago": 10, "visits": 3, "stage": "eligible_not_prescribing",
+   "identified": 3, "started": 2,
+   "cases": [{"who": "on INLEXZO", "phase": "M", "count": 2}, {"who": "eligible, decision open", "phase": "B", "count": 1}],
+   "patients": "2 patients on INLEXZO - one had a dose interruption for urinary symptoms that resolved - and 1 eligible patient with the decision still open",
+   "open_items": [
+    {"kind": "scheduling", "restated": "the third patient's first insertion, planned for the 14th at the ASC", "words": "third insertion planned for the fourteenth at the ASC", "contact": "the nurse navigator, Angela"}
+   ]
+  },
+  "hcp_us_02": {
+   "rep_id": "os_001", "days_ago": 18, "visits": 4, "stage": "prescribing",
+   "identified": 6, "started": 6,
+   "cases": [{"who": "on INLEXZO", "phase": "M", "count": 6}],
+   "patients": "6 patients on INLEXZO, no discontinuations; two had dose interruptions in the first two doses that resolved within a week",
+   "open_items": [
+    {"kind": "ae_followup", "restated": "the nursing team asked for an AE-management in-service", "words": "they want us to schedule AE management in-service", "contact": "the nurse navigator, Tajana"}
+   ],
+   "questions": ["whether INLEXZO will be studied in papillary-only disease"]
+  },
+  "hcp_us_04": {
+   "rep_id": "os_001", "days_ago": 21, "visits": 2, "stage": "eligible_not_prescribing",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "eligible, decision open", "phase": "B", "count": 1}],
+   "patients": "1 eligible patient, the doctor wants to go ahead once the ordering route is settled",
+   "open_items": [
+    {"kind": "barrier", "restated": "the practice deciding between buy-and-bill and specialty pharmacy", "words": "doctor does not want to buy and bill, leaning to Accredo", "contact": "the practice manager"}
+   ]
+  },
+  "hcp_us_05": {
+   "rep_id": "os_001", "days_ago": 9, "visits": 2, "stage": "prescribing_decided",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "decided, insertion being scheduled", "phase": "C", "count": 1}],
+   "patients": "1 patient decided for INLEXZO, the first insertion is being scheduled",
+   "open_items": [
+    {"kind": "commitment", "restated": "review the instructions for use with the nursing team before the first case", "words": "I will review the IFU with the nursing team and go through supplies", "contact": "the nurse manager"},
+    {"kind": "support", "restated": "in-room support at the first insertion", "words": "I'll be there for in-room support if a patient is scheduled"}
+   ]
+  },
+  "hcp_us_17": {
+   "rep_id": "os_001", "days_ago": 30, "visits": 1, "stage": "evaluating",
+   "identified": null, "started": null,
+   "cases": [{"who": "being evaluated", "phase": "U", "count": 2}],
+   "patients": "2 patients being evaluated, still on BCG - not yet BCG-unresponsive",
+   "open_items": [
+    {"kind": "commitment", "restated": "bring the MSL to review the eligibility criteria with the doctor", "words": "follow up with the MSL to review eligibility criteria"}
+   ]
+  },
+  "hcp_us_21": {
+   "rep_id": "os_001", "days_ago": 12, "visits": 3, "stage": "prescribing_decided",
+   "identified": 2, "started": 1,
+   "cases": [{"who": "on INLEXZO", "phase": "M", "count": 1}, {"who": "decided, waiting on insertion", "phase": "C", "count": 1}],
+   "patients": "1 patient on INLEXZO, and 1 decided patient whose insertion goes to the hospital outpatient department while the surgery center is credentialed",
+   "open_items": [
+    {"kind": "scheduling", "restated": "the second patient's insertion at the hospital outpatient department, date not confirmed yet", "words": "insertion at the HOPD, date to be confirmed with the scheduler", "contact": "the scheduler"}
+   ]
+  },
+  "hcp_us_08": {
+   "rep_id": "os_002", "days_ago": 15, "visits": 2, "stage": "eligible_not_prescribing",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "eligible, waiting on formulary", "phase": "B", "count": 1}],
+   "patients": "1 eligible patient, on hold until INLEXZO is on the hospital formulary",
+   "open_items": [
+    {"kind": "commitment", "restated": "check with the pharmacy director on the P&T review", "words": "I plan to follow up on formulary progress with the pharmacy director", "contact": "the pharmacy director"}
+   ]
+  },
+  "hcp_us_23": {
+   "rep_id": "os_002", "days_ago": 7, "visits": 2, "stage": "prescribing_decided",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "decided, waiting on patient assistance", "phase": "C", "count": 1}],
+   "patients": "1 patient decided for INLEXZO, the first insertion waits on the patient-assistance fulfilment",
+   "open_items": [
+    {"kind": "barrier", "restated": "the J&J withMe patient-assistance fulfilment still pending", "words": "submitted the withMe form, waiting to hear back from the patient assistance supplier", "contact": "the office manager"}
+   ]
+  },
+  "hcp_us_15": {
+   "rep_id": "os_002", "days_ago": 25, "visits": 2, "stage": "evaluating",
+   "identified": null, "started": null,
+   "cases": [{"who": "being evaluated", "phase": "U", "count": 1}],
+   "patients": "1 patient being evaluated - the doctor is waiting on pathology to rule out CIS",
+   "open_items": [
+    {"kind": "commitment", "restated": "send the dosing and administration infographic by email", "words": "she asked for a PDF through an email"}
+   ],
+   "questions": ["the comparison with other intravesical agents"]
+  },
+  "hcp_us_10": {
+   "rep_id": "os_003", "days_ago": 14, "visits": 3, "stage": "eligible_not_prescribing",
+   "identified": 2, "started": 0,
+   "cases": [{"who": "eligible, held up by a step edit", "phase": "B", "count": 2}],
+   "patients": "2 eligible patients, both held up by the payer's step edit",
+   "open_items": [
+    {"kind": "commitment", "restated": "connect the office with the FRM on the step-edit paperwork", "words": "FRM to follow up on the step edit process", "contact": "the office manager"}
+   ]
+  },
+  "hcp_us_13": {
+   "rep_id": "os_003", "days_ago": 6, "visits": 2, "stage": "prescribing_decided",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "decided, first case", "phase": "C", "count": 1}],
+   "patients": "the practice's first INLEXZO patient is decided; the insertion will be in the new procedure suite",
+   "open_items": [
+    {"kind": "support", "restated": "an in-service for the staff of the new procedure suite", "words": "they need an in-service for the new procedure suite staff", "contact": "the clinic manager"}
+   ]
+  },
+  "hcp_us_19": {
+   "rep_id": "os_003", "days_ago": 20, "visits": 2, "stage": "eligible_not_prescribing",
+   "identified": 1, "started": 0,
+   "cases": [{"who": "eligible, VA ordering pending", "phase": "B", "count": 1}],
+   "patients": "1 eligible patient; the VA pharmacy cannot order yet",
+   "open_items": [
+    {"kind": "commitment", "restated": "have the FRM follow up on the VA billing process", "words": "they need to be followed up by our FRM on the billing process for the VA", "contact": "the VA pharmacist"}
+   ]
+  }
+ }
+}

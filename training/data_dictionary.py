@@ -1,6 +1,6 @@
 """The data dictionary of each training dataset (training_data/<model>/DATA_DICTIONARY.md and data_dictionary.json),
 written by build_datasets.py next to the data so it always matches it: item fields are fixed here, output fields come
-from the reading schemas (callbot/debrief/record.py), allowed values from the tree and the reading code."""
+from the reading schemas (callbot/core/record.py), allowed values from the tree and the reading code."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ ITEM_FIELDS = [
     ("id", "string", "Stable id of the item (a hash of model, task and the exact prompt)."),
     ("model", "string", "Which of the six models the item is for (the folder name)."),
     ("task", "string", "Which reading the item is: one model can serve several tasks (see 'Tasks'). Use it as the task indicator."),
-    ("schema", "string", "Name of the output schema in callbot/debrief/record.py ('' for generated text)."),
+    ("schema", "string", "Name of the output schema in callbot/core/record.py ('' for generated text)."),
     ("input.system", "string", "The exact system prompt production sends for this reading."),
     ("input.user", "string", "The exact user prompt production sends: the question, the reply, and any context the reading gets."),
     ("input.reply", "string", "The rep's words the reading is about, pulled out of input.user ('' when the prompt has no single reply, e.g. the memory reading)."),
@@ -94,7 +94,7 @@ REFLECT_OUTPUT = {"text": ("string", "The restatement the model wrote."),
 
 def _schema_fields(schema: str) -> dict:
     """{field: (type, description)} from the Pydantic schema in record.py."""
-    import callbot.debrief.record as rec
+    import callbot.core.record as rec
     cls = getattr(rec, schema, None)
     if cls is None:
         return {}
@@ -108,7 +108,7 @@ def _schema_fields(schema: str) -> dict:
 
 def _allowed(spec, tree, rows_of_task: list[dict]) -> list[str] | str:
     """The allowed values of the label field, from the tree or the code."""
-    from callbot.debrief.record import MATCH_VERDICTS
+    from callbot.core.record import MATCH_VERDICTS
     if isinstance(spec, list) or spec is None:
         return spec or []
     if spec == "moves":
@@ -133,7 +133,7 @@ def write(d: Path, model: str, rows: list[dict]) -> None:
     import sys
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
-    from callbot.debrief.tree import DebriefTree
+    from callbot.core.tree import DebriefTree
     tree = DebriefTree.load()
     tasks = {}
     for r in rows:
@@ -151,7 +151,7 @@ def write(d: Path, model: str, rows: list[dict]) -> None:
         fields = REFLECT_OUTPUT if task == "reflect" else _schema_fields(schema)
         allowed = _allowed(spec, tree, trows)
         md += [f"### `{task}` ({len(trows)} items)", "", what, "",
-               f"- Produced in production by `{code}` (`callbot/debrief/comprehend.py`); output schema `{schema or 'text'}`.",
+               f"- Produced in production by `{code}` (`callbot/core/comprehend.py`); output schema `{schema or 'text'}`.",
                f"- **Label field:** `output.{label}`" if not label.startswith("(") else f"- **Label:** {label}"]
         if allowed:
             md.append("- **Allowed values:** " + ("; ".join(f"`{a}`" if ':' not in a else a for a in allowed)

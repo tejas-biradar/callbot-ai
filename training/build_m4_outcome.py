@@ -1,4 +1,4 @@
-"""Training data for M4 OUTCOME (docs/SLM_PLAN.md s.4-7): which ONE of a question's own closed answers the rep's reply
+"""Training data for M4 OUTCOME (docs/postcall/SLM_PLAN.md s.4-7): which ONE of a question's own closed answers the rep's reply
 STATES as how things stand now - or none - with the rep's words that state it (a span of the reply).
 
 Teacher: the production reading `Comprehender.outcome` (gpt-5.4-mini, exact prompt), which returns a label only when its
@@ -35,10 +35,10 @@ sys.path.insert(0, str(ROOT))
 
 from pydantic import BaseModel, Field  # noqa: E402
 
-import callbot.debrief.comprehend as C  # noqa: E402
-from callbot.debrief.corpus import load_corpus  # noqa: E402
-from callbot.debrief.inventory import Inventory  # noqa: E402
-from callbot.debrief.tree import DebriefTree  # noqa: E402
+import callbot.core.comprehend as C  # noqa: E402
+from callbot.postcall.corpus import load_corpus  # noqa: E402
+from callbot.postcall.inventory import Inventory  # noqa: E402
+from callbot.core.tree import DebriefTree  # noqa: E402
 
 OUT_DIR = ROOT / "training_data" / "m4_outcome"
 CACHE_DIR = OUT_DIR / ".cache"

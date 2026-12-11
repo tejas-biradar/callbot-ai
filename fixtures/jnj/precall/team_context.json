@@ -1,0 +1,16 @@
+{
+ "_about": "SYNTHETIC business and team context for the pre-call prep (callbot/precall/context.py), keyed by HCP id. `dep`: the HCP's DEP priority and monthly call goal, supplied to the brief as data (never typed into the UI). `team_notes`: what ANOTHER rep logged about the HCP or the account, so the rep preparing can be told something they did not capture themselves (cross-team context). `hide_barriers`: account barrier ids left out of THIS HCP's pre-call brief only (the post-call debrief still sees them), to keep the demo brief short. A note whose rep_id is the rep preparing is dropped at load (that rep already knows it). `text` is the only form the bot speaks; it names no patient. DEMO DATA, written for the Elena Marsh demo (feedback.md items 5 and 6): the content of the note was not specified by the client and is not real business history. Dates are written as `days_ago` and turned into dates at load.",
+ "product_id": "brand_inlexzo",
+ "hcps": {
+  "hcp_us_01": {
+   "dep": {"priority": "High", "monthly_call_goal": 1},
+   "hide_barriers": ["bar_01a"],
+   "team_notes": [
+    {
+     "id": "tn_01a", "rep_id": "os_002", "days_ago": 4, "source": "rep call note",
+     "text": "the Lakeshore pharmacy team said INLEXZO benefits verification is taking about a week longer than usual, so start it as early as you can"
+    }
+   ]
+  }
+ }
+}

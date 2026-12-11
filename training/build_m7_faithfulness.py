@@ -101,9 +101,9 @@ def _clean(s: str) -> str:
 
 
 def load_words() -> list[dict]:
-    from callbot.debrief.corpus import load_corpus
-    from callbot.debrief.inventory import Inventory
-    from callbot.debrief.tree import DebriefTree
+    from callbot.postcall.corpus import load_corpus
+    from callbot.postcall.inventory import Inventory
+    from callbot.core.tree import DebriefTree
 
     tree, inv = DebriefTree.load(), Inventory.load()
     out = []
@@ -463,8 +463,8 @@ def main() -> int:
 
     from callbot.config import Settings
     from callbot.container import build_system
-    from callbot.debrief import comprehend as C
-    from callbot.debrief.tree import DebriefTree
+    from callbot.postcall import comprehend as C
+    from callbot.core.tree import DebriefTree
     from callbot.llm.factory import build_llm_from_settings
 
     st = Settings()

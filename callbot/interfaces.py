@@ -10,7 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Iterator, Optional
 
-from .models import (
+from callbot.models import (
     AEEvent,
     AgendaItem,
     BotAction,

@@ -960,7 +960,7 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
       * behaviour checks that apply to EVERY call (apps/flow_checks) — the ones a person
         reading the transcript would object to, which the older harness never looked at."""
     from callbot.apps import flow_checks
-    from callbot.query_graph import QueryGraph
+    from callbot.legacy.query_graph import QueryGraph
 
     qg = QueryGraph(sess.tree.d)
     turns = [e for e in sess.events if e["type"] == "turn"]
@@ -1036,7 +1036,7 @@ def evaluate(sess: "Session", stage: str, expects: list[str], skips: set[str]) -
             node, want = (x.strip() for x in c.split("=", 1))
             answers[node] = want          # checked below, as one behaviour check with detail
         else:
-            add(f"@expect {c}", False, "not understood — see docs/nbq/README.md")
+            add(f"@expect {c}", False, "not understood — see docs/postcall/nbq/README.md")
 
     behaviour = flow_checks.run_all(rows, qg, answers, logged)
     if not answers:
@@ -1157,6 +1157,104 @@ def cmd_chat(args) -> int:
     return 0
 
 
+def cmd_precall(args) -> int:
+    """The PRE-CALL prep over HTTP (`/precalls`): a thin client like `chat`. Type as the rep; /note, /plan, /export,
+    /end, /quit. With --script FILE, the file's lines (one rep line each, # comments) are said in order."""
+    be = Backend(args.url, autostart=not args.no_start)
+    if not be.ensure_up():
+        say(S.red(f"No bot is running at {args.url}."))
+        be.close()
+        return 2
+    r = be.post("/precalls", {"rep_id": args.rep, "reviewer": args.reviewer, "client": "nbq"})
+    if r.status_code != 200:
+        say(S.red(f"Could not start a prep ({r.status_code}): {r.text[:300]}"))
+        be.close()
+        return 2
+    sid = r.json()["session_id"]
+    say(S.bold(f"Pre-call prep — rep {args.rep}") + S.dim(f"   session {sid}"))
+    say(S.dim("Type as the rep about to visit an HCP. /note TEXT, /plan, /export, /end, /quit."))
+    say(f"{S.bold('BOT')}  {r.json()['greeting']}")
+    script = []
+    if args.script:
+        script = [x.strip() for x in Path(args.script).read_text(encoding="utf-8").splitlines()
+                  if x.strip() and not x.strip().startswith("#")]
+    closed, ended = False, False
+
+    def export(path: str = "") -> None:
+        base = Path(path) if path else REPO_ROOT / "nbq_exports" / f"PRECALL_{datetime.now():%Y%m%dT%H%M%S}_{sid[:6]}"
+        base.parent.mkdir(parents=True, exist_ok=True)
+        md = be.get(f"/precalls/{sid}/export?fmt=md")
+        js = be.get(f"/precalls/{sid}/export?fmt=json")
+        if md.status_code == 200:
+            base.with_suffix(".md").write_text(md.text, encoding="utf-8")
+            base.with_suffix(".json").write_text(json.dumps(js.json(), indent=1, ensure_ascii=False), encoding="utf-8")
+            say(S.dim(f"saved {base.with_suffix('.md')}  (+ .json)"))
+
+    def end() -> None:
+        res = be.post(f"/precalls/{sid}/end").json()
+        say(S.dim(f"plan saved on the HCP's file: {res.get('written')}"))
+        for p in res.get("plan") or []:
+            say(S.dim(f"  - ({p['kind']}) {p['text']}"))
+
+    try:
+        while True:
+            if script:
+                line = script.pop(0)
+                say(f"{S.bold('REP')}  {line}")
+            elif args.script:
+                break
+            else:
+                try:
+                    line = input(S.bold("REP  ")).strip()
+                except (EOFError, KeyboardInterrupt):
+                    say()
+                    break
+            if not line:
+                continue
+            if line.startswith("/"):
+                cmd, _, arg = line[1:].partition(" ")
+                cmd = cmd.lower()
+                if cmd in ("quit", "exit", "q"):
+                    break
+                if cmd == "note":
+                    be.post(f"/precalls/{sid}/note", {"text": arg})
+                    say(S.dim("note added"))
+                elif cmd == "plan":
+                    st = be.get(f"/precalls/{sid}").json()
+                    for p in st.get("plan") or []:
+                        say(S.dim(f"  - ({p['kind']}) {p['text']}"))
+                elif cmd in ("export", "save"):
+                    export(arg)
+                elif cmd == "end":
+                    end()
+                    ended = True
+                    break
+                else:
+                    say(S.yellow(f"Unknown command /{cmd}."))
+                continue
+            if closed:
+                say(S.yellow("The prep is finished. /end to save the plan, /quit to leave."))
+                continue
+            r = be.post(f"/precalls/{sid}/turn", {"utterance": line})
+            if r.status_code != 200:
+                say(S.red(f"ERROR {r.status_code}: {r.text[:300]}"))
+                continue
+            out = r.json()
+            say(f"{S.bold('BOT')}  {out['reply']}")
+            for n in (out.get("debrief") or {}).get("notes", []):
+                say(S.dim(f"     > {n}"))
+            say(S.dim(f"     {out.get('wall_ms')} ms"))
+            closed = bool(out.get("closed"))
+            if closed and args.script:
+                break
+        if not ended:
+            end()
+        export(getattr(args, "save", "") or "")
+    finally:
+        be.close()
+    return 0
+
+
 def cmd_run(args) -> int:
     """Script format — one rep line per line. Blank lines and lines starting with # are
     ignored. Directives:
@@ -1254,6 +1352,13 @@ def main(argv: Optional[list[str]] = None) -> int:
                    help="export path without extension (default: nbq_exports/<timestamp>)")
     p.add_argument("--pause", type=float, default=0.0,
                    help="seconds between lines, like a real rep pausing")
+    p = sub.add_parser("precall", help="the PRE-CALL prep: get ready for a visit (/precalls)")
+    p.add_argument("--rep", default="os_001", help="the rep id (os_001, os_002, os_003)")
+    p.add_argument("--reviewer", default="", help="your name, recorded in exports")
+    p.add_argument("--url", default=DEFAULT_URL, help="where the bot runs")
+    p.add_argument("--no-start", action="store_true", help="do not start the bot automatically")
+    p.add_argument("--script", default="", help="a file of rep lines to say in order (# comments)")
+    p.add_argument("--save", default="", help="export path without extension (default: nbq_exports/PRECALL_<time>)")
     p = sub.add_parser("trees", help="list the brand x role trees available")
     p = sub.add_parser("tree", help="print a tree outline")
     pick_opts(p)
@@ -1266,7 +1371,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.cmd:
         ap.print_help()
         return 0
-    return {"chat": cmd_chat, "run": cmd_run, "tree": cmd_tree, "trees": cmd_trees,
+    return {"chat": cmd_chat, "run": cmd_run, "precall": cmd_precall, "tree": cmd_tree, "trees": cmd_trees,
             "validate": cmd_validate}[args.cmd](args)
 
 

@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pydantic import BaseModel, Field  # noqa: E402
 
-import callbot.debrief.comprehend as comprehend  # noqa: E402
+import callbot.core.comprehend as comprehend  # noqa: E402
 
 OUT = Path("training_data/m5_identity")
 CACHE = OUT / ".cache"
@@ -296,7 +296,7 @@ def _patch_failures():
 class Teacher:
     def __init__(self, budget: int):
         from callbot.config import Settings
-        from callbot.debrief.tree import DebriefTree
+        from callbot.core.tree import DebriefTree
         from callbot.llm.factory import build_llm_from_settings
         settings = Settings()
         guard = None
@@ -459,7 +459,7 @@ def situation(rng: random.Random) -> dict:
 
 
 def question_for(node: str, kind: str, sit: dict, rng: random.Random) -> str:
-    from callbot.debrief.tree import DebriefTree
+    from callbot.core.tree import DebriefTree
     tree = DebriefTree.load()
     if kind == "ready_and_names":
         return tree.canonical("id_who")     # the memory reads the ready reply against the canonical id_who question
@@ -586,8 +586,8 @@ def main() -> None:
         item["review"] = True
 
     # ---------------- 1. domain scripts
-    from callbot.debrief.corpus import load_corpus
-    from callbot.debrief.inventory import Inventory
+    from callbot.postcall.corpus import load_corpus
+    from callbot.postcall.inventory import Inventory
     inv = Inventory.load()
     scripts = load_corpus()
     corpus_rows = []   # (split, script id, turn index, node, question, reply, offer)
@@ -713,7 +713,7 @@ def main() -> None:
                 elif node in IDENTITY_NODES:
                     live_jobs.append(("identity", split, sid, bot, rep, None, node))
                 elif node == "greet_ready" and re.search(r"\bDr\.?\s|\bDoctor\s", rep):
-                    from callbot.debrief.tree import DebriefTree
+                    from callbot.core.tree import DebriefTree
                     live_jobs.append(("identity", split, sid, DebriefTree.load().canonical("id_who"), rep, None, "greet_ready->id_who"))
     if args.limit:
         live_jobs = live_jobs[: args.limit * 3]
