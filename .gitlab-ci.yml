@@ -14,8 +14,8 @@ variables:
 
   # Kubernetes configuration
   K8S_NAMESPACE: "callbot"
-  K8S_DEPLOYMENT_NAME: "callbot-deployment"
-  K8S_CONTAINER_NAME: "callbot"
+  K8S_DEPLOYMENT_NAME: "callbot-ai-deployment"
+  K8S_CONTAINER_NAME: "callbot-ai"
   K8S_MANIFEST_DIR: "k8s"
 
 # ---------------------------------------
