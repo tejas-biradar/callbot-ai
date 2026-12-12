@@ -1,13 +1,20 @@
-# Secrets never enter the build context.
+
+.git
+.gitignore
+.github
+.gitlab
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
 .env
 .env.*
 !.env.example
-# Local state, caches and outputs.
-.venv/
-.git/
-.debrief_cache/
 nbq_exports/
-**/__pycache__/
-*.pyc
-.pytest_cache/
-callbot_snapshot*.json
+tests/
+CLAUDE.md
