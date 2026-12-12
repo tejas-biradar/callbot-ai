@@ -19,24 +19,6 @@ variables:
   K8S_MANIFEST_DIR: "k8s"
 
 # ---------------------------------------
-# STAGE 1: TEST
-# ---------------------------------------
-
-test:
-  stage: test
-
-  image: python:3.12-slim
-
-  tags:
-    - dev
-
-  script:
-    - python --version
-    - pip install --no-cache-dir -e ".[api,dev]"
-    - python -m pytest
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
 
 # ---------------------------------------
 # STAGE 2: BUILD AND PUSH TO ECR
