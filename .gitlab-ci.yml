@@ -1,10 +1,46 @@
+
 stages:
+  - test
   - build
+  - deploy
 
 variables:
-  IMAGE_TAG: v1.0.$CI_PIPELINE_IID
-  ECR_REGISTRY: $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
-  REPOSITORY_URI: $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY
+  IMAGE_TAG: "v1.0.$CI_PIPELINE_IID"
+
+  ECR_REGISTRY: "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+  REPOSITORY_URI: "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY"
+
+  AWS_DEFAULT_REGION: "$AWS_DEFAULT_REGION"
+
+  # Kubernetes configuration
+  K8S_NAMESPACE: "callbot"
+  K8S_DEPLOYMENT_NAME: "callbot-deployment"
+  K8S_CONTAINER_NAME: "callbot"
+  K8S_MANIFEST_DIR: "k8s"
+
+# ---------------------------------------
+# STAGE 1: TEST
+# ---------------------------------------
+
+test:
+  stage: test
+
+  image: python:3.12-slim
+
+  tags:
+    - dev
+
+  script:
+    - python --version
+    - pip install --no-cache-dir -e ".[api,dev]"
+    - python -m pytest
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# ---------------------------------------
+# STAGE 2: BUILD AND PUSH TO ECR
+# ---------------------------------------
 
 build_and_push:
   stage: build
@@ -15,35 +51,106 @@ build_and_push:
     - dev
 
   before_script:
-    - apk add --no-cache python3 py3-pip
-    - pip install awscli
-
-    # Verify Docker access
+    - apk add --no-cache python3 py3-pip aws-cli
     - docker version
     - docker info
 
-    # Verify AWS connection
+    # Verify AWS authentication
     - aws sts get-caller-identity
 
-    # Login to ECR
-    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+    # Authenticate with ECR
+    - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" |
+      docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
   script:
-    # Build image
-    - docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+    # Build Docker image
+    - docker build -t "$REPOSITORY_URI:$IMAGE_TAG" .
 
     # Tag image
-    - docker tag $ECR_REPOSITORY:$IMAGE_TAG $REPOSITORY_URI:$IMAGE_TAG
-    - docker tag $ECR_REPOSITORY:$IMAGE_TAG $REPOSITORY_URI:latest
+    - docker tag "$REPOSITORY_URI:$IMAGE_TAG" "$REPOSITORY_URI:latest"
 
-    # Push image
-    - docker push $REPOSITORY_URI:$IMAGE_TAG
-    - docker push $REPOSITORY_URI:latest
+    # Push images to ECR
+    - docker push "$REPOSITORY_URI:$IMAGE_TAG"
+    - docker push "$REPOSITORY_URI:latest"
+
+    # Save image details for deployment
+    - echo "IMAGE_URI=$REPOSITORY_URI:$IMAGE_TAG" > build.env
+
+  artifacts:
+    reports:
+      dotenv: build.env
+    expire_in: 1 day
 
   after_script:
-    - echo "Cleaning up local Docker images..."
-    - docker rmi $REPOSITORY_URI:$IMAGE_TAG || true
-    - docker rmi $REPOSITORY_URI:latest || true
+    - docker rmi "$REPOSITORY_URI:$IMAGE_TAG" || true
+    - docker rmi "$REPOSITORY_URI:latest" || true
 
-  only:
-    - main
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# ---------------------------------------
+# STAGE 3: DEPLOY TO EKS
+# ---------------------------------------
+
+deploy_to_eks:
+  stage: deploy
+
+  image: docker:24.0.5
+
+  tags:
+    - dev
+
+  needs:
+    - job: build_and_push
+      artifacts: true
+
+  before_script:
+    # Install AWS CLI and kubectl
+    - apk add --no-cache python3 py3-pip aws-cli curl
+
+    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    - install -m 0755 kubectl /usr/local/bin/kubectl
+    - rm kubectl
+
+    # Verify AWS authentication
+    - aws sts get-caller-identity
+
+    # Connect to EKS
+    - aws eks update-kubeconfig
+      --region "$AWS_DEFAULT_REGION"
+      --name "$EKS_CLUSTER_NAME"
+
+    # Verify cluster connectivity
+    - kubectl get nodes
+
+  script:
+    # Create namespace if it doesn't exist
+    - kubectl create namespace "$K8S_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+
+    # Create/update application secret
+    - |
+      kubectl create secret generic callbot-secret \
+        --namespace "$K8S_NAMESPACE" \
+        --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY" \
+        --dry-run=client -o yaml | kubectl apply -f -
+
+    # Apply Kubernetes manifests
+    - kubectl apply -f "$K8S_MANIFEST_DIR/deployment.yml"
+
+    # Update Deployment image
+    - kubectl set image deployment/"$K8S_DEPLOYMENT_NAME" \
+        "$K8S_CONTAINER_NAME"="$IMAGE_URI" \
+        --namespace "$K8S_NAMESPACE"
+
+    # Wait for successful rollout
+    - kubectl rollout status deployment/"$K8S_DEPLOYMENT_NAME" \
+        --namespace "$K8S_NAMESPACE" \
+        --timeout=300s
+
+    # Verify deployment
+    - kubectl get pods -n "$K8S_NAMESPACE"
+    - kubectl get svc -n "$K8S_NAMESPACE"
+    - kubectl get ingress -n "$K8S_NAMESPACE"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
