@@ -1,40 +1,39 @@
+
+# Python base image
 FROM python:3.12-slim
 
-# Which commit this image was built from - shown by GET /health and in every export, since there is no git in here.
-#   docker build --build-arg BUILD_ID=$(git rev-parse --short HEAD) -t callbot .
-ARG BUILD_ID=unknown
+# Prevent Python from buffering logs
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUTF8=1
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONPATH=/app
-ENV BUILD_ID=${BUILD_ID}
-# Inside a container the API must listen on every interface: 127.0.0.1 is unreachable from outside it.
-ENV API_HOST=0.0.0.0
-ENV API_PORT=8000
-
+# Set working directory
 WORKDIR /app
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        build-essential \
-        gcc \
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml .
-COPY README.md .
+# Copy dependency and project configuration
+COPY pyproject.toml ./
 
-COPY callbot ./callbot
-# The runtime reads its trees and the synthetic account data from here (the debrief tree, the Flow NBQ graph).
-COPY fixtures ./fixtures
+# Copy application source and supporting files
+COPY callbot/ ./callbot/
+COPY fixtures/ ./fixtures/
+COPY docs/ ./docs/
 
+# Install application with API dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir ".[api]"
 
-RUN useradd -m -u 10001 appuser
-
-USER appuser
-
+# Application port
 EXPOSE 8000
 
-# Configuration comes from the environment (or an .env mounted at /app/.env) - never baked into the image.
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+
+# Start FastAPI server with both flows
 CMD ["python", "-m", "callbot.apps.api"]
