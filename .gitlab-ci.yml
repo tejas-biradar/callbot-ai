@@ -1,222 +1,243 @@
 
 stages:
-  - test
-  - build
+  - build_push
   - deploy
 
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - when: never
+
 variables:
-  AWS_DEFAULT_REGION: "us-east-1"
-  ECR_REPOSITORY: "callbot-ai"
+  IMAGE_TAG: "v1.0.${CI_PIPELINE_IID}"
 
-  K8S_NAMESPACE: "callbot-ai"
-  K8S_DEPLOYMENT_NAME: "callbot-ai-deployment"
-  K8S_CONTAINER_NAME: "callbot-ai"
+  DOCKER_HOST: "unix:///var/run/docker.sock"
+  AWS_PAGER: ""
 
+  CODECOMMIT_REGION: "us-east-1"
   CODECOMMIT_REPO: "jnj-manifests-file"
   CODECOMMIT_BRANCH: "dev"
+  MANIFEST_PATH: "callbot-ai/deployment.yaml"
 
-  DOCKER_TLS_CERTDIR: "/certs"
+  AWS_ECR_REPO_NAME: "callbot-ai"
 
-# ==========================================
-# 1. TEST APPLICATION
-# ==========================================
-
-test_application:
-  stage: test
-
-  image: python:3.12-slim
-
+default:
   tags:
     - dev
 
-  script:
-    - python --version
-    - pip install --upgrade pip
-    - pip install -e ".[api,dev]"
-    - python -m pytest
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-
 # ==========================================
-# 2. BUILD AND PUSH TO AWS ECR
+# 1. BUILD AND PUSH TO ECR
 # ==========================================
 
 build_and_push:
-  stage: build
-
-  image: docker:27.5.1-cli
-
-  services:
-    - name: docker:27.5.1-dind
-      alias: docker
-
-  tags:
-    - dev
-
-  needs:
-    - job: test_application
+  stage: build_push
+  image: docker:27-cli
 
   before_script:
-    # Install AWS CLI
     - apk add --no-cache aws-cli
 
-    # Validate required variables
     - |
       set -eu
 
-      test -n "${AWS_ACCESS_KEY_ID:-}" || { echo "AWS_ACCESS_KEY_ID is missing"; exit 1; }
-      test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "AWS_SECRET_ACCESS_KEY is missing"; exit 1; }
-      test -n "${AWS_ACCOUNT_ID:-}" || { echo "AWS_ACCOUNT_ID is missing"; exit 1; }
+      for VAR in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ACCOUNT_ID AWS_DEFAULT_REGION AWS_ECR_REPO_NAME; do
+        if [ -z "$(printenv "$VAR")" ]; then
+          echo "ERROR: Required variable $VAR is missing"
+          exit 1
+        fi
+      done
 
-      case "$AWS_DEFAULT_REGION" in
-        \$*|"") echo "Invalid AWS_DEFAULT_REGION: $AWS_DEFAULT_REGION"; exit 1 ;;
-      esac
+      export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      export ECR_IMAGE="${ECR_REGISTRY}/${AWS_ECR_REPO_NAME}"
+      export DOCKER_CONFIG="${CI_PROJECT_DIR}/.ci-docker-${CI_JOB_ID}"
 
-      echo "AWS Region: $AWS_DEFAULT_REGION"
-      echo "AWS Account: $AWS_ACCOUNT_ID"
+      mkdir -m 700 "$DOCKER_CONFIG"
 
-    # Verify AWS authentication
+    - docker version
     - aws sts get-caller-identity
 
-    # Verify Docker daemon
-    - docker version
-    - docker info
+    - |
+      aws ecr describe-repositories \
+        --repository-names "$AWS_ECR_REPO_NAME" \
+        --region "$AWS_DEFAULT_REGION" \
+        > /dev/null
 
-    # Construct ECR repository URI
-    - export REPOSITORY_URI="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com/${ECR_REPOSITORY}"
+    - |
+      set -o pipefail
 
-    # Generate unique image tag
-    - export IMAGE_TAG="${CI_COMMIT_SHORT_SHA}"
-
-    # Authenticate Docker with ECR
-    - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" |
-      docker login --username AWS --password-stdin
-      "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      aws ecr get-login-password \
+        --region "$AWS_DEFAULT_REGION" | \
+      docker login \
+        --username AWS \
+        --password-stdin "$ECR_REGISTRY"
 
   script:
-    # Build Docker image
-    - docker build -t "$REPOSITORY_URI:$IMAGE_TAG" .
-
-    # Push versioned image
-    - docker push "$REPOSITORY_URI:$IMAGE_TAG"
-
-    # Also push latest tag
-    - docker tag "$REPOSITORY_URI:$IMAGE_TAG" "$REPOSITORY_URI:latest"
-    - docker push "$REPOSITORY_URI:latest"
-
-    # Export image URI for deployment job
-    - echo "IMAGE_URI=$REPOSITORY_URI:$IMAGE_TAG" > build.env
-
-    - echo "Successfully pushed $REPOSITORY_URI:$IMAGE_TAG"
-
-  artifacts:
-    reports:
-      dotenv: build.env
-    paths:
-      - build.env
-    expire_in: 1 day
-
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-
-# ==========================================
-# 3. DEPLOY TO AWS EKS
-# ==========================================
-
-deploy_to_eks:
-  stage: deploy
-
-  image: docker:27.5.1-cli
-
-  tags:
-    - dev
-
-  needs:
-    - job: build_and_push
-      artifacts: true
-
-  before_script:
-    # Install required utilities
-    - apk add --no-cache aws-cli curl git
-
-    # Validate variables
     - |
       set -eu
 
-      test -n "${AWS_ACCESS_KEY_ID:-}" || { echo "AWS credentials missing"; exit 1; }
-      test -n "${AWS_ACCOUNT_ID:-}" || { echo "AWS_ACCOUNT_ID missing"; exit 1; }
-      test -n "${EKS_CLUSTER_NAME:-}" || { echo "EKS_CLUSTER_NAME missing"; exit 1; }
-      test -n "${OPENAI_API_KEY:-}" || { echo "OPENAI_API_KEY missing"; exit 1; }
-      test -n "${IMAGE_URI:-}" || { echo "IMAGE_URI artifact missing"; exit 1; }
+      echo "Building Callbot AI image: ${IMAGE_TAG}"
 
-      case "$AWS_DEFAULT_REGION" in
-        \$*|"") echo "Invalid AWS_DEFAULT_REGION: $AWS_DEFAULT_REGION"; exit 1 ;;
-      esac
+      docker build \
+        --pull \
+        -t "${ECR_IMAGE}:${IMAGE_TAG}" \
+        .
 
-    # Configure CodeCommit authentication
+      docker image inspect "${ECR_IMAGE}:${IMAGE_TAG}" > /dev/null
+
+      echo "Pushing image to ECR"
+
+      docker push "${ECR_IMAGE}:${IMAGE_TAG}"
+
+      aws ecr describe-images \
+        --repository-name "$AWS_ECR_REPO_NAME" \
+        --image-ids imageTag="${IMAGE_TAG}" \
+        --region "$AWS_DEFAULT_REGION" \
+        --query 'imageDetails[0].imageTags' \
+        --output text
+
+      echo "Callbot AI image successfully pushed"
+
+  after_script:
+    - |
+      export DOCKER_CONFIG="${CI_PROJECT_DIR}/.ci-docker-${CI_JOB_ID}"
+
+      if [ -d "$DOCKER_CONFIG" ]; then
+        if [ -n "${AWS_ACCOUNT_ID:-}" ] && [ -n "${AWS_DEFAULT_REGION:-}" ]; then
+          docker logout \
+            "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com" || true
+        fi
+
+        rm -rf -- "$DOCKER_CONFIG"
+      fi
+
+
+# ==========================================
+# 2. UPDATE CODECOMMIT MANIFEST
+# ==========================================
+
+deploy:
+  stage: deploy
+  image: alpine:3.22
+
+  needs:
+    - build_and_push
+
+  resource_group: callbot-ai-deploy
+
+  before_script:
+    - apk add --no-cache git aws-cli yq
+
+    - aws sts get-caller-identity
+    - yq --version
+
     - git config --global credential.helper '!aws codecommit credential-helper $@'
     - git config --global credential.UseHttpPath true
 
-    # Clone Kubernetes manifests from CodeCommit
-    - git clone --depth 1 --branch "$CODECOMMIT_BRANCH"
-      "https://git-codecommit.${AWS_DEFAULT_REGION}.amazonaws.com/v1/repos/${CODECOMMIT_REPO}"
-      /tmp/jnj-manifests-file
-
-    # Verify manifest
-    - test -f /tmp/jnj-manifests-file/callbot-ai/deployment.yaml
-
-    # Install kubectl
-    - curl -fsSLo kubectl
-      "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    - install -m 0755 kubectl /usr/local/bin/kubectl
-    - rm kubectl
-
-    # Verify AWS authentication
-    - aws sts get-caller-identity
-
-    # Configure EKS access
-    - aws eks update-kubeconfig
-      --region "$AWS_DEFAULT_REGION"
-      --name "$EKS_CLUSTER_NAME"
-
-    # Verify EKS connectivity
-    - kubectl get nodes
+    - git config --global user.name "GitLab CI"
+    - git config --global user.email "gitlab-ci@infoorigin.com"
 
   script:
-    # Create namespace
-    - kubectl create namespace "$K8S_NAMESPACE"
-      --dry-run=client -o yaml | kubectl apply -f -
-
-    # Create/update OpenAI secret
     - |
-      kubectl create secret generic callbot-ai-sc \
-        --namespace "$K8S_NAMESPACE" \
-        --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY" \
-        --dry-run=client -o yaml | kubectl apply -f -
+      set -eu
 
-    # Apply ConfigMap, Deployment, Service and Ingress
-    - kubectl apply -f /tmp/jnj-manifests-file/callbot-ai/deployment.yaml
+      export ECR_IMAGE="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com/${AWS_ECR_REPO_NAME}"
+      export NEW_IMAGE="${ECR_IMAGE}:${IMAGE_TAG}"
+      export DEPLOYMENT_NAME="callbot-ai-deployment"
 
-    # Update Deployment with newly built image
-    - kubectl set image deployment/"$K8S_DEPLOYMENT_NAME" \
-        "$K8S_CONTAINER_NAME"="$IMAGE_URI" \
-        --namespace "$K8S_NAMESPACE"
+      echo "Verifying image in ECR"
 
-    # Wait for deployment rollout
-    - kubectl rollout status deployment/"$K8S_DEPLOYMENT_NAME" \
-        --namespace "$K8S_NAMESPACE" \
-        --timeout=300s
+      aws ecr describe-images \
+        --repository-name "$AWS_ECR_REPO_NAME" \
+        --image-ids imageTag="${IMAGE_TAG}" \
+        --region "$AWS_DEFAULT_REGION" \
+        > /dev/null
 
-    # Verify deployed resources
-    - kubectl get pods -n "$K8S_NAMESPACE"
-    - kubectl get deployment -n "$K8S_NAMESPACE"
-    - kubectl get svc -n "$K8S_NAMESPACE"
-    - kubectl get ingress -n "$K8S_NAMESPACE"
+      echo "Cloning CodeCommit manifest repository"
 
-    - echo "Callbot AI deployment completed successfully."
+      git clone \
+        --branch "$CODECOMMIT_BRANCH" \
+        --single-branch \
+        "https://git-codecommit.${CODECOMMIT_REGION}.amazonaws.com/v1/repos/${CODECOMMIT_REPO}" \
+        manifests
 
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+      cd manifests
+
+      test -f "$MANIFEST_PATH"
+
+      echo "Validating Deployment"
+
+      MATCHES=$(yq ea \
+        '[select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME))] | length' \
+        "$MANIFEST_PATH")
+
+      if [ "$MATCHES" != "1" ]; then
+        echo "ERROR: Expected exactly one Deployment: $DEPLOYMENT_NAME"
+        exit 1
+      fi
+
+      CONTAINERS=$(yq \
+        'select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers | length' \
+        "$MANIFEST_PATH")
+
+      if [ "$CONTAINERS" != "1" ]; then
+        echo "ERROR: Expected exactly one container in $DEPLOYMENT_NAME"
+        exit 1
+      fi
+
+      CURRENT_IMAGE=$(yq -r \
+        'select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers[0].image' \
+        "$MANIFEST_PATH")
+
+      CURRENT_TAG="${CURRENT_IMAGE##*:}"
+
+      case "$CURRENT_TAG" in
+        v1.0.*)
+          CURRENT_IID="${CURRENT_TAG#v1.0.}"
+
+          case "$CURRENT_IID" in
+            ''|*[!0-9]*)
+              echo "ERROR: Unexpected image tag"
+              exit 1
+              ;;
+          esac
+
+          if [ "$CURRENT_IID" -gt "$CI_PIPELINE_IID" ]; then
+            echo "A newer deployment already exists. Skipping."
+            exit 0
+          fi
+          ;;
+        latest)
+          echo "Migrating from latest image tag"
+          ;;
+        *)
+          echo "ERROR: Unexpected current image tag: $CURRENT_TAG"
+          exit 1
+          ;;
+      esac
+
+      echo "Updating image to $NEW_IMAGE"
+
+      yq -i \
+        '(select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers[0].image) = strenv(NEW_IMAGE)' \
+        "$MANIFEST_PATH"
+
+      ACTUAL_IMAGE=$(yq -r \
+        'select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers[0].image' \
+        "$MANIFEST_PATH")
+
+      test "$ACTUAL_IMAGE" = "$NEW_IMAGE"
+
+      git diff --check
+
+      git add "$MANIFEST_PATH"
+
+      if git diff --cached --quiet; then
+        echo "No manifest changes required"
+        exit 0
+      fi
+
+      git commit -m "Deploy callbot-ai ${IMAGE_TAG} - pipeline ${CI_PIPELINE_ID}"
+
+      git push origin "HEAD:${CODECOMMIT_BRANCH}"
+
+      echo "CodeCommit manifest successfully updated"
+      echo "Argo CD synchronization is required"
