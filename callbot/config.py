@@ -105,7 +105,7 @@ class Settings(BaseSettings):
     # where `python -m callbot.apps.api` listens. 127.0.0.1 keeps a laptop private; a container MUST use 0.0.0.0, or the
     # service is unreachable from outside it.
     api_host: str = "127.0.0.1"
-    api_port: int = 8000
+    api_port: int = 8080
     # Browser origins allowed to call the API cross-origin (the dev UI runs on a different port, so
     # without this the browser blocks every response for lack of an Access-Control-Allow-Origin header).
     # Comma-separated; "*" allows any origin. Defaults cover the local dev UI. Override in .env (CORS_ALLOW_ORIGINS).
