@@ -408,9 +408,30 @@ def build_jnj_dataset(seed: int = 42) -> JnjDataset:
     new_rep("FRM", division="Immunology", disease_group="Dermatology/Gastroenterology",
             can_promote=False, account_ids=imm_all, product_ids=tremfya)
 
+    from callbot import demo
+    if demo.active():
+        _add_demo_pack(ds)  # DEMO_PACK: a fictional product, its doctors and accounts instead of INLEXZO's (callbot/demo/)
+        return ds
     _add_gu_urology(ds)  # GU/Bladder: INLEXZO at a urology group, aligned to os_001
     _add_us_urology(ds)  # synthetic US urology accounts with documented INLEXZO barriers (OS reps)
     return ds
+
+
+def _add_demo_pack(ds: JnjDataset) -> None:
+    """The active demo pack's brand, accounts and doctors (its accounts file has the same shape as the US urology one), and
+    its rep names. The real GU brand is taken out, so nothing a page lists can name it."""
+    from callbot import demo
+    b = demo.brand()
+    ds.brands = [x for x in ds.brands if x.id != "brand_inlexzo"]
+    ds.brands.append(Product(id=b["id"], name=b["name"], aliases=list(b.get("aliases") or []),
+                             generic_name=b.get("generic_name", ""), division=b.get("division", ""),
+                             disease_group=b.get("disease_group", "")))
+    _add_us_urology(ds, demo.resolve(US_UROLOGY))
+    reps = {r.id: r for r in ds.reps}
+    for rid, over in ((demo.active() or {}).get("reps") or {}).items():
+        if rid in reps:
+            for k, v in over.items():
+                setattr(reps[rid], k, v)
 
 
 # Per-(brand, role) conversation TREES from the domain team (see callbot/legacy/query_graph.py).
@@ -485,16 +506,18 @@ def _add_us_urology(ds: JnjDataset, path: str = US_UROLOGY) -> None:
         return
     raw = json.loads(p.read_text(encoding="utf-8"))
     product = raw.get("product_id", "brand_inlexzo")
+    specialty = raw.get("specialty", "Urologist")                  # a demo pack's file names its own
+    division, group = raw.get("division", "Oncology"), raw.get("disease_group", "GU/Bladder")
     reps = {r.id: r for r in ds.reps}
     for a in raw.get("accounts") or []:
         ds.accounts.append(Account(id=a["id"], name=a["name"], account_type=a.get("account_type", ""),
-                                   division_focus=["Oncology"], region_id=a.get("region_id", ""),
+                                   division_focus=[division], region_id=a.get("region_id", ""),
                                    territory_id=f"terr_{a['id']}", city=a.get("city", ""), state=a.get("state", "")))
     by_id = {a.id: a for a in ds.accounts}
     for h in raw.get("hcps") or []:
-        ds.hcps.append(HCP(id=h["id"], name=h["name"], aliases=list(h.get("aliases") or []), specialty="Urologist",
+        ds.hcps.append(HCP(id=h["id"], name=h["name"], aliases=list(h.get("aliases") or []), specialty=specialty,
                            tier="A", segment="High Potential", territory_id=f"terr_{h['account']}",
-                           account_ids=[h["account"]], division="Oncology", disease_groups=["GU/Bladder"]))
+                           account_ids=[h["account"]], division=division, disease_groups=[group]))
         for rid in h.get("reps") or []:
             r = reps.get(rid)
             if r is None:

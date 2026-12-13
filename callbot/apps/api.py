@@ -1068,8 +1068,11 @@ def list_targets():
     if rt is None:
         return {"core": "legacy", "targets": []}
     from callbot.data.jnj import build_jnj_dataset
+    from callbot import demo
+    pack = demo.brand()
     return {"core": "debrief", "tree": rt.tree_label,
-            "targets": review.targets(build_jnj_dataset(), rt.product_id, _brand_name(rt.product_id), rt.roles)}
+            "targets": review.targets(build_jnj_dataset(), rt.product_id, _brand_name(rt.product_id), rt.roles),
+            "demo": (f"{pack.get('name', '')} - {pack.get('disclaimer', '')}" if pack else "")}
 
 
 @app.post("/calls/{sid}/note")

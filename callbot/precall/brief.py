@@ -48,9 +48,18 @@ def _patients(file: OnFile) -> str:
     entry = file.said.get("patients")
     if entry is not None and entry.restated:
         return entry.restated
+    from callbot.demo import words as _demo_words
     parts = []
+    # The COUNT of patients on treatment, when the call stated one, says it once: one reply often places the same patients
+    # several times ('two more got it ... that makes three on it ... one of them had ...'), and listing each case read
+    # back '2 patients on X, 3 patients on X, 1 patient on X' (demo run, 2026-12-14).
+    started = file.started if isinstance(file.started, int) and file.started > 0 else None
+    if started:
+        parts.append(f"{started} patient{'s' if started != 1 else ''} {_demo_words(_PHASE_WORDS['M'])}")
     for c in file.cases:
-        words = _PHASE_WORDS.get(c.phase)
+        if started and c.phase == "M":
+            continue
+        words = _demo_words(_PHASE_WORDS.get(c.phase) or "") or None
         if not words:
             continue
         n = c.count

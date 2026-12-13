@@ -6,7 +6,7 @@ Defaults to the `mock` provider so the system runs fully offline with no keys.
 
 from __future__ import annotations
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -175,6 +175,18 @@ class Settings(BaseSettings):
         if "fixtures/jnj/debrief/" in old:
             return old.replace("fixtures/jnj/debrief/", "fixtures/jnj/postcall/")
         return v
+    # A DEMO PACK (callbot/demo/): the same engine on a fictional product, switched on by this one line. The pack sets its
+    # own trees, data and barrier-state file, OVERRIDING the paths above; unset = the real product, nothing changes.
+    demo_pack: str = ""
+
+    @model_validator(mode="after")
+    def _apply_demo_pack(self):
+        if (self.demo_pack or "").strip():
+            from callbot.demo import settings_for
+            for key, value in settings_for(self.demo_pack.strip().lower()).items():
+                setattr(self, key, value)
+        return self
+
     debrief_richness: int = 0            # 0 = the tree's default; 1 essentials .. 3 full debrief
 
     # ---- rolling extraction (§10): background, every N turns, OFF the latency path ----

@@ -28,7 +28,8 @@ class TeamContext:
     """The mock DEP and team-note context, keyed by HCP id. A missing file means no context."""
 
     def __init__(self, path: str | Path = CONTEXT) -> None:
-        p = Path(path)
+        from callbot.demo import resolve
+        p = Path(resolve(path))
         self._raw = (json.loads(p.read_text(encoding="utf-8")).get("hcps") or {}) if p.exists() else {}
 
     def for_hcp(self, hcp_id: str, rep_id: str = "") -> dict:

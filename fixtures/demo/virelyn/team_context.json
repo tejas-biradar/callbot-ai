@@ -1,0 +1,14 @@
+{
+ "_about": "FICTIONAL demo team context for the pre-call prep (DEMO_PACK=virelyn), same shape as fixtures/jnj/precall/team_context.json. `text` is the only form the bot speaks; it names no patient.",
+ "product_id": "brand_virelyn",
+ "hcps": {
+  "hcp_dl_01": {"dep": {"priority": "High", "monthly_call_goal": 2}, "team_notes": []},
+  "hcp_dl_03": {
+   "dep": {"priority": "Medium", "monthly_call_goal": 1},
+   "team_notes": [
+    {"id": "tn_v01", "rep_id": "os_002", "days_ago": 5, "source": "rep call note",
+     "text": "the Lotus billing desk said the insurer now wants the last two OCT scans with every pre-approval request"}
+   ]
+  }
+ }
+}

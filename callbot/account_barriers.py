@@ -77,6 +77,8 @@ def _day(text: str) -> Optional[date]:
 class BarrierRepository:
     def __init__(self, seed: str | Path = SEED, state_path: str | Path | None = None) -> None:
         self._lock = threading.Lock()
+        from callbot.demo import resolve
+        seed = resolve(seed) if str(seed).replace("\\", "/").endswith(SEED) else seed   # a demo pack has its own
         self._seed = seed
         self._state_path = Path(state_path) if state_path else None
         self._by_id: dict[str, AccountBarrier] = {}

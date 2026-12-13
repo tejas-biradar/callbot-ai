@@ -334,7 +334,7 @@
   },
   "item_ae_followup": {
    "say": [
-    "Open from last time: {text}."
+    "An adverse event came up last time - {text}."
    ]
   },
   "item_support": {

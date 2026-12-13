@@ -1,0 +1,32 @@
+{
+ "_about": "FICTIONAL demo data (DEMO_PACK=virelyn): eye hospitals and retina specialists in Delhi NCR for the invented product VIRELYN. Same shape as fixtures/jnj/accounts/inlexzo_os_accounts.json. Every name is invented. `say` is the only form of a barrier the bot may speak.",
+ "product_id": "brand_virelyn",
+ "specialty": "Retina specialist",
+ "division": "Ophthalmology",
+ "disease_group": "Retina/DME",
+ "accounts": [
+  {"id": "acct_dl_01", "name": "Sunrise Eye Institute", "account_type": "Eye Hospital", "city": "New Delhi", "state": "Delhi", "region_id": "reg_east"},
+  {"id": "acct_dl_02", "name": "Lotus Retina Centre", "account_type": "Retina Clinic", "city": "Gurugram", "state": "Haryana", "region_id": "reg_east"},
+  {"id": "acct_dl_03", "name": "CityCare Eye Hospital", "account_type": "Eye Hospital", "city": "Noida", "state": "Uttar Pradesh", "region_id": "reg_east"}
+ ],
+ "hcps": [
+  {"id": "hcp_dl_01", "name": "Dr. Kavita Rao", "account": "acct_dl_01", "reps": ["os_001"]},
+  {"id": "hcp_dl_02", "name": "Dr. Arjun Menon", "account": "acct_dl_01", "reps": ["os_001"]},
+  {"id": "hcp_dl_03", "name": "Dr. Farah Siddiqui", "account": "acct_dl_02", "reps": ["os_001", "os_002"]},
+  {"id": "hcp_dl_04", "name": "Dr. Vikram Iyer", "account": "acct_dl_03", "reps": ["os_001"]}
+ ],
+ "barriers": [
+  {"id": "bar_v01", "account": "acct_dl_01", "hcp": "", "category": "staff_training",
+   "documented": "Sunrise OT nurses have not been trained to assist with the VIRELYN implant procedure; the OT in-charge asked for an in-service.",
+   "say": "the OT nurses at Sunrise not yet trained to assist with the implant procedure",
+   "as_of": "2026-11-24", "logged_by": "os_002", "source": "another rep", "status": "open"},
+  {"id": "bar_v02", "account": "acct_dl_02", "hcp": "", "category": "prior_auth",
+   "documented": "Insurance pre-approvals for the VIRELYN implant at Lotus are taking about two weeks; the TPA asks for the last two OCT scans.",
+   "say": "insurance pre-approvals for the implant taking about two weeks at Lotus",
+   "as_of": "2026-11-10", "logged_by": "os_001", "source": "rep call note", "status": "open"},
+  {"id": "bar_v03", "account": "acct_dl_03", "hcp": "", "category": "patient_cost",
+   "documented": "Patients at CityCare ask about the out-of-pocket cost of the implant before agreeing to it.",
+   "say": "patients asking about the out-of-pocket cost of the implant",
+   "as_of": "2026-10-30", "logged_by": "", "source": "account manager", "status": "open"}
+ ]
+}

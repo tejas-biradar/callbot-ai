@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
+from callbot import demo
 from callbot.core.comprehend import FAILURES, Comprehender
 from callbot.core.flow_view import ANSWERED, LEFT_OUT, NO_ANSWER, QUEUED, SKIPPED, FlowView, tree_labels, who_logged
 from callbot.core.slm_guard import COMPLIANT, OFF, PRE_APPROVED, WAIT_S, SlmGuard
@@ -78,15 +79,16 @@ class DebriefRuntime:
         # which question the domain's calls ask next, per question: the % next to a queued question (display only)
         odds = Path(tree_path).with_name("next_question_odds.json")
         self.next_odds = json.loads(odds.read_text(encoding="utf-8")).get("next", {}) if odds.exists() else {}
-        flow = json.loads(Path(FLOW_NBQ).read_text(encoding="utf-8"))
+        flow = json.loads(Path(demo.resolve(FLOW_NBQ)).read_text(encoding="utf-8"))
         self.flow_label = {k: (v.get("source_text") or v.get("topic") or k) for k, v in flow["nodes"].items()}
         self.stage_label = {k: v.get("label", k) for k, v in flow["stages"].items()}
         # live calls read every reply fresh; the on-disk cache is for replaying the domain scripts
-        self.comprehender = Comprehender(build_llm_from_settings(settings, "classifier"), self.tree,
-                                         cache_path=".debrief_cache/readings.jsonl" if cache else None,
-                                         speaker=build_llm_from_settings(settings, "small"),
+        # a demo pack (callbot/demo/) swaps the real product's words in the fixed reading prompts; no pack = the clients as built
+        self.comprehender = Comprehender(demo.wrap(build_llm_from_settings(settings, "classifier")), self.tree,
+                                         cache_path=(".debrief_cache/readings.jsonl" if not demo.name() else f".debrief_cache/{demo.name()}/readings.jsonl") if cache else None,
+                                         speaker=demo.wrap(build_llm_from_settings(settings, "small")),
                                          guard=compliance.guard_output if compliance is not None else None,
-                                         memory=build_llm_from_settings(settings, "memory"))
+                                         memory=demo.wrap(build_llm_from_settings(settings, "memory")))
 
     def warm_up(self, timeout_s: float = 45.0) -> dict[str, str]:
         """One tiny request through each model client a turn uses, in parallel, before the first call is taken. The first
@@ -113,6 +115,10 @@ def _spoken(text: str) -> str:
     out = (text or "").strip().strip('"').rstrip(".")
     if not out or "?" in out or len(out.split()) > 16:
         return ""
+    first = out.split()[0]
+    # a title or a name keeps its capital: 'Dr. Rao's team reported it' was said back as 'dr. Rao's team ...' (demo run)
+    if first.rstrip(".,") in ("Dr", "Mr", "Mrs", "Ms", "Prof", "I") or (len(first) > 1 and first[:2].isupper()):
+        return out
     return out[0].lower() + out[1:]
 
 
@@ -496,7 +502,7 @@ class DebriefCall:
             if rec.outcomes.get(nid) == "support_wanted":
                 self._handoffs.setdefault("handoff_support", {
                     "id": "handoff_support", "to": "Support team", "label": "Let the support team know about day-of support",
-                    "need": "Support on the day of the insertion",
+                    "need": demo.words("Support on the day of the insertion"),
                     "quote": words(nid), "node": nid, "turn": turn, "display_only": True})
         return list(self._handoffs.values())
 

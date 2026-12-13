@@ -30,7 +30,7 @@ IDENTITY = ("greet_ready", "id_who", "id_confirm_match", "id_not_found")
 _ROUTED_AT = ("brief", "visit_goal")
 # how an item on file is phrased as a to-do on the plan
 _TODO = {"barrier": "check on {t}", "account_barrier": "check on {t}", "scheduling": "confirm {t}",
-         "ae_followup": "follow up on {t}", "support": "follow up on {t}", "commitment": "{t}",
+         "ae_followup": "follow up on the adverse event from last time ({t})", "support": "follow up on {t}", "commitment": "{t}",
          "team_note": "act on this from another rep: {t}"}
 _WORD = re.compile(r"[a-z0-9']+")
 
@@ -471,7 +471,9 @@ class PrepEngine:
             self._plan("meet", f"see {self._asked_contact}", words=reply)
 
     def _after_support_needed(self, reply: str, r: PrepReading) -> None:
-        if r.outcome == "needs" or (not r.outcome and r.move == "answers"):
+        # only a reply READ as naming support goes on the plan: with an unread outcome, 'No, I'm fine.' was put on the plan
+        # as a support item and read back in the plan (demo run, 2026-12-14)
+        if r.outcome == "needs":
             self._plan("support", reply, words=reply)
 
     def _after_close(self, reply: str, r: PrepReading) -> None:
@@ -572,7 +574,9 @@ class PrepEngine:
         if node_id == "followup_items":
             offer = remindable(rec)
             rec.offered = [i.id for i in offer]
-            names = [i.text for i in offer]
+            # an AE follow-up on file is a STATUS ('the team reported it to the safety line'), not a to-do: offered by what it
+            # is about. Offered as its words, it read 'Should I put these on your plan too: the team reported it ...?'
+            names = ["the follow-up on last time's adverse event" if i.kind == "ae_followup" else i.text for i in offer]
             return self._ask(node_id, items=names[0] if len(names) == 1 else f"{names[0]}, and {names[1]}")
         if node_id == "meeting_who":
             self._asked_contact = contact_to_ask(rec)

@@ -815,7 +815,7 @@
    ],
    "informs": [],
    "outcomes": {
-    "resolved": "the rep says the barrier is resolved now",
+    "resolved": "the rep says the barrier is resolved NOW - already done. A fix that is only planned, booked or promised ('the training is next Tuesday', 'they will resubmit') is still_open, not resolved",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
     "still_open": "the rep says the barrier is still there or still being worked on: with or without what changed (resubmitted, waiting, a fix booked or nearly done)",
     "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",
@@ -1110,7 +1110,7 @@
    ],
    "informs": [],
    "outcomes": {
-    "resolved": "the rep says the barrier is resolved now",
+    "resolved": "the rep says the barrier is resolved NOW - already done. A fix that is only planned, booked or promised ('the training is next Tuesday', 'they will resubmit') is still_open, not resolved",
     "partly_resolved": "resolved in part: e.g. approved for one patient, still pending for another",
     "still_open": "the rep says the barrier is still there or still being worked on: with or without what changed (resubmitted, waiting, a fix booked or nearly done)",
     "no_update": "the rep SAYS there is no update: it did not come up in this visit, they did not get to it, or they do not know where it stands. Words that only MENTION the barrier ('it came up again') without saying where it stands are not this - they state no outcome",

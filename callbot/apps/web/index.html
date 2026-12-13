@@ -135,6 +135,7 @@
     <span class="chip" id="models"></span>
     <span class="chip" id="cap-post">post-call</span>
     <span class="chip" id="cap-pre">pre-call</span>
+    <span class="chip off" id="demo-pack" hidden></span>
   </div>
 </header>
 
@@ -418,6 +419,7 @@ async function loadMeta() {
     const t = await api("/targets");
     state.targets = t.targets || [];
     state.postOn = t.core === "debrief";
+    if (t.demo) { $("demo-pack").textContent = t.demo; $("demo-pack").hidden = false; }   // DEMO_PACK: say it is fictional
   } catch (e) { state.targets = []; }
   $("cap-post").className = "chip " + (state.postOn ? "on" : "off");
   $("cap-post").textContent = "post-call " + (state.postOn ? "on" : "off");
@@ -541,7 +543,7 @@ async function download(fmt) {
     const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
     const a = el("a");
     a.href = URL.createObjectURL(blob);
-    a.download = [state.mode === "pre" ? "PRECALL" : "INLEXZO_OS", stamp, state.sid.slice(0, 6)].join("_") + "." + fmt;
+    a.download = [state.mode === "pre" ? "PRECALL" : "POSTCALL", stamp, state.sid.slice(0, 6)].join("_") + "." + fmt;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } catch (e) { $("log").append(el("p", "err", "Export failed: " + e.message)); }

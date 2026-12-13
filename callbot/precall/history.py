@@ -44,7 +44,8 @@ class History:
     """The mock visit history, keyed by HCP id. A missing file means an empty history."""
 
     def __init__(self, path: str | Path = HISTORY) -> None:
-        p = Path(path)
+        from callbot.demo import resolve
+        p = Path(resolve(path))
         self._raw = (json.loads(p.read_text(encoding="utf-8")).get("hcps") or {}) if p.exists() else {}
 
     def for_hcp(self, hcp_id: str) -> Optional[OnFile]:

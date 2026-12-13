@@ -52,10 +52,11 @@ class PrepRuntime:
         if self.barriers is None:
             from callbot.account_barriers import BarrierRepository
             self.barriers = BarrierRepository(state_path=getattr(settings, "debrief_barrier_state", None))
-        self.comprehender = Comprehender(build_llm_from_settings(settings, "classifier"), self.tree, cache_path=None,
-                                         speaker=build_llm_from_settings(settings, "small"),
+        from callbot import demo           # a demo pack swaps the real product's words in the fixed reading prompts
+        self.comprehender = Comprehender(demo.wrap(build_llm_from_settings(settings, "classifier")), self.tree, cache_path=None,
+                                         speaker=demo.wrap(build_llm_from_settings(settings, "small")),
                                          guard=compliance.guard_output if compliance is not None else None,
-                                         memory=build_llm_from_settings(settings, "memory"), context=CONTEXT)
+                                         memory=demo.wrap(build_llm_from_settings(settings, "memory")), context=CONTEXT)
         self.warmed: dict = {}
 
     def warm_up(self, timeout_s: float = 45.0) -> dict:
@@ -125,7 +126,25 @@ class PrepCall:
         if file is None:
             file = self.rt.history.for_hcp(hcp_id)
             self.source = "mock history" if file is not None else "none"
+        if file is not None and file.open_items:
+            file.open_items = self._not_on_the_account(hcp_id, file)
         return file, self._barriers(hcp_id)
+
+    def _not_on_the_account(self, hcp_id: str, file: OnFile) -> list:
+        """The file's open barrier items, minus those whose words the SAME debrief already filed as an update on an account
+        barrier: the rep's 'the OT nurses still need training' was briefed twice - once as the doctor's open item, once as
+        the account's barrier - and both went on the plan (demo run, 2026-12-14). Compares the rep's own words, as filed."""
+        acct_id, _n, _l = self._account(hcp_id)
+        if not acct_id or self.rt.barriers is None or not file.from_call:
+            return list(file.open_items)
+        filed = [(h.get("words") or "").strip().lower()
+                 for b in self.rt.barriers.for_account(acct_id, self.rt.product_id)
+                 for h in b.history if h.get("call") == file.from_call and (h.get("words") or "").strip()]
+
+        def already(item) -> bool:
+            w = (item.words or "").strip().lower().rstrip(".")
+            return bool(w) and any(w in f or f.rstrip(".") in w for f in filed)
+        return [i for i in file.open_items if not (i.kind == "barrier" and already(i))]
 
     def _context(self, hcp_id: str) -> dict:
         """Return the HCP's DEP priority and the notes other reps logged about them (this rep's own are left out)."""

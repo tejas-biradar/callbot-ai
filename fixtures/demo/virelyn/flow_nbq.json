@@ -1,0 +1,815 @@
+{
+ "schema_version": "1.3",
+ "id": "qg_virelyn_os",
+ "product_id": "brand_virelyn",
+ "product": "VIRELYN",
+ "roles": [
+  "OS"
+ ],
+ "source": "Flow NBQ.docx - domain team network tree, received 2026-09-15",
+ "description": "Stage-gated next-best-question graph for an OS rep debriefing a VIRELYN HCP visit. Replaces the flat Product.followups list: IDENTIFY reads the HCP x product stage, enters at stages[stage].entry, CAPTURE walks the branch. Gates advance the stage; captures log one categorised fact; terminals hand back to the conversation-level WRAP. Tuned so the deterministic picker can predict the next question before the classifier returns (see 'speculation').",
+ "conventions": {
+  "kinds": {
+   "gate": "Closed-answer transition question. 'on' maps each answer to the next node; 'set_stage' on an answer persists the HCP x product stage. 'likely' is the prior for the answer (drives which outcome is pre-phrased first).",
+   "capture": "Open-ended capture of ONE fact. 'captures' says what it is (barrier | commitment | fact | reason); 'categories' names the closed set the classifier labels a barrier with.",
+   "topic": "Discovery debrief topic with no transition; walked in 'next' order within the stage.",
+   "terminal": "End of the branch for this visit."
+  },
+  "expects": "What the classifier must read from the rep's reply on this node: 'closed_answer' (one of the gate's 'on' keys; a bare yes/no/ongoing read IN CONTEXT) or 'free_text' (a fact to capture). Gate turns therefore need only a closed-set read, not the full intent analysis.",
+  "topic_vs_line": "'topic' is the debrief INTENT handed to the phraser as BotAction.topic. 'source_text' is the domain team's wording, kept for traceability. Neither is spoken verbatim - the phraser renders it as a natural debrief prompt. Topics are kept short on purpose: they are prompt tokens on the latency path.",
+  "stage_persistence": "Stages live on the HCP x product edge in the graph. Written by the end-of-call writeback (WRITEBACK role, off-path), read at IDENTIFY to select 'entry'. A stage is NOT monotonic (monitoring -> discontinued -> new patient).",
+  "transitions": "Signal-driven jumps for when the rep volunteers a state change mid-branch. Signals are the closed set in 'signals', written as the bot SAYS them back ('Got it - the HCP already has patients on VIRELYN treatment'). The classifier is offered only the signals the pending node has transitions for; the walk jumps to the target and the stage follows it. 'patients_on_treatment' takes a first contact straight to monitoring - without it, an HCP with active patients was walked through 'has he decided to prescribe?' (domain team feedback, 2026-09-17).",
+  "compliance": "Never capture patient names or identifiers - case counts and dates are fine. A capture that lands in a category with safety_route=true ALSO routes through the AE tripwire; the category never replaces the safety queue.",
+  "ask_always": "true on a question the bot must ALWAYS ask - never record any answer from a hint the rep gave in passing. A domain decision: which questions are important enough to confirm.",
+  "volunteerable": "the answers that MAY be taken from something the rep said in passing; the others are always asked. On the prescribing decision only 'yes' ('and he's going ahead'): every inferred answer seen live was a 'no' read into hesitation ('interested but...').",
+  "say": "Per-gate map {answer: how the bot SAYS that answer back} when the rep gave it before being asked ('the script's in'). Short and spoken, in the domain team's words; the bot prefixes it ('Got it — the script's in.') to the next question. Without it the model words the say-back itself, more slowly.",
+  "answered": "On an OPEN question: what ALSO counts as having answered it, in the domain team's words - added to the standard rule (an open question is answered only when the reply says WHAT it is; a yes/no in other words is not), never replacing it. For a topic whose natural answer can be 'none': 'no new patient opportunities' closes 'any upcoming patients?'. Keep it to the one inclusion - a broader wording made the classifier mark neighbouring questions answered too (measured).",
+  "answers": "Per-gate map {answer: what that answer MEANS}. Handed to the classifier with the closed set so it chooses by meaning: on a barrier gate the labels are inverted relative to natural affirmation ('squared away' answers 'any barriers?' with NO), which is where misreads came from. Phrasing never uses these - they are comprehension aids only."
+ },
+ "speculation": {
+  "why": "The reply is ready at max(classifier, phrasing) only when the pre-phrased question is the one the real route picks. This graph makes the next question enumerable, so the pre-phrase is right by construction instead of by list order.",
+  "prewarm_entry": true,
+  "prewarm_entry_note": "stages[stage].entry is known at IDENTIFY, before the rep says anything about the visit - phrase it during graph warming so the first debrief question costs zero on-path phrasing.",
+  "gate_policy": "pre_phrase_all_outcomes",
+  "gate_policy_note": "A gate has 2-3 outcomes. Pre-phrase the node behind EACH outcome in parallel with the classifier (ordered by 'likely'); whichever answer arrives, its reply is already rendered. Fan-out is bounded by max_outcomes.",
+  "max_outcomes": 3,
+  "topic_policy": "pre_phrase_next",
+  "phraser_pool": "branch",
+  "phraser_pool_note": "The open pool handed to the phraser is the CURRENT BRANCH only (this stage's remaining nodes), capped by pool_cap - not the whole product list plus continuity. Fewer candidates = a smaller prompt and a more reliable pick.",
+  "pool_cap": 3,
+  "likely_source": "prior",
+  "likely_source_note": "'likely' values are domain priors for launch-phase VIRELYN (early commercial cases, PA pending). Replace with measured answer frequencies per gate once calls are logged."
+ },
+ "metrics_to_track": [
+  "speculation_hit_rate: share of turns where the pre-phrased reply was reused (NOT currently recorded by legacy/tools/latency.py or apps/api.py - add first)",
+  "gate_turn_share: share of CAPTURE turns that land on a gate node (closed-answer reads)",
+  "phraser_prompt_tokens: size of the open-pool prompt per turn (expect a drop from ~5 topics + continuity to <= pool_cap)",
+  "wall_clock_p50 / p90 per node kind: gate vs capture vs topic"
+ ],
+ "signal_hints": {
+  "patients_on_treatment": "any patient currently on it, started on it, an active case, instillations under way"
+ },
+ "signals": {
+  "patients_on_treatment": "the HCP already has patients on VIRELYN treatment",
+  "eligible_patient_identified": "The HCP now has a specific eligible (DME, anti-VEGF non-responsive) patient in mind.",
+  "hcp_decided_to_prescribe": "The HCP has decided to prescribe / use VIRELYN for an eligible patient."
+ },
+ "phases": {
+  "U": "a patient is mentioned, but whether they are eligible (anti-VEGF non-responsive, fits the indication) is not established yet",
+  "A": "no patient currently identified for VIRELYN",
+  "B": "an eligible patient exists; the HCP has not decided, or is not prescribing yet",
+  "C": "the HCP has decided to go ahead; the case is moving through execution - patient readiness, workflow, prescription, access, scheduling, implant procedure",
+  "M": "treatment initiated; the patient is on VIRELYN",
+  "D": "treatment was discontinued"
+ },
+ "stages": {
+  "unknown": {
+   "label": "First contact - funnel state not yet known",
+   "phase": "U",
+   "entry": "g_patient_identified",
+   "derived": true
+  },
+  "eligible_identified": {
+   "label": "Eligible patient identified, prescribing decision not yet known",
+   "phase": "B",
+   "state": "An eligible (DME, anti-VEGF non-responsive) patient exists; whether the HCP will act is open.",
+   "entry": "g_hcp_prescribing"
+  },
+  "prescribing_decided": {
+   "label": "HCP has decided to prescribe; readiness not yet assessed",
+   "phase": "C",
+   "state": "HCP committed to VIRELYN for an eligible patient; patient-level readiness not yet checked.",
+   "entry": "g_patient_barrier"
+  },
+  "no_patient": {
+   "label": "A. No patient currently identified",
+   "phase": "A",
+   "state": "HCP has no current patient who is being considered for VIRELYN.",
+   "objective": "Understand the HCP's awareness, prescribing behavior, treatment preference, and future opportunity.",
+   "entry": "t_awareness"
+  },
+  "eligible_not_prescribing": {
+   "label": "B. Eligible patient exists, HCP is not prescribing",
+   "phase": "B",
+   "state": "Patient is eligible (DME + anti-VEGF non-responsive), but the HCP has not considered / is not prescribing VIRELYN.",
+   "objective": "Identify the primary barrier, drill down, determine next action.",
+   "entry": "c_np_primary_barrier"
+  },
+  "prescribing_patient_barrier": {
+   "label": "C. Prescribing - patient-level barrier open",
+   "phase": "C",
+   "state": "HCP decided to prescribe; a patient-level barrier to starting/continuing is unresolved.",
+   "entry": "g_patient_barrier_resolved"
+  },
+  "exec_workflow": {
+   "label": "C. Execution - workflow readiness",
+   "phase": "C",
+   "state": "HCP decided to prescribe; no patient-level barrier; workflow readiness not yet confirmed.",
+   "entry": "g_workflow_barrier"
+  },
+  "exec_workflow_barrier_open": {
+   "label": "C. Execution - workflow barrier open",
+   "phase": "C",
+   "state": "A workflow/practice barrier was identified and is unresolved.",
+   "entry": "g_workflow_resolved"
+  },
+  "exec_rx": {
+   "label": "C. Execution - prescription / order",
+   "phase": "C",
+   "state": "Workflow clear; prescription/order not yet confirmed complete.",
+   "entry": "g_rx_completed"
+  },
+  "exec_access": {
+   "label": "C. Execution - access / ordering",
+   "phase": "C",
+   "state": "Prescription placed; access/ordering not yet confirmed complete.",
+   "entry": "g_access_complete"
+  },
+  "exec_scheduling": {
+   "label": "C. Execution - implant procedure scheduling",
+   "phase": "C",
+   "state": "Access complete; implant procedure not yet confirmed scheduled.",
+   "entry": "g_insertion_scheduled"
+  },
+  "exec_insertion": {
+   "label": "C. Execution - implant procedure",
+   "phase": "C",
+   "state": "Implant procedure scheduled; not yet confirmed performed.",
+   "entry": "g_insertion_occurred"
+  },
+  "monitoring": {
+   "label": "Ongoing - monitoring",
+   "phase": "M",
+   "state": "Treatment initiated; patient on VIRELYN.",
+   "entry": "g_treatment_ongoing"
+  },
+  "discontinued": {
+   "label": "Treatment discontinued",
+   "phase": "D",
+   "state": "Treatment was discontinued; reason captured. Next visit re-enters at first contact (any new patient?).",
+   "entry": "g_patient_identified"
+  }
+ },
+ "categories": {
+  "not_prescribing_barriers": [
+   {
+    "id": "clinical_suitability",
+    "label": "Clinical / patient suitability"
+   },
+   {
+    "id": "hcp_preference",
+    "label": "HCP treatment preference / prescribing behavior"
+   },
+   {
+    "id": "patient_preference",
+    "label": "Patient discussion / patient preference"
+   },
+   {
+    "id": "awareness",
+    "label": "VIRELYN awareness / product understanding"
+   },
+   {
+    "id": "workflow",
+    "label": "Workflow / administration / procedure"
+   },
+   {
+    "id": "access",
+    "label": "Access / reimbursement / coverage"
+   },
+   {
+    "id": "other",
+    "label": "Other"
+   }
+  ],
+  "patient_level_barriers": [
+   {
+    "id": "understanding",
+    "label": "Patient understanding / education"
+   },
+   {
+    "id": "willingness",
+    "label": "Patient willingness or acceptance"
+   },
+   {
+    "id": "procedure_concern",
+    "label": "Concern about the treatment / procedure"
+   },
+   {
+    "id": "logistics",
+    "label": "Treatment logistics"
+   },
+   {
+    "id": "affordability",
+    "label": "Access / affordability"
+   },
+   {
+    "id": "follow_up",
+    "label": "Follow-up or treatment-management concerns"
+   },
+   {
+    "id": "other",
+    "label": "Other"
+   }
+  ],
+  "workflow_barriers": [
+   {
+    "id": "staff_readiness",
+    "label": "Staff / nurse readiness or education"
+   },
+   {
+    "id": "procedure_room",
+    "label": "Procedure-room readiness"
+   },
+   {
+    "id": "insertion_workflow",
+    "label": "Administration / implant procedure workflow"
+   },
+   {
+    "id": "scheduling_capacity",
+    "label": "Scheduling / capacity"
+   },
+   {
+    "id": "staff_coordination",
+    "label": "Staff coordination"
+   },
+   {
+    "id": "product_handling",
+    "label": "Product preparation / handling"
+   },
+   {
+    "id": "other",
+    "label": "Other"
+   }
+  ],
+  "monitoring_issues": [
+   {
+    "id": "patient_related",
+    "label": "Patient-related issue"
+   },
+   {
+    "id": "procedure_related",
+    "label": "Treatment / procedure-related issue"
+   },
+   {
+    "id": "tolerability_safety",
+    "label": "Tolerability or safety concern",
+    "safety_route": true
+   },
+   {
+    "id": "scheduling_logistics",
+    "label": "Scheduling / logistical issues"
+   },
+   {
+    "id": "access_coverage",
+    "label": "Access / coverage issue"
+   },
+   {
+    "id": "follow_up_monitoring",
+    "label": "Follow-up / monitoring concern"
+   },
+   {
+    "id": "other",
+    "label": "Other"
+   }
+  ]
+ },
+ "nodes": {
+  "g_patient_identified": {
+   "kind": "gate",
+   "stage": "unknown",
+   "derived": true,
+   "expects": "closed_answer",
+   "topic": "whether there's a patient being considered for VIRELYN",
+   "say": {
+    "yes": "there's a patient in mind",
+    "no": "no patient for it right now"
+   },
+   "source_text": "Root split: 'No patient currently identified' vs 'Eligible patient exists'.",
+   "likely": "yes",
+   "transitions": [
+    {
+     "when": "patients_on_treatment",
+     "to": "g_treatment_ongoing"
+    }
+   ],
+   "on": {
+    "yes": {
+     "to": "g_hcp_prescribing",
+     "set_stage": "eligible_identified"
+    },
+    "no": {
+     "to": "t_awareness",
+     "set_stage": "no_patient"
+    }
+   },
+   "answers": {
+    "yes": "the HCP has a patient in mind / under consideration for VIRELYN",
+    "no": "the HCP has no candidate patient at the moment"
+   }
+  },
+  "g_hcp_prescribing": {
+   "kind": "gate",
+   "stage": "eligible_identified",
+   "derived": true,
+   "expects": "closed_answer",
+   "topic": "whether the HCP has decided to go ahead with VIRELYN for that patient",
+   "volunteerable": [
+    "yes"
+   ],
+   "say": {
+    "yes": "the decision is to go ahead",
+    "no": "no decision to prescribe yet"
+   },
+   "source_text": "Split: 'Eligible patients exist, but HCP is not prescribing' vs 'Eligible Patient Exists & HCP Is Prescribing'.",
+   "likely": "no",
+   "transitions": [
+    {
+     "when": "patients_on_treatment",
+     "to": "g_treatment_ongoing"
+    }
+   ],
+   "on": {
+    "yes": {
+     "to": "g_patient_barrier",
+     "set_stage": "prescribing_decided"
+    },
+    "no": {
+     "to": "c_np_primary_barrier",
+     "set_stage": "eligible_not_prescribing"
+    }
+   },
+   "answers": {
+    "yes": "the rep SAYS the HCP has decided to go ahead / will prescribe for that patient (interest alone is not a decision)",
+    "no": "the rep SAYS the HCP has not decided, is holding off or declined. Being interested, considering, thinking about it, or waiting on formulary/approval/scheduling is NOT this - then the decision is simply not stated"
+   }
+  },
+  "t_awareness": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "the HCP's awareness of VIRELYN",
+   "source_text": "VIRELYN awareness",
+   "next": "t_eligible_profile"
+  },
+  "t_eligible_profile": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "which criteria the HCP uses to decide a patient is eligible for VIRELYN",
+   "source_text": "Eligible patient profile understanding",
+   "next": "t_current_preference"
+  },
+  "t_current_preference": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "what the HCP currently prefers for these patients",
+   "source_text": "Current treatment / prescribing preference",
+   "next": "t_consider_trigger"
+  },
+  "t_consider_trigger": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "what would make the HCP consider VIRELYN",
+   "source_text": "What would make HCP consider VIRELYN?",
+   "next": "t_future_patient"
+  },
+  "t_future_patient": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "any upcoming patients who might become eligible",
+   "answered": "a plain 'none' is the answer - no new patient opportunities, nothing on the horizon",
+   "source_text": "Future patient identification",
+   "next": "t_future_barriers",
+   "transitions": [
+    {
+     "when": "eligible_patient_identified",
+     "to": "g_hcp_prescribing"
+    }
+   ]
+  },
+  "t_future_barriers": {
+   "kind": "topic",
+   "stage": "no_patient",
+   "expects": "free_text",
+   "topic": "anything that might hold the HCP back in future",
+   "source_text": "Potential barriers to future consideration",
+   "categories": "not_prescribing_barriers",
+   "next": "end_visit"
+  },
+  "c_np_primary_barrier": {
+   "kind": "capture",
+   "stage": "eligible_not_prescribing",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "the main thing stopping the HCP from prescribing for the eligible patient",
+   "source_text": "Eligible patient -> Not prescribing -> What is preventing consideration/prescribing? -> Identify primary barrier",
+   "categories": "not_prescribing_barriers",
+   "next": "c_np_drilldown"
+  },
+  "c_np_drilldown": {
+   "kind": "capture",
+   "stage": "eligible_not_prescribing",
+   "captures": "fact",
+   "expects": "free_text",
+   "topic": "the specifics of that barrier (what exactly, who's involved, since when)",
+   "source_text": "Drill down",
+   "next": "c_np_next_action"
+  },
+  "c_np_next_action": {
+   "kind": "capture",
+   "stage": "eligible_not_prescribing",
+   "captures": "commitment",
+   "expects": "free_text",
+   "topic": "the agreed next action on that barrier",
+   "source_text": "Determine next action",
+   "next": "end_visit_open",
+   "transitions": [
+    {
+     "when": "hcp_decided_to_prescribe",
+     "to": "g_patient_barrier"
+    }
+   ]
+  },
+  "g_patient_barrier": {
+   "kind": "gate",
+   "stage": "prescribing_decided",
+   "expects": "closed_answer",
+   "topic": "anything on the patient side holding up starting or continuing",
+   "say": {
+    "no": "nothing holding things up on the patient side",
+    "yes": "there's a hold-up on the patient side"
+   },
+   "source_text": "Are there any patient-level barriers to starting/ continuing treatment?",
+   "likely": "no",
+   "on": {
+    "no": {
+     "to": "g_workflow_barrier",
+     "set_stage": "exec_workflow"
+    },
+    "yes": {
+     "to": "c_patient_barrier",
+     "set_stage": "prescribing_patient_barrier"
+    }
+   },
+   "answers": {
+    "no": "NO patient-side barrier - the patient is ready / on board / fine",
+    "yes": "there IS a barrier on the PATIENT's side (fears, preferences, health, logistics). Site, prescription, coverage or access matters are NOT patient-side - they are asked later"
+   }
+  },
+  "c_patient_barrier": {
+   "kind": "capture",
+   "stage": "prescribing_patient_barrier",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "the main patient-level barrier",
+   "source_text": "Identify the primary patient-level barrier",
+   "categories": "patient_level_barriers",
+   "next": "c_patient_barrier_action"
+  },
+  "c_patient_barrier_action": {
+   "kind": "capture",
+   "stage": "prescribing_patient_barrier",
+   "captures": "commitment",
+   "expects": "free_text",
+   "topic": "how that's being addressed and the next step",
+   "source_text": "Address/resolve the barrier",
+   "next": "g_patient_barrier_resolved"
+  },
+  "g_patient_barrier_resolved": {
+   "kind": "gate",
+   "stage": "prescribing_patient_barrier",
+   "expects": "closed_answer",
+   "topic": "whether the patient is now ready to start or continue",
+   "say": {
+    "yes": "the patient's ready now",
+    "no": "the patient's not ready yet"
+   },
+   "source_text": "Reassess readiness to start/continue treatment -> Once resolved, proceed to treatment initiation/execution",
+   "likely": "yes",
+   "on": {
+    "yes": {
+     "to": "g_workflow_barrier",
+     "set_stage": "exec_workflow"
+    },
+    "no": {
+     "to": "end_visit_open"
+    }
+   },
+   "answers": {
+    "yes": "the barrier is resolved - the patient is ready to start/continue",
+    "no": "the barrier is still open"
+   }
+  },
+  "g_workflow_barrier": {
+   "kind": "gate",
+   "stage": "exec_workflow",
+   "expects": "closed_answer",
+   "topic": "any workflow or practice barriers to getting started",
+   "say": {
+    "no": "the site's all set",
+    "yes": "there's a workflow barrier at the site"
+   },
+   "source_text": "Are there any workflow or practice-related barriers to starting treatment?",
+   "likely": "no",
+   "on": {
+    "no": {
+     "to": "g_rx_completed",
+     "set_stage": "exec_rx"
+    },
+    "yes": {
+     "to": "c_workflow_barrier",
+     "set_stage": "exec_workflow_barrier_open"
+    }
+   },
+   "answers": {
+    "no": "NO workflow/practice barrier - the site, staff, room and scheduling process are ready",
+    "yes": "there IS a workflow/practice barrier at the site (staff, room, training, process). Prescription, prior auth, coverage or payer issues are NOT workflow - they are asked later"
+   }
+  },
+  "c_workflow_barrier": {
+   "kind": "capture",
+   "stage": "exec_workflow_barrier_open",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "the main workflow barrier",
+   "source_text": "Identify the primary workflow barrier",
+   "categories": "workflow_barriers",
+   "next": "g_workflow_resolved"
+  },
+  "g_workflow_resolved": {
+   "kind": "gate",
+   "stage": "exec_workflow_barrier_open",
+   "expects": "closed_answer",
+   "topic": "whether that workflow barrier is resolved",
+   "say": {
+    "yes": "that workflow barrier's resolved",
+    "no": "that workflow barrier's still open"
+   },
+   "source_text": "Has the workflow barrier been resolved?",
+   "likely": "yes",
+   "on": {
+    "yes": {
+     "to": "g_rx_completed",
+     "set_stage": "exec_rx"
+    },
+    "no": {
+     "to": "c_workflow_next_action"
+    }
+   },
+   "answers": {
+    "yes": "the workflow barrier has been resolved",
+    "no": "the workflow barrier is still open"
+   }
+  },
+  "c_workflow_next_action": {
+   "kind": "capture",
+   "stage": "exec_workflow_barrier_open",
+   "captures": "commitment",
+   "expects": "free_text",
+   "topic": "the next action on the workflow barrier (it stays open)",
+   "source_text": "Determine next action / keep workflow barrier open",
+   "next": "end_visit_open"
+  },
+  "g_rx_completed": {
+   "kind": "gate",
+   "stage": "exec_rx",
+   "expects": "closed_answer",
+   "topic": "whether the prescription or order is in",
+   "say": {
+    "yes": "the script's in",
+    "no": "the script isn't in yet"
+   },
+   "source_text": "Has the prescription/order been completed?",
+   "likely": "yes",
+   "on": {
+    "yes": {
+     "to": "g_access_complete",
+     "set_stage": "exec_access"
+    },
+    "no": {
+     "to": "c_rx_blocker"
+    }
+   },
+   "answers": {
+    "yes": "the prescription/order has been written or submitted",
+    "no": "the prescription/order has not been written yet"
+   }
+  },
+  "c_rx_blocker": {
+   "kind": "capture",
+   "stage": "exec_rx",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "what's holding up the prescription or order",
+   "source_text": "Identify what is preventing prescription/order completion",
+   "next": "end_visit_open"
+  },
+  "g_access_complete": {
+   "kind": "gate",
+   "stage": "exec_access",
+   "expects": "closed_answer",
+   "topic": "whether access is sorted (coverage, prior auth, order through)",
+   "say": {
+    "no": "access isn't sorted yet",
+    "yes": "access is sorted"
+   },
+   "source_text": "Is access/order complete?",
+   "likely": "no",
+   "on": {
+    "no": {
+     "to": "c_access_barrier"
+    },
+    "yes": {
+     "to": "g_insertion_scheduled",
+     "set_stage": "exec_scheduling"
+    }
+   },
+   "answers": {
+    "no": "access is NOT complete - coverage/prior auth is pending or blocked",
+    "yes": "access is complete - coverage/prior auth cleared"
+   }
+  },
+  "c_access_barrier": {
+   "kind": "capture",
+   "stage": "exec_access",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "the main access or ordering barrier",
+   "source_text": "Identify the primary access/ordering barrier",
+   "next": "end_visit_open"
+  },
+  "g_insertion_scheduled": {
+   "kind": "gate",
+   "stage": "exec_scheduling",
+   "expects": "closed_answer",
+   "topic": "whether the implant procedure is scheduled (dates or case counts, no patient identifiers)",
+   "say": {
+    "yes": "the implant procedure's booked",
+    "no": "nothing's booked yet"
+   },
+   "source_text": "Is the VIRELYN implant procedure scheduled?",
+   "likely": "yes",
+   "on": {
+    "yes": {
+     "to": "g_insertion_occurred",
+     "set_stage": "exec_insertion"
+    },
+    "no": {
+     "to": "c_scheduling_barrier"
+    }
+   },
+   "answers": {
+    "yes": "a date is booked / on the calendar",
+    "no": "nothing is booked yet"
+   }
+  },
+  "c_scheduling_barrier": {
+   "kind": "capture",
+   "stage": "exec_scheduling",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "what's holding up scheduling",
+   "source_text": "Identify the scheduling barrier",
+   "next": "end_visit_open"
+  },
+  "g_insertion_occurred": {
+   "kind": "gate",
+   "stage": "exec_insertion",
+   "expects": "closed_answer",
+   "topic": "whether the implant procedure has happened",
+   "say": {
+    "yes": "the implant procedure's done",
+    "no": "the implant procedure hasn't happened yet"
+   },
+   "source_text": "Has treatment/implant procedure occurred?",
+   "likely": "yes",
+   "on": {
+    "yes": {
+     "to": "g_treatment_ongoing",
+     "set_stage": "monitoring"
+    },
+    "no": {
+     "to": "c_insertion_blocker"
+    }
+   },
+   "answers": {
+    "yes": "the implant procedure has been performed",
+    "no": "the implant procedure has not happened yet"
+   }
+  },
+  "c_insertion_blocker": {
+   "kind": "capture",
+   "stage": "exec_insertion",
+   "captures": "barrier",
+   "expects": "free_text",
+   "topic": "what's holding up the implant procedure",
+   "source_text": "Identify what is preventing treatment initiation/implant procedure",
+   "next": "end_visit_open"
+  },
+  "g_treatment_ongoing": {
+   "kind": "gate",
+   "stage": "monitoring",
+   "expects": "closed_answer",
+   "topic": "how treatment is going - ongoing as planned, modified, or stopped",
+   "say": {
+    "ongoing": "treatment's continuing as planned",
+    "modified": "the management's been changed",
+    "discontinued": "treatment's been stopped"
+   },
+   "source_text": "Treatment ongoing?",
+   "likely": "ongoing",
+   "on": {
+    "ongoing": {
+     "to": "g_anything_notable"
+    },
+    "modified": {
+     "to": "c_management_modification"
+    },
+    "discontinued": {
+     "to": "c_discontinuation_reason",
+     "set_stage": "discontinued"
+    }
+   },
+   "answers": {
+    "ongoing": "treatment is continuing as planned",
+    "modified": "treatment is continuing but the management was changed",
+    "discontinued": "treatment was stopped"
+   }
+  },
+  "g_anything_notable": {
+   "kind": "gate",
+   "stage": "monitoring",
+   "expects": "closed_answer",
+   "topic": "anything notable on treatment",
+   "say": {
+    "no": "nothing notable on treatment",
+    "yes": "there's something notable on treatment"
+   },
+   "source_text": "Ongoing: Anything Notable - No - Routine Monitoring / Yes - Identify the Issue/Context",
+   "likely": "no",
+   "on": {
+    "no": {
+     "to": "end_routine_monitoring"
+    },
+    "yes": {
+     "to": "c_notable_issue"
+    }
+   },
+   "answers": {
+    "no": "nothing notable, nothing to flag - routine monitoring",
+    "yes": "an issue, side effect or change came up on treatment"
+   }
+  },
+  "c_notable_issue": {
+   "kind": "capture",
+   "stage": "monitoring",
+   "captures": "fact",
+   "expects": "free_text",
+   "topic": "the issue and its context",
+   "source_text": "Identify the Issue/Context",
+   "categories": "monitoring_issues",
+   "next": "end_visit"
+  },
+  "c_management_modification": {
+   "kind": "capture",
+   "stage": "monitoring",
+   "captures": "fact",
+   "expects": "free_text",
+   "topic": "what changed in the management and why",
+   "source_text": "Modified -> Capture the management modification/reason",
+   "next": "end_visit"
+  },
+  "c_discontinuation_reason": {
+   "kind": "capture",
+   "stage": "discontinued",
+   "captures": "reason",
+   "expects": "free_text",
+   "topic": "whether treatment was stopped and why",
+   "source_text": "No -> Determine whether treatment was discontinued and reason",
+   "next": "end_visit"
+  },
+  "end_visit": {
+   "kind": "terminal",
+   "meaning": "Branch complete for this visit. Hand back to the conversation-level WRAP offer."
+  },
+  "end_visit_open": {
+   "kind": "terminal",
+   "meaning": "Branch paused on an open item. The stage persists so the next visit re-enters at the open gate - this is the cross-visit continuity hook, and the re-entry question is pre-phrasable at warm time."
+  },
+  "end_routine_monitoring": {
+   "kind": "terminal",
+   "meaning": "Nothing notable - routine monitoring. Stage stays 'monitoring'."
+  }
+ },
+ "open_questions_for_domain_team": [
+  "Granularity: the tree is per PATIENT, the bot logs per HCP without identifiers. Track anonymous case slots (case #1, case #2) or the HCP's most-advanced case only?",
+  "After 'discontinued', does the HCP re-enter at first contact (as configured) or straight at 'eligible_not_prescribing'?",
+  "'Modified' in monitoring: does the visit continue to 'anything notable?' after capturing the modification, or end there (as configured)?",
+  "Should the workflow / procedure subtree also be owned by OCE (eye-model demo, implant procedure training), with OS only logging that it was requested?",
+  "Confirm or replace the 'likely' priors on each gate - they set which outcome is pre-phrased first."
+ ],
+ "_demo": "BUILT by `python -m callbot.demo.build virelyn` from fixtures/jnj/query_graphs/inlexzo_os.json - FICTIONAL demo product; edit the source or the glossary, not this file"
+}

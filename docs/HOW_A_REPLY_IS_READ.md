@@ -9,6 +9,255 @@ This page follows one rep reply through the code and lists every model call it c
 All examples are from real runs on 2026-11-26, using the models in `.env` (gpt-5.4-mini reads, gpt-5.4-nano writes).
 The prompts are copied from the reading log, not rewritten.
 
+**New here? Read section 0 first.** It explains the whole machine in plain words. Sections 1–5 are the detail.
+
+---
+
+## 0. How the machine works, in plain words
+
+### 0.1 The analogy: an interview office
+
+Picture a small office that interviews a sales rep after every doctor visit.
+
+| In the office | In the code | What it does |
+|---|---|---|
+| **The question booklet** | the tree file (`fixtures/jnj/postcall/inlexzo_os_tree.json`) | Every question the company may ask, in the company's own words, and the rules for when each one makes sense |
+| **The listeners** | the small model calls (`callbot/core/comprehend.py`) | Each listener hears the rep's answer and notes down **one thing only**: "was a side effect mentioned?", "did they answer the question?", "how many patients?" |
+| **The clerk** | `fold` (`callbot/postcall/engine.py`) | Takes all the listeners' notes and writes them into one file |
+| **The case file** | the visit record (`VisitRecord`, `callbot/core/record.py`) | Everything known so far: who the doctor is, how many patients and where each stands, the rep's own words per question |
+| **The supervisor** | `policy.next_node` + `policy.decide` (`callbot/postcall/policy.py`) | Opens the booklet, reads the case file and picks the next question **by fixed rules, not by guessing** |
+| **The memory checker** | `hear` | Before a question is asked: "wait, did the rep already tell us this earlier?" |
+| **The checker of quotes** | `_check` and the other second looks | Before anything is said back to the rep: "is that really what they said?" |
+
+The supervisor never improvises a question. Every question comes from the booklet. The listeners never decide anything.
+They only report what they heard. That split is the whole design:
+
+> **The models listen. The booklet and the rules decide.**
+
+### 0.2 What is inside the booklet (the tree JSON)
+
+The file has several parts. Each part feeds a different listener or rule.
+
+| Part of the file | What it is, simply | Who uses it |
+|---|---|---|
+| `branches` → `nodes` | **The questions themselves**, grouped by situation (patient being evaluated, patient eligible, patient on treatment, no patient…) | the supervisor |
+| `questions` | **A note per question for the memory checker**: what the question is after and what it takes for granted | `hear` |
+| `events` | **Alarms**: things that must be handled the moment they're heard, whatever was asked (side effect, patient's name, product damage, "are you there?") | the `events` listener |
+| `moves` | **What kind of reply it was**: an answer, extra info, a correction, a question back, off topic, "I have to go", "go ahead", "sure, one sec" | the `move` listener |
+| `phases` | **The patient ladder**: U (mentioned) → B (eligible) → C (decided, being arranged) → M (on treatment), D (stopped), A (no patient) | the `placement` listener |
+| `placement.flags` | Extra notes about patients: "has prospects in mind", "no current patients", "rep isn't sure" | the `placement` listener |
+| `facts` | **Plain facts some wordings depend on**: "an access issue was raised", "staff training was asked for" | the `said` listener |
+| `frame` | **Fixed steps every call has**: greeting, identity check, pause, alarm follow-ups, close | the supervisor |
+| `bridges`, `acks` | Ready-made short lines: "Go ahead.", "Noted.", the sign-off | the engine when speaking |
+| `recap`, `persist` | What goes in the read-back and in the call log | end of call |
+| `budget`, `richness` | How many follow-ups at most, and how deep to go | the supervisor |
+
+#### One question node, field by field
+
+A real node from the file, shortened:
+
+```json
+{
+  "id": "decision_status",
+  "level": 1,
+  "topic": "whether the HCP is proceeding, delaying, not starting or undecided",
+  "ask": ["For that case, is {dr} proceeding with INLEXZO, delaying, not starting, or still undecided?"],
+  "outcomes": {
+    "proceeding": "going ahead",
+    "delaying": "going ahead later / held up",
+    "not_starting": "has decided against for now",
+    "undecided": "no decision yet"
+  },
+  "informs": ["g_hcp_prescribing"],
+  "children": [ { "id": "access_blocker", "when": ["delaying", "not_starting", "undecided"], ... } ]
+}
+```
+
+| Field | In plain words | Why it's there |
+|---|---|---|
+| `id` | the question's name | so code and logs can refer to it |
+| `level` | 1 = main question, 2 = follow-up | thin calls ask only level 1; rich calls go deeper |
+| `topic` | one line: what this question is about | given to the listeners, so they know what the answer should be about |
+| `ask` | **the exact words the bot says**, one or more versions | the domain team writes these; the model never writes a question |
+| `outcomes` | the fixed answer choices, for questions with a short answer | the `outcome` listener picks **one of these**, and must quote the rep's words to prove it |
+| `tells` | for an open question: something its answer also reveals (e.g. "scheduled / not scheduled") | later questions can depend on it |
+| `children` + `when` | follow-up questions, and **which answer opens each one** | "delaying" opens "what's holding it back?"; "proceeding" doesn't |
+| `needs` | **what must be true before the question makes sense at all** | no point asking about scheduling if the doctor decided against |
+| `builds_on` | per wording: what that wording takes for granted, and the proof it needs | "the staff training you mentioned" may be said only if the rep really mentioned training |
+| `informs` | which field of the client's call log this answer fills | the write-up at the end |
+| `describes_patients` | this answer is about patients we already know of | stops a known patient being counted again as new |
+| `ask_always` | always ask this one, even if it seems answered | for catch-all questions like "any other challenges?" |
+
+#### The matching entry in `questions` (for the memory checker)
+
+```json
+"site_and_support": {
+  "asks_for": "TWO things: the planned site of the insertion, AND what support the account wants...",
+  "premise": "an insertion is going to happen for a patient...",
+  "parts": {
+    "site":    { "asks_for": "the planned site...",    "ask": ["Do you know the planned site?"] },
+    "support": { "asks_for": "what support is wanted...", "ask": ["Is any day-of or prep support needed?"] }
+  },
+  "clarify": { "say": ["I mean the planned site for the next insertion, and any support the account wants for it."] }
+}
+```
+
+| Field | In plain words | Why it's there |
+|---|---|---|
+| `asks_for` | **what would count as an answer** | so the memory checker can tell "already answered" from "just mentioned something near it" |
+| `premise` | **what the question takes for granted** | if the rep already said "nothing is scheduled", a question that presumes a scheduled procedure is dropped |
+| `parts` | a two-in-one question split into its pieces, each with its own wording | if the rep gave the site but not the support, only "Is any support needed?" is asked |
+| `clarify` | what to say if the rep asks "what do you mean?" | a clear explanation, not the recap |
+| `after_heard` | the wording to use when part of the answer was heard already | "Any **other** barrier for that patient?" |
+
+### 0.3 How the booklet reaches the listeners ("prompt templates filled from the tree")
+
+Each listener has **a fixed job description written in code**. It never changes. But the job description has
+**blanks**, and the blanks are filled from the booklet and the case file each time.
+
+Like a form letter: the letter is the same, but the name, the date and the amount change for every customer.
+
+| Listener | The fixed part (code) | The blanks filled each turn |
+|---|---|---|
+| `events` | "which of these alarms are in the reply?" | the list of alarms from `events` |
+| `move` | "what does the reply do? pick one" | the list from `moves` |
+| `placement` | "which patients, and where on the ladder?" | the ladder from `phases` and the `flags` |
+| `outcome` | "which ONE of this question's answers did the rep give? quote the words" | **the `outcomes` of the question just asked** |
+| `said` | "which of these facts did the rep say literally?" | the list from `facts` |
+| `answers` | "did the reply answer the question, or talk about something else?" | the question and its `topic` |
+| routing (`_route_raw`) | "does this reply also answer any of these other questions?" | **the questions still open right now** |
+| `hear` | "what has the rep already said to this question, anywhere in the call?" | the question, its `asks_for`, `premise`, `parts`, **and the whole conversation so far** |
+
+So what changes from one reply to the next is:
+- **which question is open** (so a different list of answer choices goes in);
+- **which questions are still open** (the routing list shrinks as they get answered);
+- **which listeners are called at all** (a "hold on" calls fewer than a long story);
+- **the reply itself, and the conversation so far.**
+
+If you **add a node** to the tree, no code changes. When that question comes up, its answer choices go into the
+`outcome` blank, it appears in the routing list, and its `asks_for` goes to `hear`.
+
+### 0.4 One reply, step by step
+
+The rep has just been asked *"Has the procedure been scheduled?"* and says:
+*"Hold on - okay, yes it's next Tuesday, but the patient had some pain after the last one."*
+
+**Step 1 – Wave 1: all the first listeners start at the same moment.** They only need the reply, so nobody waits for
+anybody. The turn takes as long as the **slowest** listener, not the sum of all of them.
+
+| Listener | What it heard here |
+|---|---|
+| `events` | **side effect** ("pain after the last one") → an alarm |
+| `move` | `answers`, and also "says more" |
+| `waits` | GOES_ON: "hold on" was finished, the rep kept talking |
+| `answers` | ANSWERED: the reply answers the question asked |
+| `outcome` (on the question's `tells`) | `scheduled`, with the proof "it's next Tuesday" |
+| `said` | no new plain facts |
+| `reflect` | an early draft of a say-back, just in case |
+| barrier match | did the rep raise a barrier already on the account file? no |
+
+**Step 2 – Hear-ahead starts** (explained in 0.6). As soon as wave 1 is in, the code guesses the next 1–2 questions
+and starts the memory checker on them, **while wave 2 is still running**.
+
+**Step 3 – Wave 2, only if wave 1 found a reason.** Each wave-2 listener has its own trigger:
+
+| Wave 2 listener | Runs only when… | In plain words |
+|---|---|---|
+| routing (`_route_raw`) | the reply **said more** than the question asked, or opened new branches of the booklet | "did that extra bit answer some later question?" |
+| `_makes_pointless` | routing filed the extra words under a later question | **second look**: "really answered? or just nearby?" (a skipped question is a lost question) |
+| `placement` again | a **new patient** came up mid-call, or a **correction** | re-place the patients on the ladder |
+| `asks_about` | the move was a **question back** ("what do you mean?") | "about the question, a repeat, or what's been logged?" |
+| `_ends_call` | the move was **stop** | **second look**: "really leaving ('I gotta run'), or just sounding final ('that's it')?" |
+| `_check` | something is about to be **said back** | "does the say-back add or change anything the rep said?" |
+| other second looks | wave 1 claimed something that would change the path (eligible patient, patient name, new side effect…) | proof before acting on it |
+
+In the example: the extra words were about a side effect (already caught as an alarm) and nothing answers a later
+question, so wave 2 is small, just the check on the say-back. A plain "Yes." would run **no wave 2 at all**.
+
+**Wave 2 waits for wave 1** because each wave-2 listener needs a wave-1 answer to know what to look at. You can't
+double-check a filing before something has been filed.
+
+**Step 4 – The clerk (`fold`) writes everything into the case file.** No model here: the alarm is noted, the
+procedure is marked scheduled with the rep's words, the say-back is queued.
+
+**Step 5 – The supervisor proposes the next question (`next_node`).** No model here either. It reads the case file and
+goes down a fixed priority list:
+1. any **alarm** waiting → its follow-up first (here: the side-effect question);
+2. pause, stop, or a question to ask again;
+3. identity not settled → identity questions;
+4. the opening question;
+5. no patients known yet → "any patients?";
+6. a barrier follow-up;
+7. the questions of the branches that fit the patients on file, main ones first, within the budget;
+8. barriers from the account file;
+9. close.
+
+**Step 6 – The memory checker (`hear`) and the decision (`decide`).** Before the proposed question is asked, `hear`
+reads the **whole conversation** and answers three things:
+- **did the rep already give it?** NOTHING / PART / ALL, with the rep's exact words as proof;
+- **if PART, which part is missing?**
+- **did the rep rule out what the question takes for granted?**
+
+Then **code** decides:
+
+| `hear` says | The code does |
+|---|---|
+| NOTHING | ask the question as written |
+| PART | ask, building on what was heard: *"You mentioned the site. Is any support needed?"* |
+| ALL (and a second look agrees) | **skip it**, say back what was heard, go back to step 5 for the next proposal |
+| premise ruled out (and a second look agrees) | **drop it** as not applicable, say back why, go back to step 5 |
+
+The loop in step 5–6 runs until a question is actually to be asked.
+
+**Step 7 – Say it.** The line is the booklet's wording (picked by its `builds_on` conditions), with any checked
+say-back in front of it: *"Noted - the patient had some pain after the last one. Since an AE came up, has it been
+reported through the company process?"*
+
+### 0.5 Why two waves and not one big prompt
+
+We tried one big prompt that did everything. Every time we edited one part, another part got worse. Small listeners
+can each be tested alone, and running them side by side costs the time of **one** call, not ten.
+
+### 0.6 `hear` vs hear-ahead: same reading, different time
+
+They are the **same model call**. The only difference is **when** it starts.
+
+| | `hear` | hear-ahead |
+|---|---|---|
+| What it reads | "has the rep already said this?" for a question | exactly the same |
+| When it starts | **after** the supervisor proposes a question (step 6) | **earlier**, on a guess of the next 1–2 questions |
+| Who uses the result | `decide`, directly | nobody directly: it just puts the answer in the cache |
+| If the guess was wrong | — | the result is thrown away; `decide` runs `hear` itself |
+
+**The analogy:** a waiter who sees you closing the menu and puts the water on before you order. If you order water,
+it's ready at once. If you order something else, the water is wasted, but you didn't wait any longer than usual.
+
+**There are two guesses per turn:**
+1. **At the very start of the turn** (`_start_hearing_ahead`): before any listener has answered, the code assumes
+   "the rep answered the question asked" and guesses what comes next.
+2. **Right after wave 1** (`_aim_after_wave1`): now the code knows more (new patients? an alarm? a pause?), so it
+   re-guesses on a copy of the case file. This matters most at the opening question and after a pause, where the reply
+   changes which branch comes next.
+
+**Are they unnecessary calls?** No, and here are the measurements:
+
+- **`hear` itself is the main fix for the bot sounding deaf.** Without it, the bot asked questions the rep had already
+  answered. On the test calls, re-asking went from 16.7% to 4.8% of the test positions, and false claims from 7.1% to 2.4%.
+- **Hear-ahead changes no answer, only the timing.** We tested it: runs with and without it gave **identical** results
+  on 64 steps. Without it, the decision waited **2–4 seconds** for `hear` at the opener and after a pause. With it, the
+  opener decision went from 2.2 s to 0–1.1 s. The price is about **10% more model calls** (the wrong guesses).
+  It's a speed trade, and you can switch it off: `DEBRIEF_HEAR_AHEAD=0` in `.env` (default 2 = guess 2 questions).
+
+### 0.7 Where models are NOT used
+
+- Choosing the next question: code (`next_node`, `decide`).
+- Choosing which wording to say: code (the `builds_on` / `needs` conditions).
+- Writing into the case file: code (`fold`).
+- The final compliance guard on what the bot says: rules.
+
+The only text a model writes is a **short say-back** ("Noted - ..."), and every say-back is checked by another call
+before it is spoken. If the check fails, the bot reads back the rep's own words instead.
+
 ---
 
 ## 1. The idea in one picture
