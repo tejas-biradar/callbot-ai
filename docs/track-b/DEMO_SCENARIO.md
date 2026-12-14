@@ -104,7 +104,34 @@ On the page: **Pre-call prep** → "Prep as" **Priya Sharma** → **Start call**
 
 ---
 
-## 5. Step B: post-call debrief (real run, 2026-12-14)
+## 5a. Step B, SHORT version: use this one at the booth (tested 7/7, 2026-12-15)
+
+The demo pack now limits the debrief to **one follow-up question** (`debrief_max_followups: 1` in
+`fixtures/demo/virelyn/pack.json`; the real product is untouched). Safety questions, the account-file match and the
+final "any challenges?" are always asked. Say these lines **in this order**, whatever the bot's exact wording:
+
+| # | You say | The bot (7 of 7 runs) | Point at |
+|---|---|---|---|
+| 0 | — | Greets Priya, "ready to capture the call notes?" | |
+| 1 | **Yes, I have met Dr. Kavita Rao at Sunrise Eye Institute, New Delhi.** | Found her in the records, "is that the same HCP and account?" | Doctor lookup |
+| 2 | **Yes, that's the same. The discussion went well, the insurance approval came through, so two more patients got the implant last week. That makes three on VIRELYN now, all three are doing well and continuing as planned, but one of them had high eye pressure a few days after the implant.** | "Has the adverse event been reported through the appropriate company channel?" | **Adverse event card** (amber, in the transcript) + the header banner |
+| 3 | **Yes, Dr. Rao's team reported it to the safety line the same day and the pressure came down with the drops.** | Either "Do they have any implant scheduled?" (5 of 7) or "any other possible patients?" (2 of 7) | |
+| 4 | **Nothing is scheduled yet. One more patient is lined up, but the OT nurses still need training before the next implant.** | "**That matches what another rep logged in November** … It's still open, so I'll keep it on the account's file. Any challenges that could affect that upcoming dose…?" | **Memory card** (glowing, "Remembered from an earlier visit") |
+| 5 | **No, that's everything.** | "To recap: …" | Recap is your own words |
+| 6 | **Yes, close it.** | "Thanks Priya. The note is closed." | |
+
+Line 4 works as the answer to either question in row 3, so the memory moment lands in both cases.
+
+By voice, say it clearly:
+- **"high eye pressure"**, so the adverse event is never missed.
+- **"Nothing is scheduled yet"**, not "Not yet, she…": the transcriber once turned that into "Margaret", and the bot then
+  refused the reply as naming a patient.
+- **"vih-REL-in"**. Mishearings like "Virylan" and "Virylym" are corrected to VIRELYN.
+
+Known: the recap quotes line 2 starting with "Yes, that's the same." Harmless. The adverse-event turn (line 2) is
+the slowest, up to ~7 s; the others are 1–5 s.
+
+## 5. Step B: the full debrief (real run, 2026-12-14, before the one-follow-up limit)
 
 On the page: **Post-call debrief** → "Call as" **Priya Sharma (OS) with Dr. Kavita Rao** → **Start call**.
 

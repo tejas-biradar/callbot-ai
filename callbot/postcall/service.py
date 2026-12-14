@@ -407,6 +407,10 @@ class DebriefCall:
         self._odds(flow)
         flow["compliance"] = {"enabled": self.rt.guard is not None, "context_id": self.context_id}
         flow["handoffs"] = self._handoff_cards()
+        # Sticky: an adverse event raised anywhere in the call (the reading's event, or the fail-open detector). The turn
+        # response's top-level `ae_routed` is per turn and clients that keep only the flow (the voice UI) never saw it.
+        rec = self.engine.record
+        flow["ae_routed"] = bool(getattr(self, "ae_flag", False) or "adverse_event" in getattr(rec, "events_seen", ()))
         return flow
 
     # ---- the compliance check on questions ADDED during the call (core/slm_guard.py) ----

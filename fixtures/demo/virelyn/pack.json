@@ -20,7 +20,8 @@
     "precall_enabled": true,
     "debrief_tree_path": "postcall_tree.json",
     "precall_tree_path": "precall_tree.json",
-    "debrief_barrier_state": ".debrief_state/virelyn/account_barriers.json"
+    "debrief_barrier_state": ".debrief_state/virelyn/account_barriers.json",
+    "debrief_max_followups": 1
   },
   "files": {
     "fixtures/jnj/accounts/inlexzo_os_accounts.json": "accounts.json",
