@@ -1,4 +1,3 @@
-
 stages:
   - build_push
   - deploy
@@ -25,9 +24,6 @@ default:
   tags:
     - dev
 
-# ==========================================
-# 1. BUILD AND PUSH TO ECR
-# ==========================================
 
 build_and_push:
   stage: build_push
@@ -96,23 +92,35 @@ build_and_push:
 
       echo "Callbot AI image successfully pushed"
 
+  
   after_script:
     - |
       export DOCKER_CONFIG="${CI_PROJECT_DIR}/.ci-docker-${CI_JOB_ID}"
 
-      if [ -d "$DOCKER_CONFIG" ]; then
-        if [ -n "${AWS_ACCOUNT_ID:-}" ] && [ -n "${AWS_DEFAULT_REGION:-}" ]; then
-          docker logout \
-            "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com" || true
+      if [ -n "${AWS_ACCOUNT_ID:-}" ] && [ -n "${AWS_DEFAULT_REGION:-}" ]; then
+
+        export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+        export ECR_IMAGE="${ECR_REGISTRY}/${AWS_ECR_REPO_NAME}"
+
+        if [ "$CI_JOB_STATUS" = "success" ]; then
+          echo "Removing local Docker image from Runner VM"
+
+          docker image rm "${ECR_IMAGE}:${IMAGE_TAG}" || \
+            echo "WARNING: Local image cleanup failed"
+        else
+          echo "Build or push failed. Skipping image cleanup."
         fi
 
+        if [ -d "$DOCKER_CONFIG" ]; then
+          docker logout "$ECR_REGISTRY" || true
+        fi
+
+      fi
+
+      if [ -d "$DOCKER_CONFIG" ]; then
         rm -rf -- "$DOCKER_CONFIG"
       fi
 
-
-# ==========================================
-# 2. UPDATE CODECOMMIT MANIFEST
-# ==========================================
 
 deploy:
   stage: deploy
